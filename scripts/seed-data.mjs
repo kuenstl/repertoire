@@ -71,7 +71,7 @@ export const plan = {
   "1A": [
     i("1", "goblet-squat", null, "KB vor der Brust, zwischen die Beine setzen, Knie nach außen, Brust hoch", 3, "8–10", "3–4", "90 s", "12–16 kg", 12, 16, 0, "Kettlebell"),
     i("2", "rdl-kh", "Rumänisches Kreuzheben", "Knie leicht gebeugt, Hüfte nach hinten, Rücken gerade, bis knapp unters Knie", 3, "10", "3–4", "90 s", "2 × 12–16 kg", 12, 16, 1, "Kurzhanteln"),
-    i("3a", "bulgarian-split-squat", null, "Hinterer Fuß auf der Bank, senkrecht absenken, vorderes Bein arbeitet", 2, "8 / Seite", "3", "60 s", KG, null, null, 0, "ab W3 2 × 6 kg"),
+    i("3a", "bulgarian-split-squat", null, "Hinterer Fuß auf der Bank, senkrecht absenken, vorderes Bein arbeitet", 2, "8 / Seite", "3", "60 s", KG, null, null, 1, "ab W3 2 × 6 kg"),
     i("3b", "kh-rudern", null, "Rücken waagerecht, Ellbogen Richtung Gesäßtasche, oben 1 s halten", 2, "10 / Seite", "3", "60 s", "14–18 kg", 14, 18, 0, "Kurzhantel"),
     i("4a", "wadenheben-stehend", null, "Einbeinig auf Stufe, Ferse tief, ganz hoch auf den Großzeh, je 1 s halten", 3, "12 / Seite", "2–3", "60 s", KG, null, null, 0, "ab 3 × 20: +8 kg"),
     i("4b", "liegestuetz", null, "Körper ein Brett, Ellbogen 30–45° am Körper, Brust fast zum Boden", 3, "8–12", "3", "60 s", KG, null, null, 0, "ggf. Hände erhöht"),

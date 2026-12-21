@@ -59,6 +59,8 @@ Until Access is configured the app answers `503` on purpose; only `/mcp/<token>`
 3. Copy the first application's **Application Audience (AUD) tag** and your team domain into
    `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) in `wrangler.jsonc`,
    then `npm run deploy` again. The Worker verifies the Access token on every app and API request.
+4. In the first application's cookie settings set **SameSite** to **Lax**. The Worker already refuses
+   cross-origin writes; this is a second layer.
 
 ### Connect Claude
 

@@ -157,12 +157,118 @@ describe("mcp", () => {
     expect((await tool("upsert_exercise", { id: "face-pull", video_url: "javascript:alert(1)" })).isError).toBe(true);
 
     const added = await tool("add_plan_item", { phase: 2, unit: "C", exercise_id: "face-pull", pos: 2, sets: 3, reps: "12", target: "10–15 kg", target_min: 10, target_max: 15 });
-    expect(added.value).toMatchObject({ pos: 2, name: "Face Pull", label: "2" });
+    expect(added.value).toMatchObject({ pos: 2, name: "Face Pull", label: "8" });
     const after = (await tool("get_plan", { phase: 2, unit: "C" })).value;
     expect(after).toHaveLength(before.length + 1);
     expect(after.map((p: any) => p.pos)).toEqual(after.map((_: any, i: number) => i + 1));
 
     expect((await tool("remove_plan_item", { id: added.value.id })).value).toEqual({ removed: added.value.id });
     expect((await tool("get_plan", { phase: 2, unit: "C" })).value).toHaveLength(before.length);
+  });
+});
+
+describe("review regressions", () => {
+  const reset = () => env.DB.batch(["logs", "sessions", "state"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  const count = (table: string) => env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<number>("n");
+  const plusDays = (date: string, n: number) => new Date(Date.parse(date) + n * 86400_000).toISOString().slice(0, 10);
+
+  it("counts done units by calendar week, not by plan week", async () => {
+    await reset();
+    await api("POST", "/api/week", { week: 5 });
+    const { today } = (await api("GET", "/api/state")).data;
+    await tool("log_session", { date: plusDays(today, -7), unit: "A", week: 5, entries: [] });
+    expect((await api("GET", "/api/state")).data.done_units).toEqual([]);
+    await tool("log_session", { date: today, unit: "B", week: 5, entries: [] });
+    await api("POST", "/api/week", { week: 6 });
+    expect((await api("GET", "/api/state")).data.done_units).toEqual(["B"]);
+  });
+
+  it("never derives a start date or a clamped week from a backfill", async () => {
+    await reset();
+    expect((await tool("log_session", { date: "2026-10-06", unit: "A", entries: [] })).isError).toBe(true);
+    expect(await count("state")).toBe(0);
+    expect((await tool("log_session", { date: "2026-10-06", unit: "A", week: 2, entries: [] })).value.week).toBe(2);
+    expect(await count("state")).toBe(0);
+    await tool("set_week", { week: 1, as_of_date: "2026-12-21" });
+    expect((await tool("log_session", { date: "2026-12-20", unit: "C", entries: [] })).isError).toBe(true);
+    expect((await tool("log_session", { date: "2027-03-15", unit: "A", entries: [] })).isError).toBe(true);
+  });
+
+  it("moves items and keeps positions contiguous", async () => {
+    const list = async () => (await tool("get_plan", { phase: 3, unit: "B" })).value as any[];
+    const before = await list();
+    const moved = before[4];
+    expect((await tool("update_plan_item", { id: moved.id, pos: 1 })).value.pos).toBe(1);
+    let now = await list();
+    expect(now.map((p) => p.id)).toEqual([moved.id, ...before.filter((p) => p !== moved).map((p) => p.id)]);
+    expect(now.map((p) => p.pos)).toEqual(now.map((_, i) => i + 1));
+    await tool("update_plan_item", { id: moved.id, pos: 5 });
+    expect((await list()).map((p) => p.id)).toEqual(before.map((p) => p.id));
+    expect((await tool("update_plan_item", { id: moved.id, pos: "x" })).isError).toBe(true);
+    await tool("remove_plan_item", { id: before[2].id });
+    now = await list();
+    expect(now.map((p) => p.pos)).toEqual(now.map((_, i) => i + 1));
+  });
+
+  it("keeps labels unique and refuses ambiguous entries", async () => {
+    await reset();
+    const items = (await tool("get_plan", { phase: 1, unit: "A" })).value;
+    expect((await tool("add_plan_item", { phase: 1, unit: "A", exercise_id: "dead-bug", label: items[0].label })).isError).toBe(true);
+    expect((await tool("update_plan_item", { id: items[1].id, label: items[0].label })).isError).toBe(true);
+    expect((await tool("update_plan_item", { id: items[1].id, label: items[1].label })).isError).toBe(false);
+    const log = (entries: unknown[]) => tool("log_session", { date: "2026-12-15", unit: "A", week: 1, entries });
+    expect((await log([{ label: "1" }, { label: "1" }])).value).toContain("more than once");
+    await env.DB.prepare("UPDATE plan_items SET label = '1' WHERE id = ?").bind(items[1].id).run();
+    expect((await log([{ label: "1" }])).value).toContain("several");
+    await env.DB.prepare("UPDATE plan_items SET label = ? WHERE id = ?").bind(items[1].label, items[1].id).run();
+  });
+
+  it("keeps the old session when replacing it fails", async () => {
+    await reset();
+    const args = { date: "2026-12-15", unit: "A", week: 1, entries: [{ label: "1", weight_kg: 20 }] };
+    const first = (await tool("log_session", args)).value;
+    await env.DB.prepare("CREATE TRIGGER fail_logs BEFORE INSERT ON logs BEGIN SELECT RAISE(ABORT, 'boom'); END").run();
+    try {
+      expect((await tool("log_session", args)).isError).toBe(true);
+    } finally {
+      await env.DB.prepare("DROP TRIGGER fail_logs").run();
+    }
+    expect(await env.DB.prepare("SELECT session_id FROM logs").first("session_id")).toBe(first.session_id);
+    expect(await count("sessions")).toBe(1);
+  });
+
+  it("replaces a session that is still active in the app", async () => {
+    await reset();
+    const s = (await api("POST", "/api/sessions", { unit: "A" })).data;
+    const r = (await tool("log_session", { date: s.date, unit: "A", entries: [{ label: "1", weight_kg: 20 }, { label: "2" }] })).value;
+    expect(r.replaced_sessions).toEqual([s.id]);
+    expect((await api("GET", "/api/state")).data.active_session).toBeNull();
+    const logs = (await env.DB.prepare("SELECT session_id FROM logs").all()).results;
+    expect(logs).toEqual([{ session_id: r.session_id }, { session_id: r.session_id }]);
+  });
+
+  it("files a corrected log under the item's current exercise", async () => {
+    await reset();
+    await api("POST", "/api/week", { week: 6 });
+    const s = (await api("POST", "/api/sessions", { unit: "A" })).data;
+    const squat = s.items.find((i: any) => i.exercise_id === "lh-kniebeuge");
+    const log = (weight_kg: number) => api("POST", `/api/sessions/${s.id}/log`, { plan_item_id: squat.id, status: "done", weight_kg });
+    await log(60);
+    await tool("update_plan_item", { id: squat.id, exercise_id: "goblet-squat" });
+    await log(16);
+    expect((await env.DB.prepare("SELECT exercise_id, weight_kg FROM logs").all()).results).toEqual([{ exercise_id: "goblet-squat", weight_kg: 16 }]);
+    await tool("update_plan_item", { id: squat.id, exercise_id: "lh-kniebeuge" });
+  });
+
+  it("refuses cross-origin writes", async () => {
+    const post = (origin: string) => SELF.fetch("https://app.test/api/week", { method: "POST", headers: { origin, "content-type": "text/plain" }, body: '{"week":3}' });
+    expect((await post("https://evil.test")).status).toBe(403);
+    expect((await post("null")).status).toBe(403);
+    expect((await post("https://app.test")).status).toBe(200);
+  });
+
+  it("treats split squat weights as per dumbbell in every phase", async () => {
+    const rows = (await env.DB.prepare("SELECT DISTINCT per_hand FROM plan_items WHERE exercise_id = 'bulgarian-split-squat'").all()).results;
+    expect(rows).toEqual([{ per_hand: 1 }]);
   });
 });

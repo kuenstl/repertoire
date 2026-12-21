@@ -5,25 +5,45 @@ const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 10
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
 const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonntag, zuhause" };
 
-const ui = { tab: "today", unit: null, index: null, planPhase: null, error: null, busy: false };
+const ui = { tab: "today", unit: null, index: null, planPhase: null, error: null, busy: false, acts: 0 };
 let state = null, plan = null;
 
 async function call(method, path, body) {
-  const res = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-  if (res.status === 401) { location.reload(); throw new Error("Nicht angemeldet"); }
+  const res = await fetch(path, { method, redirect: "manual", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  // An expired Access login answers with a redirect to its login page, which only a full page load can follow.
+  if (res.status === 401 || res.type === "opaqueredirect") { location.reload(); throw new Error("Nicht angemeldet"); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Fehler ${res.status}`), { status: res.status });
   return data;
 }
 async function act(fn) {
   if (ui.busy) return;
-  ui.busy = true; ui.error = null;
-  try { await fn(); } catch (e) { ui.error = e.message; }
+  ui.busy = true; ui.error = null; ui.acts++;
+  let keepForm = false;
+  try { await fn(); } catch (e) {
+    ui.error = e.message;
+    keepForm = true;
+    if (e.status === 404) { // the session was deleted or replaced elsewhere (MCP)
+      ui.error = "Diese Einheit gibt es nicht mehr.";
+      try { await load(); ui.index = null; keepForm = false; } catch { /* still offline: keep what is on screen */ }
+    }
+  }
   ui.busy = false;
-  render();
+  if (keepForm) showError(); else render();
 }
-async function load() {
-  [state, plan] = await Promise.all([call("GET", "/api/state"), call("GET", "/api/plan")]);
+/** Show ui.error without re-rendering, so that typed values survive. */
+function showError() {
+  $app.querySelector(":scope > .error")?.remove();
+  $app.insertAdjacentHTML("afterbegin", errorHtml());
+  $app.firstElementChild.scrollIntoView({ block: "center" });
+}
+const errorHtml = () => (ui.error ? `<p class="error" role="alert">${esc(ui.error)}</p>` : "");
+const fetchAll = () => Promise.all([call("GET", "/api/state"), call("GET", "/api/plan")]);
+async function load() { apply(await fetchAll()); }
+function apply([newState, newPlan]) {
+  if (state && state.today !== newState.today) ui.unit = null; // new day, new suggestion
+  if (state?.active_session?.id !== newState.active_session?.id) ui.index = null;
+  state = newState; plan = newPlan;
   ui.unit ??= state.suggested_unit;
   ui.planPhase ??= state.phase;
 }
@@ -89,8 +109,10 @@ function viewSession(s) {
   }
 
   const it = s.items[ui.index], log = it.log;
-  const preset = log?.weight_kg ?? it.current_weight ?? it.target_min;
-  const showWeight = preset !== null && preset !== undefined;
+  const usual = it.current_weight ?? it.target_min;
+  const preset = log?.status === "done" ? log.weight_kg : usual; // a set saved without weight stays without
+  const showWeight = (preset ?? usual ?? null) !== null;
+  const perHand = it.per_hand ? " (pro Hantel)" : "";
   const setsNote = it.sets_today !== it.sets ? `<small>Entlastung, sonst ${it.sets} Sätze</small>` : "";
   return `${top}${steps}
     ${ui.index === 0 && !log ? checklist("Aufwärmen (ca. 15 min)", "warmup") : ""}
@@ -106,11 +128,11 @@ function viewSession(s) {
       </dl>
       ${log ? `<p class="state ${log.status}">${log.status === "done" ? "✓ Erledigt" : "Übersprungen"}</p>` : ""}
       <form data-log="${it.id}">
-        ${showWeight ? `<label class="wlabel" for="w">Gewicht heute${it.per_hand ? " (pro Hantel)" : ""}</label>
+        ${showWeight ? `<label class="wlabel" for="w">Gewicht heute${perHand}</label>
         <div class="weight"><button type="button" data-step="${-it.step_kg}" aria-label="${kg(it.step_kg)} kg weniger">−</button>
           <div class="field"><input id="w" name="weight" inputmode="decimal" autocomplete="off" value="${kg(preset)}"><span class="unit">kg</span></div>
           <button type="button" data-step="${it.step_kg}" aria-label="${kg(it.step_kg)} kg mehr">+</button></div>`
-        : `<details><summary>Zusatzgewicht eintragen</summary><div class="weight"><div class="field"><input id="w" name="weight" inputmode="decimal" autocomplete="off" aria-label="Zusatzgewicht in kg" value=""><span class="unit">kg</span></div></div></details>`}
+        : `<details><summary>Zusatzgewicht eintragen${perHand}</summary><div class="weight"><div class="field"><input id="w" name="weight" inputmode="decimal" autocomplete="off" aria-label="Zusatzgewicht in kg${perHand}" value=""><span class="unit">kg</span></div></div></details>`}
         <div class="extra">
           <label>Wiederholungen (optional)<input name="reps" autocomplete="off" placeholder="${esc(it.reps)}" value="${esc(log?.reps ?? "")}"></label>
           <label>RIR (optional)<input name="rir" inputmode="numeric" autocomplete="off" placeholder="${esc(it.rir ?? "")}" value="${esc(log?.rir ?? "")}"></label>
@@ -149,13 +171,20 @@ function render() {
   if (!state) return;
   const s = state.active_session;
   const body = ui.tab === "plan" ? viewPlan() : s ? viewSession(s) : viewToday();
-  $app.innerHTML = (ui.error ? `<p class="error" role="alert">${esc(ui.error)}</p>` : "") + body;
+  $app.innerHTML = errorHtml() + body;
   document.querySelectorAll(".tabs button").forEach((b) => {
     b.classList.toggle("on", b.dataset.tab === ui.tab);
     if (b.dataset.tab === "today") b.textContent = s ? "Training" : "Heute";
   });
 }
-const parseKg = (v) => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) ? n : null; };
+/** Empty = no weight; anything but one plain number is an error, never a guess. */
+function parseKg(v) {
+  const s = String(v).trim();
+  if (!s) return null;
+  const m = /^(\d+(?:[.,]\d+)?)\s*(?:kg)?$/i.exec(s);
+  if (!m) throw new Error("Gewicht bitte als einzelne Zahl eingeben, z. B. 57,5.");
+  return Number(m[1].replace(",", "."));
+}
 const refresh = async () => { await load(); };
 const goto = (i) => { ui.index = i; scrollTo(0, 0); };
 
@@ -166,7 +195,7 @@ async function logCurrent(itemId, status, form) {
   state.active_session = await call("POST", `/api/sessions/${s.id}/log`, body);
   const next = state.active_session.items.findIndex((it, i) => i > ui.index && !it.log);
   goto(next === -1 ? firstOpen(state.active_session) : next);
-  plan = await call("GET", "/api/plan");
+  plan = await call("GET", "/api/plan").catch(() => plan); // the entry is saved; only the plan tab's last weights lag behind
 }
 
 document.querySelector(".tabs").addEventListener("click", (e) => {
@@ -188,7 +217,8 @@ $app.addEventListener("click", (e) => {
   else if (d.go !== undefined) { goto(Number(d.go)); render(); }
   else if (d.step) {
     const input = t.closest(".weight").querySelector("input");
-    input.value = kg(Math.max(0, (parseKg(input.value) ?? 0) + Number(d.step)));
+    try { input.value = kg(Math.max(0, (parseKg(input.value) ?? 0) + Number(d.step))); }
+    catch (err) { ui.error = err.message; showError(); }
   }
   else if (d.week) act(async () => { await call("POST", "/api/week", { week: Number(d.week) }); await refresh(); });
   else if ("start" in d) act(async () => { state.active_session = await call("POST", "/api/sessions", { unit: ui.unit }); ui.index = null; scrollTo(0, 0); });
@@ -197,6 +227,19 @@ $app.addEventListener("click", (e) => {
   else if ("abort" in d) {
     if (confirm("Training abbrechen? Die Einträge dieser Einheit werden gelöscht.")) act(async () => { await call("DELETE", `/api/sessions/${state.active_session.id}`); ui.index = null; await refresh(); });
   }
+});
+
+// The installed app is resumed from memory, possibly days later: catch up when it becomes visible.
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || ui.busy) return;
+  const acts = ui.acts;
+  let fresh;
+  try { fresh = await fetchAll(); } catch { return; } // offline: the next action reports it
+  if (ui.acts !== acts) return; // the user did something meanwhile, fresh may be outdated
+  const typed = [...$app.querySelectorAll("form[data-log] input")].some((i) => i.value !== i.defaultValue);
+  if (typed || (state && JSON.stringify(fresh) === JSON.stringify([state, plan]))) return;
+  apply(fresh);
+  render();
 });
 
 load().then(render).catch((e) => { $app.innerHTML = `<p class="error" role="alert">${esc(e.message)}</p>`; });

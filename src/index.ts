@@ -55,6 +55,9 @@ export default {
       }
       const denied = await gate(request, env);
       if (denied) return denied;
+      // CSRF: the Access cookie may be sent cross-site; browsers always send Origin with such writes.
+      const origin = request.headers.get("Origin");
+      if (origin !== null && origin !== url.origin && !["GET", "HEAD"].includes(request.method)) return json({ error: "cross-origin request refused" }, 403);
       if (url.pathname.startsWith("/api/")) return await api(request, env, url.pathname);
       return env.ASSETS.fetch(request);
     } catch (e) {
