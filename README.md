@@ -1,1 +1,81 @@
-# repertoire
+# repertoire – Trainingsplan
+
+Phone-friendly web app for the 12-week winter strength plan (3 phases × units A / B / C, plus
+"C zuhause" and the warm-up / cool-down card), with an MCP endpoint so Claude can adapt the plan
+and backfill training history. Runs on Cloudflare's free tier: one Worker, one D1 database,
+static assets. No framework, no frontend build.
+
+## What it does
+
+- **Heute** – current week and phase, suggested unit (Di → A, Do → B, So → C), deload hints
+  (weeks 4, 8, 12), **Heute starten**.
+- **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and
+  current weight (= last logged weight for that exercise), weight field with ± steps, optional
+  reps / RIR, **Erledigt**, **Überspringen**, video link. Weeks 8 and 12 show the reduced sets.
+- **Plan** – all phases and units with targets, last weights and video links.
+- **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
+  set the current week, log past sessions.
+
+## Layout
+
+| Path | |
+| --- | --- |
+| `src/index.ts` | Router, auth gate |
+| `src/core.ts` | Week logic, plan queries, sessions, plan editing |
+| `src/mcp.ts` | Stateless MCP server (Streamable HTTP, JSON responses) and tool definitions |
+| `src/access.ts` | Cloudflare Access JWT verification |
+| `public/` | The app (`index.html`, `app.js`, `style.css`) and pictograms (`img/`) |
+| `migrations/` | D1 schema and seed |
+| `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
+| `scripts/extract-icons.py` | One-off: crops the pictograms out of the training cards PDF |
+
+## Local development
+
+```sh
+npm install
+cp .dev.vars.example .dev.vars   # DEV_OPEN=1 disables the Access check locally
+npm run dev                      # applies migrations to a local D1, serves http://localhost:8787
+npm test                         # vitest in the Workers runtime
+```
+
+## Deploy
+
+The D1 database `repertoire` already exists (id in `wrangler.jsonc`); it is still empty.
+
+1. `npx wrangler login`
+2. `npm run deploy` – applies the migrations to the remote database and deploys the Worker.
+3. `npx wrangler secret put MCP_TOKEN` – a long random string, e.g. `openssl rand -hex 24`.
+
+Until Access is configured the app answers `503` on purpose; only `/mcp/<token>` works.
+
+### Cloudflare Access (Zero Trust → Access → Applications)
+
+1. Add a **self-hosted** application for the Worker's hostname (e.g.
+   `repertoire.<subdomain>.workers.dev` or a custom domain), with an **Allow** policy for your
+   e-mail address.
+2. Add a second self-hosted application for the same hostname with path `mcp` and a
+   **Bypass** policy for *Everyone*. Claude's connector cannot log in through Access; this path
+   is protected by the secret token instead.
+3. Copy the first application's **Application Audience (AUD) tag** and your team domain into
+   `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) in `wrangler.jsonc`,
+   then `npm run deploy` again. The Worker verifies the Access token on every app and API request.
+
+### Connect Claude
+
+Add a custom connector with the URL `https://<host>/mcp/<MCP_TOKEN>` (no authentication). Treat
+the URL like a password. Then, for example: "Ich bin in Woche 8" → `set_week`; photos of the
+filled-in cards → `log_session` per unit and date.
+
+## MCP tools
+
+`get_status`, `get_plan`, `list_exercises`, `get_history`, `set_week`, `log_session`,
+`delete_session`, `update_plan_item`, `add_plan_item`, `remove_plan_item`, `upsert_exercise`.
+
+Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
+
+## Notes
+
+- The plan week follows the calendar: week 1 starts on the Monday stored in `state.start_date`
+  (set by the ± buttons in the app or `set_week`).
+- Changing the plan after deployment is done through MCP (data lives in D1). `seed-data.mjs`
+  is only the initial state; editing an already applied migration has no effect.
