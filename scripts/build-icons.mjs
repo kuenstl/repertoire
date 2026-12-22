@@ -22,7 +22,7 @@ const calf = (dumb) => ({
       hip: [108, dumb ? 78 : 95], torso: 90,
       farArm: { hand: [168, dumb ? 34 : 50], bend: "d" }, farLeg: { ankle: [70, dumb ? 150 : 166], bend: "r", foot: -50 },
       nearLeg: { ankle: [108, dumb ? 167 : 185], foot: -48 }, nearArm: { hand: [104, dumb ? 81 : 98], bend: "l" },
-    }) + up(204, 180, 128),
+    }) + (dumb ? dumbbell([104, 84]) : "") + up(204, 180, 128),
 });
 
 const icons = {
@@ -32,7 +32,7 @@ const icons = {
     return { art: f + side({ hip, torso: 68, farLeg: { ankle: [128, 198] }, nearLeg: { ankle: [120, 198] }, farArm: { hand: [137, 114] }, nearArm: { hand: [132, 116] }, between: kettlebell([136, 108]) }) + up(196) };
   },
   "lh-kniebeuge": () => ({
-    art: f + plate([96, 104], 30) + side({ hip: [84, 160], torso: 62, farLeg: { ankle: [126, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: [98, 102], elbow: [92, 131] } }) + up(196),
+    art: f + `<path class="wall" d="M42 64V206M46 144H78"/>` + plate([96, 104], 30) + side({ hip: [84, 160], torso: 62, farLeg: { ankle: [126, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: [98, 102], elbow: [92, 131] } }) + up(196),
   }),
   "rdl-kh": () => ({
     art: f + side({ ...hinge, farArm: { hand: [142, 164] }, nearArm: { hand: [136, 163], bend: "r" } }) + dumbbell([137, 168]) + arrow([66, 118], [28, 118]),
@@ -60,7 +60,7 @@ const icons = {
       + dumbbell([112, 120]) + up(212, 116, 66),
   }),
   "hip-thrust": () => ({
-    art: f + bench(14, 82, 152) + side({ hip: [128, 142], torso: 178, head: 160, farLeg: { ankle: [176, 198], bend: "u" }, nearLeg: { ankle: [168, 198], bend: "u" }, between: plate([128, 116], 25), nearArm: { hand: [122, 118], bend: "u" } }) + up(204, 132, 88),
+    art: wall(2, 90) + f + bench(14, 82, 152) + side({ hip: [128, 142], torso: 178, head: 160, farLeg: { ankle: [176, 198], bend: "u" }, nearLeg: { ankle: [168, 198], bend: "u" }, between: plate([128, 116], 25), nearArm: { hand: [122, 118], bend: "u" } }) + up(204, 132, 88),
   }),
   "glute-bridge": () => ({
     art: f + side({ hip: [116, 166], torso: 208, head: 180, farLeg: { ankle: [168, 198], bend: "u" }, nearLeg: { ankle: [160, 198], bend: "u" }, nearArm: { hand: [126, 201], bend: "u" } }) + up(112, 138, 92),
@@ -114,7 +114,7 @@ const icons = {
   }),
   "schulterdruecken-kniend": () => ({
     scale: 0.95,
-    art: f + side({ ...halfKneel, headOverArm: true, farArm: { hand: [142, 146], bend: "d" }, nearArm: { hand: [122, 33], bend: "r" } }) + dumbbell([122, 28]) + up(176, 90, 44),
+    art: f + side({ ...halfKneel, nearLeg: halfKneel.farLeg, farLeg: halfKneel.nearLeg, headOverArm: true, farArm: { hand: [142, 146], bend: "d" }, nearArm: { hand: [122, 33], bend: "r" } }) + dumbbell([122, 28]) + up(176, 90, 44),
   }),
   "kh-rudern": () => ({
     art: f + bench(54, 190, 160) + side({ hip: [92, 114], torso: 10, farLeg: { ankle: [78, 152], knee: [118, 151], foot: 180, flip: true }, nearLeg: { ankle: [88, 198] }, farArm: { hand: [164, 153], bend: "r" }, nearArm: { hand: [124, 122], elbow: [121, 91] } })
@@ -131,7 +131,7 @@ const icons = {
   }),
   "klimmzug-negativ": () => ({
     scale: 0.92, dy: 4,
-    art: `<path class="wall" d="M44 12H196"/>` + front({ neck: [120, 62], hip: [120, 122], leftArm: { hand: [82, 14], bend: "l" }, rightArm: { hand: [158, 14], bend: "r" }, leftLeg: { ankle: [111, 211.5], bend: "l", foot: -60 }, rightLeg: { ankle: [129, 211.5], foot: -60 } }) + down(196, 84, 156) + word([198, 188], "4 s"),
+    art: box(44, 96, 176, 214) + `<path class="wall" d="M44 12H196"/>` + front({ neck: [120, 62], hip: [120, 122], leftArm: { hand: [82, 14], bend: "l" }, rightArm: { hand: [158, 14], bend: "r" }, leftLeg: { ankle: [111, 211.5], bend: "l", foot: -60 }, rightLeg: { ankle: [129, 211.5], foot: -60 } }) + down(196, 84, 156) + word([198, 188], "4 s"),
   }),
   "ytw": () => ({
     scale: 0.92, dx: 2,
@@ -162,7 +162,7 @@ const icons = {
   },
   "rkc-plank": () => {
     const b = plankAt([164, 166], 9);
-    return { art: f + side({ hip: b.hip, torso: b.torso, nearLeg: { ankle: b.ankle, foot: -75 }, nearArm: { elbow: [162, 199], hand: [194, 201] } }) + arrow([164, 122], [122, 122]) + arrow([44, 122], [86, 122]) };
+    return { art: f + side({ hip: b.hip, torso: b.torso, nearLeg: { ankle: b.ankle, foot: -75 }, nearArm: { elbow: [175, 198], hand: [206, 201] } }) + arrow([164, 122], [122, 122]) + arrow([44, 122], [86, 122]) };
   },
   "stuetz-armheben": () => {
     const b = plankAt([160, 142], 17);
