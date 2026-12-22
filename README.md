@@ -14,6 +14,8 @@ static assets. No framework, no frontend build.
   reps / RIR, **Erledigt**, **Überspringen**, video link. Weeks 8 and 12 show the reduced sets.
 - **Worauf achten** – technique view per exercise (button in the training, or tap any pictogram):
   the critical body parts marked and numbered, stance / grip width seen from above, short captions.
+  The exercises of unit 1A also have a short silent video there (**Kurzvideo ansehen**): the movement, each point
+  in turn, and a typical mistake followed by the correct form. It is loaded only when tapped.
 - **Plan** – all phases and units with targets, last weights and video links.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
   set the current week, log past sessions.
@@ -31,6 +33,8 @@ static assets. No framework, no frontend build.
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
 | `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` and `public/focus.js` |
 | `scripts/icon-focus.mjs` | What to watch per exercise: markers and captions of the technique view |
+| `scripts/build-videos.mjs` | The technique videos; `npm run videos` regenerates `public/video/*.mp4` and `public/videos.js` |
+| `scripts/video-scenes.mjs` | How each exercise moves in its video, and what is shown per technique point |
 | `scripts/icon-rig.mjs` | Drawing kit: body with fixed limb lengths, equipment, arrows, markers |
 
 ## Local development
@@ -84,6 +88,9 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 - The plan week follows the calendar: week 1 starts on the Monday stored in `state.start_date`
   (set by the ± buttons in the app or `set_week`).
 - `public/icon-*.png` and `apple-touch-icon.png` are rendered from `public/icon.svg`; re-render them when it changes.
+- `npm run videos` needs ffmpeg, the font Inter and a global Playwright with Chromium. To add a video, add the exercise to
+  `video-scenes.mjs`, check the motion with `npm run videos -- --sheet sheet.png <name>`, then run `npm run videos -- <name>`.
+  After changing a pose or caption in `icon-rig.mjs` or `icon-focus.mjs`, render the videos again.
 - An exercise added through MCP has a technique view only if it uses one of the generated pictograms.
 - Changing the plan after deployment is done through MCP (data lives in D1). `seed-data.mjs`
   is only the initial state; editing an already applied migration has no effect.

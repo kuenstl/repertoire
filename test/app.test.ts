@@ -2,6 +2,8 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS, generated
 import focus from "../public/focus.js";
+// @ts-expect-error plain JS, generated
+import videos from "../public/videos.js";
 import worker from "../src/index";
 
 const api = async (method: string, path: string, body?: unknown) => {
@@ -47,6 +49,34 @@ describe("pictograms", () => {
         expect([file, markers]).toEqual([file, file === image ? 0 : (focus as Record<string, unknown[]>)[name].length]);
       }
     }
+  });
+});
+
+describe("technique videos", () => {
+  const get = (path: string, headers: Record<string, string> = {}) => SELF.fetch(`https://app.test${path}`, { headers });
+  it("has a video for every exercise of unit 1A, and every listed video exists", async () => {
+    const rows = (await env.DB.prepare("SELECT e.image FROM plan_items p JOIN exercises e ON e.id = p.exercise_id WHERE p.phase = 1 AND p.unit = 'A'").all<{ image: string }>()).results;
+    expect(rows).toHaveLength(9);
+    for (const { image } of rows) expect(Object.keys(videos)).toContain(image.replace(/\.svg$/, ""));
+    for (const name of Object.keys(videos)) {
+      expect(Object.keys(focus)).toContain(name);
+      const res = await get(`/video/${name}.mp4`);
+      expect([name, res.status, res.headers.get("content-type"), res.headers.get("accept-ranges")]).toEqual([name, 200, "video/mp4", "bytes"]);
+      expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(50_000);
+    }
+  });
+  it("answers byte ranges, which Safari needs", async () => {
+    const path = "/video/goblet-squat.mp4", whole = new Uint8Array(await (await get(path)).arrayBuffer()), size = whole.length;
+    for (const [range, start, end] of [["bytes=0-1", 0, 1], ["bytes=100-", 100, size - 1], ["bytes=-10", size - 10, size - 1], [`bytes=5-${size + 99}`, 5, size - 1]] as const) {
+      const res = await get(path, { range });
+      expect([range, res.status, res.headers.get("content-range")]).toEqual([range, 206, `bytes ${start}-${end}/${size}`]);
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(whole.slice(start, end + 1));
+    }
+    const beyond = await get(path, { range: `bytes=${size}-` });
+    expect([beyond.status, beyond.headers.get("content-range")]).toEqual([416, `bytes */${size}`]);
+    const stale = await get(path, { range: "bytes=0-1", "if-range": '"old"' });
+    expect([stale.status, (await stale.arrayBuffer()).byteLength]).toEqual([200, size]);
+    expect((await get("/video/none.mp4", { range: "bytes=0-1" })).status).toBe(404);
   });
 });
 
