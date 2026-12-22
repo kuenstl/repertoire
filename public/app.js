@@ -1,4 +1,5 @@
 // Trainingsplan – single-page app, no dependencies.
+import advice from "./advice.js";
 import focus from "./focus.js";
 import videos from "./videos.js";
 
@@ -176,6 +177,8 @@ function viewPlan() {
 
 // ---------- Worauf achten ----------
 const $technique = document.getElementById("technique");
+const adviceList = (a) => (a ? `<dl class="advice"><div><dt>Häufiger Fehler</dt><dd><b>${esc(a[0])}</b> ${esc(a[1])}</dd></div>
+    <div><dt>Leichter</dt><dd>${esc(a[2])}</dd></div>${a[3] ? `<div class="stop"><dt>Stopp-Zeichen</dt><dd>${esc(a[3])}</dd></div>` : ""}</dl>` : "");
 /** A dialog outside #app: the weight form underneath keeps what has been typed. */
 function openTechnique(id) {
   const it = state.active_session?.items.find((x) => x.id === id) ?? plan.items.find((x) => x.id === id);
@@ -185,6 +188,7 @@ function openTechnique(id) {
     <img class="tech-img" src="/img/${esc(name)}-fokus.svg" alt="" width="240" height="240">
     ${seconds ? `<button type="button" class="btn slim" data-clip="${esc(name)}">▶ Kurzvideo ansehen (${seconds} s)</button>` : ""}
     <ol class="points">${points(it).map(([what, how]) => `<li><b>${esc(what)}</b><span>${esc(how)}</span></li>`).join("")}</ol>
+    ${adviceList(advice[name])}
     ${it.video_url ? `<a class="btn" href="${esc(it.video_url)}" target="_blank" rel="noopener noreferrer">▶ Video${seconds ? " (extern)" : ""}</a>` : ""}`;
   $technique.showModal();
   $technique.scrollTop = 0;

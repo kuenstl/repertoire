@@ -1,5 +1,5 @@
 // What to watch in each exercise, shown as numbered markers in the technique view.
-// on: joint (see `joints` in icon-rig.mjs) or [x, y] in pose coordinates; line: joints to connect instead of a ring;
+// on: joint (see `joints` in icon-rig.mjs) or [x, y] in pose coordinates; line: joints to connect instead of a ring (dashed: plumb line);
 // dir: direction of the number seen from there (degrees, 90 = up); far: its distance; push: arrow, where the part should work;
 // inset: stance or grip width seen from above, relative to shoulder width.
 //
@@ -26,6 +26,7 @@ export default {
     ring([170, 114], 0, "Ablagen richtig einhängen", "Die Querstange im Rack fängt die Hantel: knapp unter ihrem tiefsten Punkt einhängen, Ablegen vorher üben.", { r: 10, far: 48 }),
     line(BACK, 235, "Bauch fest vor jeder Wdh.", "Tief einatmen und anspannen, nach dem schwersten Teil ausatmen.", { on: "hip", far: 36 }),
     ring("knee", 0, "Knie in Zehenrichtung", "Sie dürfen vor die Zehen, aber nicht nach innen fallen.", { far: 66 }),
+    line([[125, 108], [125, 206]], 0, "Hantel über der Fußmitte", "Von der Seite gesehen bleibt die Stange die ganze Zeit senkrecht darüber.", { on: [125, 201], far: 82, dashed: true }),
     feet(1.15, 20, "Füße 1–1,3× schulterbreit", "Zehen 15–30° nach außen, Druck auf dem ganzen Fuß.", "r"),
   ],
   "rdl-kh": [

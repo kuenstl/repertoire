@@ -68,6 +68,9 @@ video.tech-img { max-height: 70dvh; background: #f3f1ec; }
 .points li::before { content: counter(p); position: absolute; left: 0; top: .05rem; width: 1.6rem; height: 1.6rem; border-radius: 99px;
   background: var(--ok); color: var(--card); font-weight: 700; font-size: .9rem; display: grid; place-items: center; }
 .points b, .points span { display: block; } .points span { color: var(--muted); font-size: .92rem; }
+.advice { margin: 0 0 1rem; padding-top: .9rem; border-top: 1px solid var(--line); display: grid; gap: .75rem; }
+.advice dt { font-size: .8rem; font-weight: 700; color: var(--muted); } .advice dd { margin: .1rem 0 0; font-size: .95rem; }
+.advice dd b { display: block; } .advice .stop dt { color: var(--accent); }
 
 .ex-head { display: flex; gap: 1rem; align-items: center; }
 .ex-img { display: block; width: 7.5rem; height: 7.5rem; border-radius: 1rem; background: var(--img-bg); flex: none; }
