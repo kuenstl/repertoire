@@ -7,7 +7,7 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations, DEV_OPEN: "1", MCP_TOKEN: "test-token-123" } },
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, DEV_OPEN: "1", ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "", MCP_TOKEN: "test-token-123" } },
       }),
     ],
     test: { setupFiles: ["./test/apply-migrations.ts"] },
