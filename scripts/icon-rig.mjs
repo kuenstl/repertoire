@@ -1,0 +1,175 @@
+// Drawing kit for the exercise pictograms: one body with fixed limb lengths, plus equipment and arrows.
+// Units: 240 × 240 canvas, y down, floor at y = 206. Angles in degrees, 0 = right, 90 = up.
+
+export const FLOOR = 206;
+const LEN = { torso: 60, neck: 27, thigh: 46, shin: 44, upper: 33, fore: 31 };
+const n = (v) => String(Math.round(v * 10) / 10);
+const P = ([x, y]) => `${n(x)} ${n(y)}`;
+export const at = ([x, y], angle, dist) => [x + Math.cos((angle * Math.PI) / 180) * dist, y - Math.sin((angle * Math.PI) / 180) * dist];
+const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const TOWARDS = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] };
+
+export const warnings = [];
+let current = "";
+/** Joints of the pose drawn last; the focus overlay attaches its markers to them. */
+let joints = {};
+
+/** Middle joint of a two-part limb; `bend` says which way the joint points. */
+function joint(from, to, a, b, bend) {
+  const d = dist(from, to);
+  if (d > a + b + 1.5) warnings.push(`${current}: limb ${Math.round(d)} long, can reach ${a + b}`);
+  const along = d >= a + b ? (d * a) / (a + b) : (a * a - b * b + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, a * a - along * along)) * (d >= a + b ? 0 : 1);
+  const ux = (to[0] - from[0]) / d, uy = (to[1] - from[1]) / d;
+  const base = [from[0] + ux * along, from[1] + uy * along];
+  const [tx, ty] = TOWARDS[bend];
+  const s = -uy * tx + ux * ty >= 0 ? 1 : -1;
+  return [base[0] - uy * h * s, base[1] + ux * h * s];
+}
+
+/** Rounded bar that tapers from radius r1 to r2. */
+function capsule(a, b, r1, r2) {
+  const d = dist(a, b) || 0.01, t = Math.atan2(b[1] - a[1], b[0] - a[0]), k = Math.acos(Math.max(-1, Math.min(1, (r1 - r2) / d)));
+  const on = (c, r, w) => [c[0] + Math.cos(w) * r, c[1] + Math.sin(w) * r];
+  return `M${P(on(a, r1, t + k))}A${r1} ${r1} 0 1 1 ${P(on(a, r1, t - k))}L${P(on(b, r2, t - k))}A${r2} ${r2} 0 0 1 ${P(on(b, r2, t + k))}Z`;
+}
+const shape = (cls, d) => `<path class="${cls}" d="${d}"/>`;
+
+function limb(cls, from, to, { a, b, r, bend, mid, names }) {
+  const m = mid ?? joint(from, to, a, b, bend);
+  if (names) (joints[names[0]] = m), (joints[names[1]] = to);
+  return shape(cls, capsule(from, m, r[0], r[1]) + capsule(m, to, r[1], r[2]));
+}
+const arm = (cls, shoulder, o, pre) => limb(cls, shoulder, o.hand, { names: [pre + "elbow", pre + "hand"], a: LEN.upper, b: LEN.fore, r: [7.5, 6, 5], bend: o.bend ?? "d", mid: o.elbow });
+function leg(cls, hip, o, pre) {
+  const f = o.foot ?? 0, side = o.flip ? -1 : 1; // foot: angle of the sole, toes to the right unless flip
+  const t = (dx, dy) => { const c = Math.cos((f * Math.PI) / 180), s = Math.sin((f * Math.PI) / 180); return [o.ankle[0] + side * (dx * c + dy * s), o.ankle[1] - dx * s + dy * c]; };
+  joints[pre + "foot"] = t(7, 4);
+  const main = limb(cls, hip, o.ankle, { names: [pre + "knee", pre + "ankle"], a: LEN.thigh, b: LEN.shin, r: [9.5, 7.5, 5.5], bend: o.bend ?? "r", mid: o.knee });
+  return main.replace('"/>', capsule(t(-3, 3), t(16, 4), 5, 4) + '"/>');
+}
+
+/**
+ * Side view. hip + torso angle place the body; near limbs are dark, far limbs grey.
+ * between = drawn behind the near arm, in front of the body (e.g. a barbell the hand holds).
+ */
+export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "" }) {
+  const shoulder = at(hip, torso, LEN.torso);
+  const headAt = at(shoulder, head ?? torso, LEN.neck);
+  const middle = at([(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], 90, curve / 2);
+  Object.assign(joints, { hip, shoulder, head: headAt, back: middle, neck: at(shoulder, head ?? torso, 13) });
+  const body = curve
+    ? `<path class="spine" d="M${P(hip)}Q${P(at([(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], 90, curve))} ${P(shoulder)}"/>`
+    : shape("ink", capsule(hip, shoulder, 10, 11.5));
+  const headSvg = `<circle class="ink${headOverArm ? " halo" : ""}" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>`;
+  const near = nearArm ? arm("ink halo", shoulder, nearArm, "") : "";
+  return (farArm ? arm("far", shoulder, farArm, "far ") : "") + (farLeg ? leg("far", hip, farLeg, "far ") : "") + (nearLeg ? leg("ink halo", hip, nearLeg, "") : "")
+    + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
+}
+
+/** Front view: neck and hip centre, limbs given left / right as seen. */
+export function front({ neck, hip, head = 90, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
+  const headAt = at([neck[0], neck[1] + 4], head, LEN.neck);
+  const arms = arm(armsBehind ? "far" : "ink", [neck[0] - 17, neck[1] + 4], leftArm, "far ") + arm(armsBehind ? "far" : "ink", [neck[0] + 17, neck[1] + 4], rightArm, "");
+  const [nx, ny] = neck, [hx, hy] = hip;
+  Object.assign(joints, { hip, shoulder: [nx + 17, ny + 4], "far shoulder": [nx - 17, ny + 4], head: headAt, neck, back: [(nx + hx) / 2, (ny + hy) / 2] });
+  const torso = `<path class="ink round" d="M${P([nx - 15, ny + 4])}L${P([nx + 15, ny + 4])}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
+  const legs = [[-9, { flip: true, ...leftLeg }], [9, rightLeg]].map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
+  return `${arms}${torso}<circle class="ink" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>${legs}`;
+}
+
+// ---------- equipment ----------
+export const floor = (x1 = 14, x2 = 226) => `<path class="line" d="M${x1} ${FLOOR + 1.5}H${x2}"/>`;
+export const wall = (x, y = 24) => `<path class="wall" d="M${x + 4} ${y}V${FLOOR}"/>`;
+export const box = (x1, x2, top, bottom = FLOOR) => `<rect class="gear" x="${x1}" y="${top}" width="${x2 - x1}" height="${bottom - top}" rx="5"/>`;
+export const bench = (x1, x2, top) =>
+  `<path class="leg" d="M${x1 + 12} ${top + 8}V${FLOOR - 1}M${x2 - 12} ${top + 8}V${FLOOR - 1}"/><rect class="gear" x="${x1}" y="${top}" width="${x2 - x1}" height="12" rx="5"/>`;
+export const dumbbell = ([x, y], cls = "load") =>
+  `<g class="${cls}" transform="translate(${n(x)} ${n(y)})"><rect x="-13" y="-2.5" width="26" height="5"/><rect x="-20" y="-9" width="9" height="18" rx="2.5"/><rect x="11" y="-9" width="9" height="18" rx="2.5"/></g>`;
+/** Grip of the kettlebell at the given point; angle = direction in which the ball hangs. */
+export const kettlebell = ([x, y], angle = -90) =>
+  `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-angle - 90)})"><path class="handle" d="M-8 12L-7 3Q-6 0 -3 0H3Q6 0 7 3L8 12"/><circle class="load" cx="0" cy="20" r="13"/></g>`;
+export const plate = ([x, y], r = 26) =>
+  `<circle class="plate" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
+
+// ---------- motion ----------
+const tip = ([x, y], angle) => { const a = at([x, y], angle + 142, 11), b = at([x, y], angle - 142, 11); return `M${P(a)}L${P([x, y])}L${P(b)}`; };
+export function arrow(from, to, both = false) {
+  const t = (Math.atan2(from[1] - to[1], to[0] - from[0]) * 180) / Math.PI;
+  return `<path class="move" d="M${P(from)}L${P(to)}${tip(to, t)}${both ? tip(from, t + 180) : ""}"/>`;
+}
+/** Curved arrow through a control point. */
+export function swing(from, ctrl, to, { both = false, dashed = false } = {}) {
+  const t = (a, b) => (Math.atan2(a[1] - b[1], b[0] - a[0]) * 180) / Math.PI;
+  return `<path class="move${dashed ? " dash" : ""}" d="M${P(from)}Q${P(ctrl)} ${P(to)}"/><path class="move" d="${tip(to, t(ctrl, to))}${both ? tip(from, t(ctrl, from)) : ""}"/>`;
+}
+export const word = ([x, y], s, size = 24) => `<text x="${x}" y="${y}" font-size="${size}">${s}</text>`;
+export const tick = (d) => `<path class="move thin" d="${d}"/>`;
+
+// Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
+const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
+  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.leg{stroke-width:5}`
+  + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}`
+  + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
+  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}`
+  + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
+
+const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`
+  + `text.num{display:inline;fill:#fff}.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}.body{fill:#c9cbc8}.print{fill:#1d2128}`
+  + `@media(prefers-color-scheme:dark){.mark,.guide{stroke:#4ade80}.badge{fill:#4ade80;stroke:#2b2f35}text.num{fill:#0c2415}.inset{fill:#1f2226;stroke:#434951}.body{fill:#5d646e}.print{fill:#eceef1}}`;
+
+const badge = ([x, y], i) => `<circle class="badge" cx="${n(x)}" cy="${n(y)}" r="13"/><text class="num" x="${n(x)}" y="${n(y + 5.8)}" font-size="16">${i}</text>`;
+
+/** Seen from above: shoulders with feet or hands below, `width` relative to shoulder width. */
+function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
+  const cx = corner === "l" ? 52 : 188, half = 21 * width;
+  const print = kind === "feet"
+    ? (s) => `<path class="print" transform="translate(${n(cx + s * half)} 62) rotate(${s * out})" d="M-5 11Q-6 16 0 16T5 11L6 -8Q5 -16 0 -16T-7 -8Z"/>`
+    : (s) => `<path class="print" transform="translate(${n(cx + s * half)} 62) scale(${s} 1)" d="M-6 9Q-6 13 0 13T6 9V-7Q6 -10 4 -10T2 -7Q2 -13 0 -13T-2 -7Q-3 -12 -5 -10L-6 -1L-10 -5Q-13 -5 -12 -2Z"/>`;
+  return `<g transform="translate(0 ${corner === "br" ? 112 : 0})"><rect class="inset" x="${cx - 44}" y="8" width="88" height="80" rx="10"/><rect class="body" x="${cx - 28}" y="18" width="56" height="16" rx="8"/><circle class="body" cx="${cx}" cy="25" r="11"/>`
+    + `<path class="guide" d="M${cx - 21} 38V84M${cx + 21} 38V84"/>${print(-1)}${print(1)}</g>`;
+}
+
+/** One numbered marker: a ring on a joint, a line through joints, or an inset seen from above. */
+function mark(m, i, pt, placed) {
+  let svgOut = "", spot;
+  const away = (p, angle, d) => { const q = at(p, angle, d); return [Math.min(225, Math.max(15, q[0])), Math.min(224, Math.max(15, q[1]))]; };
+  if (m.inset) {
+    svgOut = inset(m.inset);
+    spot = [m.inset.corner ? 144 : 96, m.inset.corner === "br" ? 132 : 20];
+  } else {
+    const pts = (m.line ?? [m.on]).map(pt);
+    const anchor = m.line ? (m.on ? pt(m.on) : pts[Math.floor(pts.length / 2)]) : pts[0];
+    const r = m.line ? 0 : (m.r ?? 13);
+    spot = away(anchor, m.dir, m.far ?? 40);
+    svgOut = `<path class="mark lead" d="M${P(at(anchor, m.dir, r))}L${P(spot)}"/>`
+      + (m.line ? `<path class="mark" d="M${pts.map(P).join("L")}"/>` : `<circle class="mark" cx="${n(anchor[0])}" cy="${n(anchor[1])}" r="${r}"/>`);
+    if (m.push !== undefined) { // direction in which the marked part should work
+      const a = at(anchor, m.push, r + 5), b = at(anchor, m.push, r + 27);
+      svgOut += `<path class="mark" d="M${P(a)}L${P(b)}${tip(b, m.push)}"/>`;
+    }
+  }
+  for (const q of placed) if (dist(q, spot) < 27) warnings.push(`${current}: markers ${i} and ${placed.indexOf(q) + 1} overlap`);
+  placed.push(spot);
+  return [svgOut, badge(spot, i)];
+}
+
+/** scale / dx / dy fit a pose into the tile; scaling keeps the floor line in place. With focus: the technique view. */
+export function svg(name, draw, focus) {
+  current = name;
+  joints = {};
+  const { art, scale = 1, dx = 0, dy = 0 } = draw();
+  const ox = 120 - 120 * scale + dx, oy = FLOOR - FLOOR * scale + dy;
+  const g = scale === 1 && !dx && !dy ? art : `<g transform="translate(${n(ox)} ${n(oy)}) scale(${scale})">${art}</g>`;
+  let overlay = "";
+  if (focus) {
+    const pt = (a) => {
+      const p = Array.isArray(a) ? a : joints[a];
+      if (!p) throw new Error(`${name}: no joint "${a}" (${Object.keys(joints).join(", ")})`);
+      return [p[0] * scale + ox, p[1] * scale + oy];
+    };
+    const placed = [], parts = focus.map((m, i) => mark(m, i + 1, pt, placed));
+    overlay = parts.map((p) => p[0]).join("") + parts.map((p) => p[1]).join("");
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><style>${STYLE}${focus ? FOCUS_STYLE : ""}</style><rect class="t" width="240" height="240"/>${g}${overlay}</svg>\n`;
+}

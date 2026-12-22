@@ -14,7 +14,7 @@ const strOrNull = (description: string) => ({ type: ["string", "null"], descript
 const UNIT = { type: "string", enum: ["A", "B", "C", "C_home"], description: "Training unit: A (Tuesday), B (Thursday), C (Sunday), C_home (Sunday at home)" };
 
 const itemProps = {
-  label: str("Row label on the card, e.g. '3a'"),
+  label: str("Row label on the card, e.g. '3a'; unique within the unit"),
   exercise_id: str("Exercise slug, see list_exercises"),
   name: strOrNull("Display name if it should differ from the exercise name (e.g. '… schwer')"),
   cue: strOrNull("Short technique cue shown in the app (German)"),
@@ -27,7 +27,7 @@ const itemProps = {
   target_max: numOrNull("Upper end of the target weight in kg"),
   per_hand: { type: "integer", enum: [0, 1], description: "1 if the weight is per dumbbell (2 × …)" },
   note: strOrNull("Small note under the target, e.g. equipment"),
-  pos: int("Position within the unit (1 = first)"),
+  pos: int("Position within the unit (1 = first); the other items shift, labels stay"),
 };
 
 const tools: Tool[] = [
@@ -63,11 +63,11 @@ const tools: Tool[] = [
   },
   {
     name: "log_session",
-    description: "Record a completed training session after the fact, e.g. from a photo of a filled-in training card. Entries refer to plan items by card label (preferred) or exercise_id. A session with the same date and unit is replaced, so corrections are safe to re-send. The last logged weight per exercise becomes the 'current weight' in the app.",
+    description: "Record a completed training session after the fact, e.g. from a photo of a filled-in training card. Entries refer to plan items by card label (preferred) or exercise_id. A session with the same date and unit is replaced, including one still active in the app, so corrections are safe to re-send. The last logged weight per exercise becomes the 'current weight' in the app.",
     inputSchema: obj({
       date: str("Training date YYYY-MM-DD"),
       unit: UNIT,
-      week: int("Plan week 1–12; defaults to the week derived from the date"),
+      week: int("Plan week 1–12; defaults to the week derived from the date; required if the date is outside the current 12-week block or no start date is set"),
       note: str("Optional note for the session"),
       entries: {
         type: "array",
@@ -115,7 +115,7 @@ const tools: Tool[] = [
       id: str("Slug: a-z, 0-9, -"),
       name: str("Display name (German)"),
       video_url: strOrNull("https link to an instruction video"),
-      image: strOrNull("Image file name, e.g. 'hip-thrust.png'"),
+      image: strOrNull("Image file name, e.g. 'hip-thrust.svg'"),
       step_kg: { type: "number", description: "Step for the +/- buttons in kg" },
     }, ["id"]),
     run: (a, env) => core.upsertExercise(env.DB, a),

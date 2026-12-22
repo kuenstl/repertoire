@@ -39,17 +39,28 @@ async function putState(db: D1Database, key: string, value: string) {
   await db.prepare("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value).run();
 }
 
-/** Week 1 starts on the Monday stored in state.start_date (defaults to the current week). */
+const rawWeek = (start: string, date: string) => Math.floor((dayNumber(date) - dayNumber(start)) / 7) + 1;
+
+/** Week 1 starts on the Monday stored in state.start_date (defaults to the current week). Only call this for the current day; see backfillWeek. */
 export async function weekOf(db: D1Database, date: string) {
   let start = await getState(db, "start_date");
   if (!start) {
     start = fromDayNumber(monday(date));
     await putState(db, "start_date", start);
   }
-  const raw = Math.floor((dayNumber(date) - dayNumber(start)) / 7) + 1;
+  const raw = rawWeek(start, date);
   const week = Math.min(12, Math.max(1, raw));
   const phase = Math.ceil(week / 4);
   return { week, phase, phase_name: PHASE_NAMES[phase], start_date: start, block_finished: raw > 12, hint: weekHint(week, raw > 12) };
+}
+
+/** Plan week of a past session. Never stores a start date and never clamps: a wrong guess would file the session under the wrong phase. */
+async function backfillWeek(db: D1Database, date: string): Promise<number> {
+  const start = await getState(db, "start_date");
+  if (!start) throw new HttpError(400, "the plan has no start date yet: pass week (1..12) or call set_week first");
+  const week = rawWeek(start, date);
+  if (week < 1 || week > 12) throw new HttpError(400, `${date} is outside the current 12-week block (starts ${start}): pass week (1..12)`);
+  return week;
 }
 
 export async function setWeek(db: D1Database, week: number, asOf: string) {
@@ -117,7 +128,10 @@ export async function sessionDetail(db: D1Database, id: number) {
 export async function status(db: D1Database, env: Env) {
   const date = today(env);
   const w = await weekOf(db, date);
-  const done = (await db.prepare("SELECT DISTINCT unit FROM sessions WHERE week = ? AND status = 'done' AND date >= ?").bind(w.week, w.start_date).all<{ unit: string }>()).results.map((r) => r.unit);
+  // By calendar week, not by stored plan week: the plan week can be repeated, skipped or stuck at 12.
+  const mon = monday(date);
+  const done = (await db.prepare("SELECT DISTINCT unit FROM sessions WHERE status = 'done' AND date BETWEEN ? AND ?")
+    .bind(fromDayNumber(mon), fromDayNumber(mon + 6)).all<{ unit: string }>()).results.map((r) => r.unit);
   const doneBase = new Set(done.map((u) => (u === "C_home" ? "C" : u)));
   const byDay = WEEKDAY_UNIT[weekday(date)];
   const suggested = byDay && !doneBase.has(byDay) ? byDay : (["A", "B", "C"].find((u) => !doneBase.has(u)) ?? "A");
@@ -170,7 +184,7 @@ export async function logItem(db: D1Database, sessionId: number, input: LogInput
     await db.prepare(
       `INSERT INTO logs (session_id, plan_item_id, exercise_id, status, weight_kg, reps, rir, note, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(session_id, plan_item_id) DO UPDATE SET status = excluded.status, weight_kg = excluded.weight_kg,
+       ON CONFLICT(session_id, plan_item_id) DO UPDATE SET exercise_id = excluded.exercise_id, status = excluded.status, weight_kg = excluded.weight_kg,
          reps = excluded.reps, rir = excluded.rir, note = excluded.note, created_at = excluded.created_at`)
       .bind(sessionId, item.id, item.exercise_id, input.status, done ? num(input.weight_kg, "weight_kg") : null,
         done ? text(input.reps, 40) : null, done ? text(input.rir, 20) : null, text(input.note), new Date().toISOString()).run();
@@ -193,34 +207,42 @@ export async function deleteSession(db: D1Database, id: number) {
 
 export interface BackfillEntry { label?: string; exercise_id?: string; status?: string; weight_kg?: unknown; reps?: unknown; rir?: unknown; note?: unknown }
 
-/** Record a finished session after the fact (e.g. from a photo of a filled-in card). Replaces a session with the same date and unit. */
+/** Record a finished session after the fact (e.g. from a photo of a filled-in card). Replaces any session with the same date and unit, finished or still active. */
 export async function backfillSession(db: D1Database, a: { date?: unknown; unit?: unknown; week?: unknown; note?: unknown; entries?: BackfillEntry[] }) {
   if (!isDate(a.date)) throw new HttpError(400, "date must be YYYY-MM-DD");
   const unit = String(a.unit);
   if (!(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "unit must be A, B, C or C_home");
-  const week = a.week === undefined || a.week === null ? (await weekOf(db, a.date)).week : Number(a.week);
+  const week = a.week === undefined || a.week === null ? await backfillWeek(db, a.date) : Number(a.week);
   if (!Number.isInteger(week) || week < 1 || week > 12) throw new HttpError(400, "week must be 1..12");
   const phase = Math.ceil(week / 4);
   const items = (await db.prepare("SELECT id, label, exercise_id FROM plan_items WHERE phase = ? AND unit = ? ORDER BY pos").bind(phase, unit).all<{ id: number; label: string; exercise_id: string }>()).results;
+  const seen = new Set<number>();
   const rows = (a.entries ?? []).map((e, n) => {
-    const item = items.find((it) => (e.label !== undefined ? it.label === String(e.label) : it.exercise_id === e.exercise_id));
-    if (!item) throw new HttpError(400, `entry ${n + 1}: no plan item ${e.label ?? e.exercise_id} in phase ${phase} unit ${unit}`);
+    const key = e.label ?? e.exercise_id;
+    const matches = items.filter((it) => (e.label !== undefined ? it.label === String(e.label) : it.exercise_id === e.exercise_id));
+    if (!matches.length) throw new HttpError(400, `entry ${n + 1}: no plan item ${key} in phase ${phase} unit ${unit}`);
+    if (matches.length > 1) throw new HttpError(400, `entry ${n + 1}: ${key} matches several plan items in phase ${phase} unit ${unit}; use a unique label`);
+    const item = matches[0];
+    if (seen.has(item.id)) throw new HttpError(400, `entry ${n + 1}: plan item ${key} appears more than once`);
+    seen.add(item.id);
     const st = e.status ?? "done";
     if (st !== "done" && st !== "skipped") throw new HttpError(400, `entry ${n + 1}: status must be done or skipped`);
     return { item, st, weight: st === "done" ? num(e.weight_kg, "weight_kg") : null, reps: text(e.reps, 40), rir: text(e.rir, 20), note: text(e.note) };
   });
-  const old = (await db.prepare("SELECT id FROM sessions WHERE date = ? AND unit = ? AND status = 'done'").bind(a.date, unit).all<{ id: number }>()).results;
-  for (const o of old) await deleteSession(db, o.id);
+  const old = (await db.prepare("SELECT id FROM sessions WHERE date = ? AND unit = ?").bind(a.date, unit).all<{ id: number }>()).results;
   const stamp = a.date + "T12:00:00.000Z";
-  const r = await db.prepare("INSERT INTO sessions (date, week, phase, unit, status, started_at, finished_at, note) VALUES (?, ?, ?, ?, 'done', ?, ?, ?)")
-    .bind(a.date, week, phase, unit, stamp, stamp, text(a.note)).run();
-  const id = r.meta.last_row_id;
-  const seen = new Set<number>();
-  const stmts = rows.filter((x) => !seen.has(x.item.id) && seen.add(x.item.id)).map((x) =>
-    db.prepare("INSERT INTO logs (session_id, plan_item_id, exercise_id, status, weight_kg, reps, rir, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, x.item.id, x.item.exercise_id, x.st, x.weight, x.reps, x.rir, x.note, stamp));
-  if (stmts.length) await db.batch(stmts);
-  return { session_id: id, date: a.date, week, phase, unit, logged: stmts.length, replaced_sessions: old.map((o) => o.id) };
+  // One batch = one transaction: a failure must not leave the old session deleted. After the deletes, date + unit identify the new session.
+  const results = await db.batch([
+    db.prepare("DELETE FROM logs WHERE session_id IN (SELECT id FROM sessions WHERE date = ? AND unit = ?)").bind(a.date, unit),
+    db.prepare("DELETE FROM sessions WHERE date = ? AND unit = ?").bind(a.date, unit),
+    db.prepare("INSERT INTO sessions (date, week, phase, unit, status, started_at, finished_at, note) VALUES (?, ?, ?, ?, 'done', ?, ?, ?)")
+      .bind(a.date, week, phase, unit, stamp, stamp, text(a.note)),
+    ...rows.map((x) =>
+      db.prepare(`INSERT INTO logs (session_id, plan_item_id, exercise_id, status, weight_kg, reps, rir, note, created_at)
+                  VALUES ((SELECT id FROM sessions WHERE date = ? AND unit = ?), ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(a.date, unit, x.item.id, x.item.exercise_id, x.st, x.weight, x.reps, x.rir, x.note, stamp)),
+  ]);
+  return { session_id: results[2].meta.last_row_id, date: a.date, week, phase, unit, logged: rows.length, replaced_sessions: old.map((o) => o.id) };
 }
 
 export async function history(db: D1Database, exerciseId?: string, limit = 20) {
@@ -248,13 +270,36 @@ async function requireExercise(db: D1Database, id: unknown) {
   if (!(await db.prepare("SELECT 1 FROM exercises WHERE id = ?").bind(id ?? null).first())) throw new HttpError(400, `unknown exercise_id ${id}`);
 }
 
+function position(v: unknown, max: number): number {
+  const n = Number(v);
+  if (v === null || !Number.isInteger(n)) throw new HttpError(400, "pos must be an integer");
+  return Math.min(max, Math.max(1, n));
+}
+/** Labels identify items when a card is logged, so they must be unique within a unit. */
+async function unitItems(db: D1Database, phase: number, unit: string) {
+  return (await db.prepare("SELECT id, label FROM plan_items WHERE phase = ? AND unit = ? ORDER BY pos, id").bind(phase, unit).all<{ id: number; label: string }>()).results;
+}
+function requireFreeLabel(others: { label: string }[], label: unknown) {
+  if (others.some((o) => o.label === String(label))) throw new HttpError(400, `label ${label} is already used in this unit`);
+}
+
 export async function updatePlanItem(db: D1Database, a: Record<string, unknown>) {
   const id = Number(a.id);
-  const vals = itemValues(a);
-  if (!vals.length) throw new HttpError(400, "nothing to update");
+  const vals = itemValues(a).filter(([f]) => f !== "pos");
+  if (!vals.length && !("pos" in a)) throw new HttpError(400, "nothing to update");
+  const item = await db.prepare("SELECT phase, unit FROM plan_items WHERE id = ?").bind(id).first<{ phase: number; unit: string }>();
+  if (!item) throw new HttpError(404, "plan item not found");
   if ("exercise_id" in a) await requireExercise(db, a.exercise_id);
-  const r = await db.prepare(`UPDATE plan_items SET ${vals.map(([f]) => `${f} = ?`).join(", ")} WHERE id = ?`).bind(...vals.map(([, v]) => v), id).run();
-  if (!r.meta.changes) throw new HttpError(404, "plan item not found");
+  const others = (await unitItems(db, item.phase, item.unit)).filter((o) => o.id !== id);
+  if ("label" in a) requireFreeLabel(others, a.label);
+  const stmts: D1PreparedStatement[] = [];
+  if (vals.length) stmts.push(db.prepare(`UPDATE plan_items SET ${vals.map(([f]) => `${f} = ?`).join(", ")} WHERE id = ?`).bind(...vals.map(([, v]) => v), id));
+  if ("pos" in a) {
+    const order = others.map((o) => o.id);
+    order.splice(position(a.pos, order.length + 1) - 1, 0, id);
+    order.forEach((itemId, n) => stmts.push(db.prepare("UPDATE plan_items SET pos = ? WHERE id = ?").bind(n + 1, itemId)));
+  }
+  await db.batch(stmts);
   return (await getPlan(db)).find((p) => p.id === id);
 }
 
@@ -262,18 +307,31 @@ export async function addPlanItem(db: D1Database, a: Record<string, unknown>) {
   const phase = Number(a.phase), unit = String(a.unit);
   if (![1, 2, 3].includes(phase) || !(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "phase must be 1..3 and unit A, B, C or C_home");
   await requireExercise(db, a.exercise_id);
-  const max = (await db.prepare("SELECT COALESCE(MAX(pos), 0) AS m FROM plan_items WHERE phase = ? AND unit = ?").bind(phase, unit).first<number>("m")) ?? 0;
-  const pos = a.pos === undefined ? max + 1 : Math.min(max + 1, Math.max(1, Number(a.pos)));
-  await db.prepare("UPDATE plan_items SET pos = pos + 1 WHERE phase = ? AND unit = ? AND pos >= ?").bind(phase, unit, pos).run();
-  const vals = itemValues({ label: String(pos), ...a, pos });
-  const r = await db.prepare(`INSERT INTO plan_items (phase, unit, ${vals.map(([f]) => f).join(", ")}) VALUES (?, ?, ${vals.map(() => "?").join(", ")})`)
-    .bind(phase, unit, ...vals.map(([, v]) => v)).run();
-  return (await getPlan(db, phase, unit)).find((p) => p.id === r.meta.last_row_id);
+  const items = await unitItems(db, phase, unit);
+  const pos = a.pos === undefined ? items.length + 1 : position(a.pos, items.length + 1);
+  let label = a.label;
+  if (label === undefined || label === null || label === "") {
+    // Existing labels stay as printed on the card, so take the next free number if this one ("2", or "2a") is in use.
+    const used = items.map((it) => parseInt(it.label, 10) || 0);
+    label = String(used.includes(pos) ? Math.max(...used) + 1 : pos);
+  }
+  requireFreeLabel(items, label);
+  const vals = itemValues({ ...a, label, pos });
+  const results = await db.batch([
+    db.prepare("UPDATE plan_items SET pos = pos + 1 WHERE phase = ? AND unit = ? AND pos >= ?").bind(phase, unit, pos),
+    db.prepare(`INSERT INTO plan_items (phase, unit, ${vals.map(([f]) => f).join(", ")}) VALUES (?, ?, ${vals.map(() => "?").join(", ")})`)
+      .bind(phase, unit, ...vals.map(([, v]) => v)),
+  ]);
+  return (await getPlan(db, phase, unit)).find((p) => p.id === results[1].meta.last_row_id);
 }
 
 export async function removePlanItem(db: D1Database, id: number) {
-  const r = await db.prepare("DELETE FROM plan_items WHERE id = ?").bind(id).run();
-  if (!r.meta.changes) throw new HttpError(404, "plan item not found");
+  const item = await db.prepare("SELECT phase, unit, pos FROM plan_items WHERE id = ?").bind(id).first<{ phase: number; unit: string; pos: number }>();
+  if (!item) throw new HttpError(404, "plan item not found");
+  await db.batch([
+    db.prepare("DELETE FROM plan_items WHERE id = ?").bind(id),
+    db.prepare("UPDATE plan_items SET pos = pos - 1 WHERE phase = ? AND unit = ? AND pos > ?").bind(item.phase, item.unit, item.pos),
+  ]);
   return { removed: id }; // logs keep their exercise_id, so history survives
 }
 
