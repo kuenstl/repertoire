@@ -14,10 +14,14 @@ let current = "";
 /** Joints of the pose drawn last; the focus overlay attaches its markers to them. */
 let joints = {};
 
-/** Middle joint of a two-part limb; `bend` says which way the joint points. */
+/** Middle joint of a two-part limb; `bend` says which way the joint points, "none" = straight limb (slightly foreshortened if the target is near). */
 export function joint(from, to, a, b, bend) {
   const d = dist(from, to);
   if (d > a + b + 1.5) warnings.push(`${current}: limb ${Math.round(d)} long, can reach ${a + b}`);
+  if (bend === "none") {
+    if (d < (a + b) * 0.88) warnings.push(`${current}: straight limb squeezed to ${Math.round((100 * d) / (a + b))} %`);
+    return [from[0] + ((to[0] - from[0]) * a) / (a + b), from[1] + ((to[1] - from[1]) * a) / (a + b)];
+  }
   const along = d >= a + b ? (d * a) / (a + b) : (a * a - b * b + d * d) / (2 * d);
   const h = Math.sqrt(Math.max(0, a * a - along * along)) * (d >= a + b ? 0 : 1);
   const ux = (to[0] - from[0]) / d, uy = (to[1] - from[1]) / d;
@@ -25,6 +29,17 @@ export function joint(from, to, a, b, bend) {
   const [tx, ty] = TOWARDS[bend];
   const s = -uy * tx + ux * ty >= 0 ? 1 : -1;
   return [base[0] - uy * h * s, base[1] + ux * h * s];
+}
+
+/**
+ * Anatomy check for side views. Seen from the side, an elbow folds towards the front of the body and a knee towards the back.
+ * Exempt: { forearm: true }, where the upper arm is not drawn.
+ * face = 1: looking right when upright (also: on the back with the head left, face down with the head right); -1: mirrored.
+ */
+function checkBend(what, from, mid, to, sense) {
+  const cross = (mid[0] - from[0]) * (to[1] - mid[1]) - (mid[1] - from[1]) * (to[0] - mid[0]);
+  const angle = (Math.asin(Math.max(-1, Math.min(1, cross / (dist(from, mid) * dist(mid, to) || 1)))) * 180) / Math.PI;
+  if (angle * sense > 8) warnings.push(`${current}: ${what} bends the wrong way (${Math.round(angle * sense)}°)`);
 }
 
 /** Rounded bar that tapers from radius r1 to r2. */
@@ -40,8 +55,15 @@ function limb(cls, from, to, { a, b, r, bend, mid, names }) {
   if (names) (joints[names[0]] = m), (joints[names[1]] = to);
   return shape(cls, capsule(from, m, r[0], r[1]) + capsule(m, to, r[1], r[2]));
 }
-const arm = (cls, shoulder, o, pre) => limb(cls, shoulder, o.hand, { names: [pre + "elbow", pre + "hand"], a: LEN.upper, b: LEN.fore, r: [7.5, 6, 5], bend: o.bend ?? "d", mid: o.elbow });
-function leg(cls, hip, o, pre) {
+/** forearm: draw only elbow to hand, for a grip on the back where the upper arm lies hidden behind the forearm. */
+function arm(cls, shoulder, o, pre) {
+  if (o.forearm) {
+    joints[pre + "elbow"] = o.elbow, joints[pre + "hand"] = o.hand;
+    return shape(cls, capsule(o.elbow, o.hand, 6.5, 5.5));
+  }
+  return limb(cls, shoulder, o.hand, { names: [pre + "elbow", pre + "hand"], a: LEN.upper, b: LEN.fore, r: [7.5, 6, 5], bend: o.bend ?? "d", mid: o.elbow });
+}
+export function leg(cls, hip, o, pre) {
   const f = o.foot ?? 0, side = o.flip ? -1 : 1; // foot: angle of the sole, toes to the right unless flip
   const t = (dx, dy) => { const c = Math.cos((f * Math.PI) / 180), s = Math.sin((f * Math.PI) / 180); return [o.ankle[0] + side * (dx * c + dy * s), o.ankle[1] - dx * s + dy * c]; };
   joints[pre + "foot"] = t(7, 4);
@@ -51,9 +73,10 @@ function leg(cls, hip, o, pre) {
 
 /**
  * Side view. hip + torso angle place the body; near limbs are dark, far limbs grey.
+ * bar = centre of the load: has to hang or rest in a vertical line over the middle of the feet, otherwise the figure would tip over.
  * between = drawn behind the near arm, in front of the body (e.g. a barbell the hand holds).
  */
-export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "" }) {
+export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", face = 1, bar }) {
   const shoulder = at(hip, torso, LEN.torso);
   const headAt = at(shoulder, head ?? torso, LEN.neck);
   const middle = at([(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], 90, curve / 2);
@@ -63,11 +86,22 @@ export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, fa
     : shape("ink", capsule(hip, shoulder, 10, 11.5));
   const headSvg = `<circle class="ink${headOverArm ? " halo" : ""}" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>`;
   const near = nearArm ? arm("ink halo", shoulder, nearArm, "") : "";
-  return (farArm ? arm("far", shoulder, farArm, "far ") : "") + (farLeg ? leg("far", hip, farLeg, "far ") : "") + (nearLeg ? leg("ink halo", hip, nearLeg, "") : "")
+  const svgOut = (farArm ? arm("far", shoulder, farArm, "far ") : "") + (farLeg ? leg("far", hip, farLeg, "far ") : "") + (nearLeg ? leg("ink halo", hip, nearLeg, "") : "")
     + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
+  for (const pre of ["", "far "]) {
+    const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
+    if (a && !a.forearm) checkBend(`${pre}elbow`, shoulder, joints[pre + "elbow"], joints[pre + "hand"], face);
+    if (l) checkBend(`${pre}knee`, hip, joints[pre + "knee"], joints[pre + "ankle"], -face);
+  }
+  if (bar) {
+    const feet = [nearLeg, farLeg].filter(Boolean).map((l) => l.ankle[0] + 6.5); // the sole reaches from heel -8 to toes +21 around the ankle
+    const off = bar[0] - feet.reduce((a, b) => a + b, 0) / feet.length;
+    if (Math.abs(off) > 5) warnings.push(`${current}: load is ${Math.round(off)} off the middle of the feet`);
+  }
+  return svgOut;
 }
 
-/** Front view: neck and hip centre, limbs given left / right as seen; tilt turns the shoulder line (degrees, clockwise). */
+/** Front view: neck and hip centre, limbs given left / right as seen (a leg may be left out); tilt turns the shoulder line (degrees, clockwise). */
 export function front({ neck, hip, head = 90, tilt = 0, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
   const cos = Math.cos((tilt * Math.PI) / 180), sin = Math.sin((tilt * Math.PI) / 180);
   const by = (dx, dy) => [neck[0] + dx * cos - dy * sin, neck[1] + dx * sin + dy * cos];
@@ -75,7 +109,7 @@ export function front({ neck, hip, head = 90, tilt = 0, leftArm, rightArm, leftL
   const arms = arm(armsBehind ? "far" : "ink", left, leftArm, "far ") + arm(armsBehind ? "far" : "ink", right, rightArm, "");
   Object.assign(joints, { hip, shoulder: right, "far shoulder": left, head: headAt, neck, back: [(neck[0] + hx) / 2, (neck[1] + hy) / 2] });
   const torso = `<path class="ink round" d="M${P(by(-15, 4))}L${P(by(15, 4))}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
-  const legs = [[-9, { flip: true, ...leftLeg }], [9, rightLeg]].map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
+  const legs = [[-9, leftLeg && { flip: true, ...leftLeg }], [9, rightLeg]].filter(([, o]) => o).map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
   return `${arms}${torso}<circle class="ink" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>${legs}`;
 }
 
@@ -90,6 +124,8 @@ export const dumbbell = ([x, y], cls = "load") =>
 /** Grip of the kettlebell at the given point; angle = direction in which the ball hangs. */
 export const kettlebell = ([x, y], angle = -90) =>
   `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-angle - 90)})"><path class="handle" d="M-8 12L-7 3Q-6 0 -3 0H3Q6 0 7 3L8 12"/><circle class="load" cx="0" cy="20" r="13"/></g>`;
+/** End of a barbell, drawn over the hand that holds it. */
+export const barEnd = ([x, y]) => `<circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
 export const plate = ([x, y], r = 26) =>
   `<circle class="plate" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
 
@@ -109,10 +145,10 @@ export const tick = (d) => `<path class="move thin" d="${d}"/>`;
 
 // Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
 export const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
-  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.leg{stroke-width:5}`
+  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}`
   + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}`
   + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
-  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}`
+  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}`
   + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
 
 const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`
@@ -132,7 +168,8 @@ export function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
 }
 
 /** A pose with the joints it was drawn from, for the technique videos. */
-export function posed(draw) {
+export function posed(name, draw) {
+  current = name;
   joints = {};
   const art = draw();
   return { art, joints };
@@ -162,11 +199,11 @@ function mark(m, i, pt, placed) {
   return [svgOut, badge(spot, i)];
 }
 
-/** scale / dx / dy fit a pose into the tile; scaling keeps the floor line in place. With focus: the technique view. */
+/** scale / dx / dy fit a pose into the tile; scaling keeps the floor line in place. With focus: the technique view; draw gets true then. */
 export function svg(name, draw, focus) {
   current = name;
   joints = {};
-  const { art, scale = 1, dx = 0, dy = 0 } = draw();
+  const { art, scale = 1, dx = 0, dy = 0 } = draw(Boolean(focus));
   const ox = 120 - 120 * scale + dx, oy = FLOOR - FLOOR * scale + dy;
   const g = scale === 1 && !dx && !dy ? art : `<g transform="translate(${n(ox)} ${n(oy)}) scale(${scale})">${art}</g>`;
   let overlay = "";
