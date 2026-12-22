@@ -32,9 +32,12 @@ const icons = {
     const hip = [86, 160];
     return { art: f + side({ hip, torso: 68, farLeg: { ankle: [128, 198] }, nearLeg: { ankle: [120, 198] }, farArm: { hand: [137, 114] }, nearArm: { hand: [132, 116] }, between: kettlebell([136, 108]) }) + up(196) };
   },
-  "lh-kniebeuge": () => ({
-    art: f + `<path class="wall" d="M42 64V206M46 144H78"/>` + plate([96, 104], 30) + side({ hip: [84, 160], torso: 62, farLeg: { ankle: [126, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: [100, 101], elbow: [104, 134], sideways: true } }) + up(196),
-  }),
+  "lh-kniebeuge": (technique) => {
+    const lifter = side({ hip: [84, 160], torso: 62, farLeg: { ankle: [126, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: [100, 101], elbow: [104, 134], sideways: true } });
+    if (!technique) return { art: f + plate([96, 104], 30) + lifter + up(196) };
+    // The rack appears only here, where a caption explains it: posts, base and the safety bar just under the barbell.
+    return { scale: 0.85, dx: -36, art: floor(36, 286) + `<path class="wall" d="M40 16V203H168V16"/>` + plate([96, 104], 30) + `<path class="safety" d="M40 115H168"/>` + lifter };
+  },
   "rdl-kh": () => ({
     art: f + side({ ...hinge, farArm: straight([142, 164]), nearArm: straight([136, 163]) }) + dumbbell([137, 168]) + arrow([66, 118], [28, 118]),
   }),

@@ -129,10 +129,10 @@ export const tick = (d) => `<path class="move thin" d="${d}"/>`;
 
 // Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
 const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
-  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.leg{stroke-width:5}`
+  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}`
   + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}`
   + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
-  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}`
+  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}`
   + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
 
 const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`
@@ -175,11 +175,11 @@ function mark(m, i, pt, placed) {
   return [svgOut, badge(spot, i)];
 }
 
-/** scale / dx / dy fit a pose into the tile; scaling keeps the floor line in place. With focus: the technique view. */
+/** scale / dx / dy fit a pose into the tile; scaling keeps the floor line in place. With focus: the technique view; draw gets true then. */
 export function svg(name, draw, focus) {
   current = name;
   joints = {};
-  const { art, scale = 1, dx = 0, dy = 0 } = draw();
+  const { art, scale = 1, dx = 0, dy = 0 } = draw(Boolean(focus));
   const ox = 120 - 120 * scale + dx, oy = FLOOR - FLOOR * scale + dy;
   const g = scale === 1 && !dx && !dy ? art : `<g transform="translate(${n(ox)} ${n(oy)}) scale(${scale})">${art}</g>`;
   let overlay = "";
