@@ -33,7 +33,7 @@ export function joint(from, to, a, b, bend) {
 
 /**
  * Anatomy check for side views. Seen from the side, an elbow folds towards the front of the body and a knee towards the back.
- * Exempt: { forearm: true }, where the upper arm is not drawn.
+ * Exempt: { forearm: true }, where the upper arm is not drawn, and { turned: true }, an arm turned out of the side plane.
  * face = 1: looking right when upright (also: on the back with the head left, face down with the head right); -1: mirrored.
  */
 function checkBend(what, from, mid, to, sense) {
@@ -75,14 +75,16 @@ export function leg(cls, hip, o, pre) {
  * Side view. hip + torso angle place the body; near limbs are dark, far limbs grey.
  * bar = centre of the load: has to hang or rest in a vertical line over the middle of the feet, otherwise the figure would tip over.
  * between = drawn behind the near arm, in front of the body (e.g. a barbell the hand holds).
+ * curve bends the back upwards on the canvas (a trunk that leans or lies), bow towards the front of the body (a trunk that stands).
  */
-export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", face = 1, bar }) {
+export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", face = 1, bar }) {
   const shoulder = at(hip, torso, LEN.torso);
   const headAt = at(shoulder, head ?? torso, LEN.neck);
-  const middle = at([(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], 90, curve / 2);
+  const centre = [(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], bent = (k) => at(at(centre, 90, curve * k), torso - 90 * face, bow * k);
+  const middle = bent(0.5);
   Object.assign(joints, { hip, shoulder, head: headAt, back: middle, neck: at(shoulder, head ?? torso, 13) });
-  const body = curve
-    ? `<path class="spine" d="M${P(hip)}Q${P(at([(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], 90, curve))} ${P(shoulder)}"/>`
+  const body = curve || bow
+    ? `<path class="spine" d="M${P(hip)}Q${P(bent(1))} ${P(shoulder)}"/>`
     : shape("ink", capsule(hip, shoulder, 10, 11.5));
   const headSvg = `<circle class="ink${headOverArm ? " halo" : ""}" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>`;
   const near = nearArm ? arm("ink halo", shoulder, nearArm, "") : "";
@@ -90,7 +92,7 @@ export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, fa
     + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
   for (const pre of ["", "far "]) {
     const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
-    if (a && !a.forearm) checkBend(`${pre}elbow`, shoulder, joints[pre + "elbow"], joints[pre + "hand"], face);
+    if (a && !a.forearm && !a.turned) checkBend(`${pre}elbow`, shoulder, joints[pre + "elbow"], joints[pre + "hand"], face);
     if (l) checkBend(`${pre}knee`, hip, joints[pre + "knee"], joints[pre + "ankle"], -face);
   }
   if (bar) {

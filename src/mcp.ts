@@ -45,7 +45,7 @@ const tools: Tool[] = [
   },
   {
     name: "list_exercises",
-    description: "All exercises with id (slug), name, video link, image file and weight step.",
+    description: "All exercises with id (slug), name, image file and weight step.",
     inputSchema: obj({}),
     run: (_a, env) => core.listExercises(env.DB),
   },
@@ -110,11 +110,10 @@ const tools: Tool[] = [
   },
   {
     name: "upsert_exercise",
-    description: "Create an exercise or change its name, video link, image or weight step. The exercise list is shared with the other users of the app. Images are file names under /img (see list_exercises for existing ones).",
+    description: "Create an exercise or change its name, image or weight step. The exercise list is shared with the other users of the app. Images are file names under /img (see list_exercises for existing ones); the technique view, the video and the muscle group in the app come with the image.",
     inputSchema: obj({
       id: str("Slug: a-z, 0-9, -"),
       name: str("Display name (German)"),
-      video_url: strOrNull("https link to an instruction video"),
       image: strOrNull("Image file name, e.g. 'hip-thrust.svg'"),
       step_kg: { type: "number", description: "Step for the +/- buttons in kg" },
     }, ["id"]),

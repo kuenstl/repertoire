@@ -34,6 +34,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .error { background: #b91c1c; color: #fff; border-radius: .8rem; padding: .7rem .9rem; margin: .75rem 0; }
 
 .chips { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0 0; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: .5rem -1rem 0; padding: .2rem 1rem; scrollbar-width: none; } .chips.scroll .chip { flex: none; }
 .chip { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: .5rem .9rem; min-height: 2.75rem; font-weight: 600; }
 .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .chip .tick { color: var(--ok); margin-left: .25rem; } .chip.on .tick { color: inherit; }
@@ -43,7 +44,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .list li:first-child { border-top: 0; }
 .thumb { display: block; width: 3.5rem; height: 3.5rem; border-radius: .6rem; background: var(--img-bg); object-fit: cover; flex: none; }
 .list .name { font-weight: 600; } .list .meta { color: var(--muted); font-size: .85rem; }
-.list a { color: var(--accent); }
+.textlink { background: none; border: 0; padding: .35rem 0; color: var(--accent); text-decoration: underline; }
+.exercises > li { align-items: flex-start; padding: .8rem 0; } .exercises p { margin: .3rem 0 .5rem; }
+.pair { display: flex; flex-wrap: wrap; gap: .5rem; } .btn.small { width: auto; min-height: 2.75rem; padding: .3rem .9rem; }
 .list .right { text-align: right; font-size: .85rem; white-space: nowrap; }
 .label { color: var(--muted); font-size: .8rem; width: 1.6rem; flex: none; font-variant-numeric: tabular-nums; }
 

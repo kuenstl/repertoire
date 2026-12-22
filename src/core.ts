@@ -99,7 +99,7 @@ const ITEM_SQL = `
   SELECT p.id, p.phase, p.unit, p.pos, p.label, p.exercise_id,
          COALESCE(p.name, e.name) AS name, p.cue, p.sets, p.reps, p.rir, p.rest,
          p.target, p.target_min, p.target_max, p.per_hand, p.note,
-         e.video_url, e.image, e.step_kg,
+         e.image, e.step_kg,
          (SELECT l.weight_kg FROM logs l JOIN sessions s ON s.id = l.session_id
            WHERE s.user_id = p.user_id AND l.exercise_id = p.exercise_id AND l.status = 'done' AND l.weight_kg IS NOT NULL
            ORDER BY s.date DESC, l.id DESC LIMIT 1) AS current_weight,
@@ -346,27 +346,24 @@ export async function removePlanItem(db: D1Database, user: number, id: number) {
   return { removed: id }; // logs keep their exercise_id, so history survives
 }
 
-/** Exercises are shared by all users: a new name or video link shows up in everybody's plan. */
+/** Exercises are shared by all users: a new name or picture shows up in everybody's plan. */
 export async function upsertExercise(db: D1Database, a: Record<string, unknown>) {
   const id = String(a.id ?? "");
   if (!/^[a-z0-9-]{2,60}$/.test(id)) throw new HttpError(400, "id must be a slug (a-z, 0-9, -)");
-  const video = text(a.video_url, 500);
-  if (video && !/^https:\/\//.test(video)) throw new HttpError(400, "video_url must start with https://");
-  const existing = await db.prepare("SELECT * FROM exercises WHERE id = ?").bind(id).first<Record<string, unknown>>();
+  const existing = await db.prepare("SELECT name, image, step_kg FROM exercises WHERE id = ?").bind(id).first<Record<string, unknown>>();
   if (!existing && !a.name) throw new HttpError(400, "name is required for a new exercise");
   const row = {
     name: "name" in a ? text(a.name) : existing?.name,
-    video_url: "video_url" in a ? video : (existing?.video_url ?? null),
     image: "image" in a ? text(a.image) : (existing?.image ?? null),
     step_kg: "step_kg" in a ? (num(a.step_kg, "step_kg") ?? 2) : (existing?.step_kg ?? 2),
   };
   await db.prepare(
-    `INSERT INTO exercises (id, name, video_url, image, step_kg) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET name = excluded.name, video_url = excluded.video_url, image = excluded.image, step_kg = excluded.step_kg`)
-    .bind(id, row.name, row.video_url, row.image, row.step_kg).run();
+    `INSERT INTO exercises (id, name, image, step_kg) VALUES (?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name = excluded.name, image = excluded.image, step_kg = excluded.step_kg`)
+    .bind(id, row.name, row.image, row.step_kg).run();
   return { id, ...row };
 }
 
 export async function listExercises(db: D1Database) {
-  return (await db.prepare("SELECT * FROM exercises ORDER BY name").all()).results;
+  return (await db.prepare("SELECT id, name, image, step_kg FROM exercises ORDER BY name").all()).results;
 }
