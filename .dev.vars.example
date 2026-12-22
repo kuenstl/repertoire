@@ -1,3 +1,6 @@
 # Copy to .dev.vars for local development.
 DEV_OPEN=1
+# Blank out the live Access settings from wrangler.jsonc; DEV_OPEN only works without them.
+ACCESS_TEAM_DOMAIN=""
+ACCESS_AUD=""
 MCP_TOKEN=dev-token
