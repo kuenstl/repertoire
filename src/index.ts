@@ -43,6 +43,27 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   throw new HttpError(404, "not found");
 }
 
+/** Static file. Assets ignore Range and always send the whole file, but Safari plays a video only from a server that answers ranges. */
+async function asset(request: Request, env: Env, path: string): Promise<Response> {
+  const res = await env.ASSETS.fetch(request);
+  if (!path.startsWith("/video/") || request.method !== "GET" || res.status !== 200) return res;
+  const headers = new Headers(res.headers);
+  headers.set("accept-ranges", "bytes");
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+  const ifRange = request.headers.get("if-range");
+  if (!range || (!range[1] && !range[2]) || (ifRange && ifRange !== headers.get("etag"))) return new Response(res.body, { headers });
+  const file = await res.arrayBuffer(), size = file.byteLength; // at most a few MB
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2])); // "-500" = the last 500 bytes
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  headers.delete("content-length");
+  if (start > end) {
+    headers.set("content-range", `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set("content-range", `bytes ${start}-${end}/${size}`);
+  return new Response(file.slice(start, end + 1), { status: 206, headers });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -59,7 +80,7 @@ export default {
       const origin = request.headers.get("Origin");
       if (origin !== null && origin !== url.origin && !["GET", "HEAD"].includes(request.method)) return json({ error: "cross-origin request refused" }, 403);
       if (url.pathname.startsWith("/api/")) return await api(request, env, url.pathname);
-      return env.ASSETS.fetch(request);
+      return await asset(request, env, url.pathname);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error(e);

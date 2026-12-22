@@ -60,6 +60,9 @@ dialog { border: 0; border-radius: 1.2rem; background: var(--card); color: var(-
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 .close { width: 2.75rem; height: 2.75rem; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); align-self: flex-start; }
 .tech-img { display: block; width: 100%; height: auto; max-height: 55dvh; object-fit: contain; background: var(--img-bg); border-radius: 1rem; margin: .9rem 0; }
+.tech-img[hidden] { display: none; }
+video.tech-img { max-height: 70dvh; background: #f3f1ec; }
+.tech-img ~ .btn.slim { margin-bottom: 1rem; }
 .points { list-style: none; counter-reset: p; margin: 0 0 1rem; padding: 0; display: grid; gap: .75rem; }
 .points li { counter-increment: p; position: relative; padding-left: 2.3rem; }
 .points li::before { content: counter(p); position: absolute; left: 0; top: .05rem; width: 1.6rem; height: 1.6rem; border-radius: 99px;

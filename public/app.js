@@ -1,5 +1,6 @@
 // Trainingsplan – single-page app, no dependencies.
 import focus from "./focus.js";
+import videos from "./videos.js";
 
 const $app = document.getElementById("app");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -178,15 +179,38 @@ const $technique = document.getElementById("technique");
 /** A dialog outside #app: the weight form underneath keeps what has been typed. */
 function openTechnique(id) {
   const it = state.active_session?.items.find((x) => x.id === id) ?? plan.items.find((x) => x.id === id);
+  const name = it.image.replace(/\.svg$/, ""), seconds = videos[name];
   $technique.innerHTML = `<div class="row"><div class="grow"><p class="eyebrow">Worauf achten</p><h1 id="technique-title">${esc(it.name)}</h1></div>
       <button type="button" class="close" data-close aria-label="Schließen">✕</button></div>
-    <img class="tech-img" src="/img/${esc(it.image.replace(/\.svg$/, "-fokus.svg"))}" alt="" width="240" height="240">
+    <img class="tech-img" src="/img/${esc(name)}-fokus.svg" alt="" width="240" height="240">
+    ${seconds ? `<button type="button" class="btn slim" data-clip="${esc(name)}">▶ Kurzvideo ansehen (${seconds} s)</button>` : ""}
     <ol class="points">${points(it).map(([what, how]) => `<li><b>${esc(what)}</b><span>${esc(how)}</span></li>`).join("")}</ol>
-    ${it.video_url ? `<a class="btn" href="${esc(it.video_url)}" target="_blank" rel="noopener noreferrer">▶ Video</a>` : ""}`;
+    ${it.video_url ? `<a class="btn" href="${esc(it.video_url)}" target="_blank" rel="noopener noreferrer">▶ Video${seconds ? " (extern)" : ""}</a>` : ""}`;
   $technique.showModal();
   $technique.scrollTop = 0;
 }
-$technique.addEventListener("click", (e) => { if (e.target === $technique || e.target.closest("[data-close]")) $technique.close(); });
+/** Technique video in place of the picture; loaded only when asked for. The button switches back. */
+function toggleClip(button) {
+  const shown = $technique.querySelector("video.tech-img"), still = $technique.querySelector("img.tech-img");
+  still.hidden = !shown;
+  button.textContent = shown ? button.dataset.label : "Bild ansehen";
+  if (shown) return shown.remove();
+  const video = Object.assign(document.createElement("video"), { className: "tech-img", src: `/video/${button.dataset.clip}.mp4`, controls: true, muted: true, playsInline: true, width: 720, height: 1280 });
+  video.addEventListener("error", () => { // offline, or the login has expired
+    if (!video.isConnected) return;
+    toggleClip(button);
+    button.textContent = "Video nicht geladen – nochmal versuchen";
+  });
+  still.after(video);
+  video.play().catch(() => {}); // not allowed to start by itself: the controls are there
+  $technique.scrollTop = 0;
+}
+$technique.addEventListener("click", (e) => {
+  const clip = e.target.closest("[data-clip]");
+  if (clip) { clip.dataset.label ??= clip.textContent; toggleClip(clip); }
+  else if (e.target === $technique || e.target.closest("[data-close]")) $technique.close();
+});
+$technique.addEventListener("close", () => $technique.querySelector("video")?.remove());
 
 // ---------- render & events ----------
 function render() {

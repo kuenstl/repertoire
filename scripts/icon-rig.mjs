@@ -15,7 +15,7 @@ let current = "";
 let joints = {};
 
 /** Middle joint of a two-part limb; `bend` says which way the joint points, "none" = straight limb (slightly foreshortened if the target is near). */
-function joint(from, to, a, b, bend) {
+export function joint(from, to, a, b, bend) {
   const d = dist(from, to);
   if (d > a + b + 1.5) warnings.push(`${current}: limb ${Math.round(d)} long, can reach ${a + b}`);
   if (bend === "none") {
@@ -63,7 +63,7 @@ function arm(cls, shoulder, o, pre) {
   }
   return limb(cls, shoulder, o.hand, { names: [pre + "elbow", pre + "hand"], a: LEN.upper, b: LEN.fore, r: [7.5, 6, 5], bend: o.bend ?? "d", mid: o.elbow });
 }
-function leg(cls, hip, o, pre) {
+export function leg(cls, hip, o, pre) {
   const f = o.foot ?? 0, side = o.flip ? -1 : 1; // foot: angle of the sole, toes to the right unless flip
   const t = (dx, dy) => { const c = Math.cos((f * Math.PI) / 180), s = Math.sin((f * Math.PI) / 180); return [o.ankle[0] + side * (dx * c + dy * s), o.ankle[1] - dx * s + dy * c]; };
   joints[pre + "foot"] = t(7, 4);
@@ -101,14 +101,15 @@ export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, fa
   return svgOut;
 }
 
-/** Front view: neck and hip centre, limbs given left / right as seen. */
-export function front({ neck, hip, head = 90, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
-  const headAt = at([neck[0], neck[1] + 4], head, LEN.neck);
-  const arms = arm(armsBehind ? "far" : "ink", [neck[0] - 17, neck[1] + 4], leftArm, "far ") + arm(armsBehind ? "far" : "ink", [neck[0] + 17, neck[1] + 4], rightArm, "");
-  const [nx, ny] = neck, [hx, hy] = hip;
-  Object.assign(joints, { hip, shoulder: [nx + 17, ny + 4], "far shoulder": [nx - 17, ny + 4], head: headAt, neck, back: [(nx + hx) / 2, (ny + hy) / 2] });
-  const torso = `<path class="ink round" d="M${P([nx - 15, ny + 4])}L${P([nx + 15, ny + 4])}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
-  const legs = [[-9, { flip: true, ...leftLeg }], [9, rightLeg]].map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
+/** Front view: neck and hip centre, limbs given left / right as seen (a leg may be left out); tilt turns the shoulder line (degrees, clockwise). */
+export function front({ neck, hip, head = 90, tilt = 0, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
+  const cos = Math.cos((tilt * Math.PI) / 180), sin = Math.sin((tilt * Math.PI) / 180);
+  const by = (dx, dy) => [neck[0] + dx * cos - dy * sin, neck[1] + dx * sin + dy * cos];
+  const [hx, hy] = hip, left = by(-17, 4), right = by(17, 4), headAt = at(by(0, 4), head, LEN.neck);
+  const arms = arm(armsBehind ? "far" : "ink", left, leftArm, "far ") + arm(armsBehind ? "far" : "ink", right, rightArm, "");
+  Object.assign(joints, { hip, shoulder: right, "far shoulder": left, head: headAt, neck, back: [(neck[0] + hx) / 2, (neck[1] + hy) / 2] });
+  const torso = `<path class="ink round" d="M${P(by(-15, 4))}L${P(by(15, 4))}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
+  const legs = [[-9, leftLeg && { flip: true, ...leftLeg }], [9, rightLeg]].filter(([, o]) => o).map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
   return `${arms}${torso}<circle class="ink" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>${legs}`;
 }
 
@@ -143,7 +144,7 @@ export const word = ([x, y], s, size = 24) => `<text x="${x}" y="${y}" font-size
 export const tick = (d) => `<path class="move thin" d="${d}"/>`;
 
 // Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
-const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
+export const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
   + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}`
   + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}`
   + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
@@ -157,13 +158,21 @@ const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stro
 const badge = ([x, y], i) => `<circle class="badge" cx="${n(x)}" cy="${n(y)}" r="13"/><text class="num" x="${n(x)}" y="${n(y + 5.8)}" font-size="16">${i}</text>`;
 
 /** Seen from above: shoulders with feet or hands below, `width` relative to shoulder width. */
-function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
+export function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
   const cx = corner === "l" ? 52 : 188, half = 21 * width;
   const print = kind === "feet"
     ? (s) => `<path class="print" transform="translate(${n(cx + s * half)} 62) rotate(${s * out})" d="M-5 11Q-6 16 0 16T5 11L6 -8Q5 -16 0 -16T-7 -8Z"/>`
     : (s) => `<path class="print" transform="translate(${n(cx + s * half)} 62) scale(${s} 1)" d="M-6 9Q-6 13 0 13T6 9V-7Q6 -10 4 -10T2 -7Q2 -13 0 -13T-2 -7Q-3 -12 -5 -10L-6 -1L-10 -5Q-13 -5 -12 -2Z"/>`;
   return `<g transform="translate(0 ${corner === "br" ? 112 : 0})"><rect class="inset" x="${cx - 44}" y="8" width="88" height="80" rx="10"/><rect class="body" x="${cx - 28}" y="18" width="56" height="16" rx="8"/><circle class="body" cx="${cx}" cy="25" r="11"/>`
     + `<path class="guide" d="M${cx - 21} 38V84M${cx + 21} 38V84"/>${print(-1)}${print(1)}</g>`;
+}
+
+/** A pose with the joints it was drawn from, for the technique videos. */
+export function posed(name, draw) {
+  current = name;
+  joints = {};
+  const art = draw();
+  return { art, joints };
 }
 
 /** One numbered marker: a ring on a joint, a line through joints, or an inset seen from above. */
