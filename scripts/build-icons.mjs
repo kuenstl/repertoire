@@ -2,7 +2,7 @@
 // captions for the technique view (public/focus.js). Poses are here, technique points in icon-focus.mjs. Run `npm run icons`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import focus from "./icon-focus.mjs";
-import { arrow, at, bench, box, dumbbell, floor, front, kettlebell, plate, side, svg, swing, tick, wall, warnings, word } from "./icon-rig.mjs";
+import { arrow, at, bench, box, dumbbell, floor, front, kettlebell, barEnd, plate, side, svg, swing, tick, wall, warnings, word } from "./icon-rig.mjs";
 
 const f = floor();
 const up = (x, y1 = 130, y2 = 86) => arrow([x, y1], [x, y2]);
@@ -13,8 +13,8 @@ const plankAt = (shoulder, slope) => ({ hip: at(shoulder, 180 + slope, 60), tors
 const lying = { hip: [122, 194], torso: 180 };
 const allFours = { hip: [90, 153], torso: 11.5, farLeg: { ankle: [54, 199], bend: "d", foot: 180, flip: true } };
 const straight = (hand) => ({ hand, bend: "none" });
-const hinge = { hip: [90, 120], torso: 18, nearLeg: { ankle: [116, 198] }, farLeg: { ankle: [122, 198] } };
-const pulled = { hip: [82, 140], torso: 30, nearLeg: { ankle: [116, 198] }, farLeg: { ankle: [122, 198] } };
+const hinge = { hip: [90, 120], torso: 18, nearLeg: { ankle: [124, 198] }, farLeg: { ankle: [130, 198] } };
+const pulled = { hip: [82, 140], torso: 30, nearLeg: { ankle: [122, 198] }, farLeg: { ankle: [128, 198] } };
 const halfKneel = { hip: [106, 153], torso: 90, nearLeg: { ankle: [150, 198], bend: "u" }, farLeg: { ankle: [60, 199], knee: [103, 198], foot: 180, flip: true } };
 const calf = (dumb) => ({
   scale: 0.86, dx: 6,
@@ -33,19 +33,21 @@ const icons = {
     return { art: f + side({ hip, torso: 68, farLeg: { ankle: [128, 198] }, nearLeg: { ankle: [120, 198] }, farArm: { hand: [137, 114] }, nearArm: { hand: [132, 116] }, between: kettlebell([136, 108]) }) + up(196) };
   },
   "lh-kniebeuge": (technique) => {
-    const lifter = side({ hip: [84, 160], torso: 62, farLeg: { ankle: [126, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: [100, 101], elbow: [104, 134], sideways: true } });
-    if (!technique) return { art: f + plate([96, 104], 30) + lifter + up(196) };
+    const bar = [125, 102];
+    const lifter = plate(bar, 30)
+      + side({ hip: [95.5, 161], torso: 53, head: 66, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow: [111, 133], forearm: true } }) + barEnd(bar);
+    if (!technique) return { art: f + lifter + up(196) };
     // The rack appears only here, where a caption explains it: posts, base and the safety bar just under the barbell.
-    return { scale: 0.85, dx: -36, art: floor(36, 286) + `<path class="wall" d="M40 16V203H168V16"/>` + plate([96, 104], 30) + `<path class="safety" d="M40 115H168"/>` + lifter };
+    return { scale: 0.85, dx: -44, art: floor(44, 294) + `<path class="wall" d="M50 16V203H188V16"/><path class="safety" d="M50 114H188"/>` + lifter };
   },
   "rdl-kh": () => ({
-    art: f + side({ ...hinge, farArm: straight([142, 164]), nearArm: straight([136, 163]) }) + dumbbell([137, 168]) + arrow([66, 118], [28, 118]),
+    art: f + side({ ...hinge, bar: [137, 168], farArm: straight([142, 164]), nearArm: straight([136, 163]) }) + dumbbell([137, 168]) + arrow([66, 118], [28, 118]),
   }),
   "rdl-lh": () => ({
-    art: f + side({ ...hinge, nearArm: straight([138, 163]), between: plate([137, 165]) }) + arrow([66, 118], [28, 118]),
+    art: f + side({ ...hinge, bar: [137, 165], nearArm: straight([138, 163]), between: plate([137, 165]) }) + arrow([66, 118], [28, 118]),
   }),
-  "lh-kreuzheben": () => ({ art: f + side({ ...pulled, nearArm: straight([134, 174]), between: plate([134, 180]) }) + up(200) }),
-  "kb-kreuzheben": () => ({ art: f + side({ ...pulled, farArm: straight([137, 173]), nearArm: straight([134, 173]), between: kettlebell([136, 173]) }) + up(200) }),
+  "lh-kreuzheben": () => ({ art: f + side({ ...pulled, bar: [134, 180], nearArm: straight([134, 174]), between: plate([134, 180]) }) + up(200) }),
+  "kb-kreuzheben": () => ({ art: f + side({ ...pulled, bar: [136, 173], farArm: straight([137, 173]), nearArm: straight([134, 173]), between: kettlebell([136, 173]) }) + up(200) }),
   "einbeiniges-rdl": () => ({
     scale: 0.92, dx: 6,
     art: f + side({ hip: [100, 114], torso: 6, farLeg: { ankle: [110, 198] }, farArm: straight([156, 170]), nearLeg: { ankle: [12, 110], bend: "none", foot: -90 }, nearArm: straight([162, 170]) }) + dumbbell([162, 174]),
