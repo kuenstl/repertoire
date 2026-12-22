@@ -16,8 +16,8 @@
     "TZ": "Europe/Vienna",
     // Cloudflare Access: team domain (e.g. "myteam.cloudflareaccess.com") and the
     // Application Audience (AUD) tag of the Access application protecting this Worker.
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_DOMAIN": "cold-sun-8101.cloudflareaccess.com",
+    "ACCESS_AUD": "568fb4e13de980e04673c7bb3bd2c86da6dd0560de23cf231b3d97957637e481"
   },
   // Builds of other branches (wrangler preview) need this block. Empty on purpose: a preview gets
   // neither the database nor the Access settings, so it only answers 503 and can't touch real data.
