@@ -16,7 +16,7 @@ async function accessKeys(team: string, refresh = false): Promise<Jwk[]> {
 const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const decode = (s: string) => JSON.parse(new TextDecoder().decode(b64url(s)));
 
-/** Returns the authenticated e-mail, or null if the request carries no valid Access token. */
+/** Returns the authenticated e-mail in lower case, or null if the request carries no valid Access token of a person. */
 export async function verifyAccess(request: Request, env: Env): Promise<string | null> {
   const team = env.ACCESS_TEAM_DOMAIN!, aud = env.ACCESS_AUD!;
   const token =
@@ -38,7 +38,7 @@ export async function verifyAccess(request: Request, env: Env): Promise<string |
     if (!auds.includes(aud)) return null;
     if (payload.iss !== `https://${team}`) return null;
     if (typeof payload.exp !== "number" || payload.exp * 1000 < Date.now()) return null;
-    return payload.email ?? payload.sub ?? "access";
+    return typeof payload.email === "string" && payload.email ? payload.email.trim().toLowerCase() : null; // service tokens have no e-mail
   } catch {
     return null;
   }

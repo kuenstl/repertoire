@@ -1,4 +1,4 @@
-// Minimal stateless MCP server (Streamable HTTP, JSON responses, tools only).
+// Minimal stateless MCP server (Streamable HTTP, JSON responses, tools only). Works on the owner's plan and history only.
 import * as core from "./core";
 import { HttpError, type Env } from "./core";
 
@@ -35,13 +35,13 @@ const tools: Tool[] = [
     name: "get_status",
     description: "Current position in the 12-week strength plan: today's date, week (1–12), phase, units done this week, suggested next unit, the active session with its exercises (if any) and recent sessions.",
     inputSchema: obj({}),
-    run: (_a, env) => core.status(env.DB, env),
+    run: (_a, env) => core.status(env.DB, core.OWNER, env),
   },
   {
     name: "get_plan",
     description: "Plan items (exercises with sets, reps, RIR, rest, target weight, current weight = last logged weight) optionally filtered by phase (1–3; 0 = warm-up/cool-down card) and unit. Each item has an id used by update_plan_item / remove_plan_item.",
     inputSchema: obj({ phase: int("Phase 0–3"), unit: str("A, B, C, C_home, warmup or cooldown") }),
-    run: (a, env) => core.getPlan(env.DB, a.phase === undefined ? undefined : Number(a.phase), a.unit === undefined ? undefined : String(a.unit)),
+    run: (a, env) => core.getPlan(env.DB, core.OWNER, a.phase === undefined ? undefined : Number(a.phase), a.unit === undefined ? undefined : String(a.unit)),
   },
   {
     name: "list_exercises",
@@ -53,13 +53,13 @@ const tools: Tool[] = [
     name: "get_history",
     description: "Logged exercises, newest first: date, week, unit, weight, reps, RIR, status. Filter by exercise_id to see the progression of one exercise.",
     inputSchema: obj({ exercise_id: str("Exercise slug"), limit: int("Max rows, default 20, max 200") }),
-    run: (a, env) => core.history(env.DB, a.exercise_id === undefined ? undefined : String(a.exercise_id), a.limit === undefined ? 20 : Number(a.limit)),
+    run: (a, env) => core.history(env.DB, core.OWNER, a.exercise_id === undefined ? undefined : String(a.exercise_id), a.limit === undefined ? 20 : Number(a.limit)),
   },
   {
     name: "set_week",
     description: "Set which plan week (1–12) the current calendar week is. Phases follow from the week: 1–4 phase 1, 5–8 phase 2, 9–12 phase 3. Use as_of_date to say that a past/future date fell in that week.",
     inputSchema: obj({ week: int("Plan week 1–12"), as_of_date: str("YYYY-MM-DD, defaults to today") }, ["week"]),
-    run: (a, env) => core.setWeek(env.DB, Number(a.week), a.as_of_date ? String(a.as_of_date) : core.today(env)),
+    run: (a, env) => core.setWeek(env.DB, core.OWNER, Number(a.week), a.as_of_date ? String(a.as_of_date) : core.today(env)),
   },
   {
     name: "log_session",
@@ -82,35 +82,35 @@ const tools: Tool[] = [
         }),
       },
     }, ["date", "unit", "entries"]),
-    run: (a, env) => core.backfillSession(env.DB, a as never),
+    run: (a, env) => core.backfillSession(env.DB, core.OWNER, a as never),
   },
   {
     name: "delete_session",
     description: "Delete a session and its logs (see get_status / get_history for ids).",
     inputSchema: obj({ session_id: int("Session id") }, ["session_id"]),
-    run: (a, env) => core.deleteSession(env.DB, Number(a.session_id)),
+    run: (a, env) => core.deleteSession(env.DB, core.OWNER, Number(a.session_id)),
   },
   {
     name: "update_plan_item",
     description: "Change a plan item: sets, reps, RIR, rest, target weight, cue, note, exercise or position. Only the given fields change.",
     inputSchema: obj({ id: int("Plan item id from get_plan"), ...itemProps }, ["id"]),
-    run: (a, env) => core.updatePlanItem(env.DB, a),
+    run: (a, env) => core.updatePlanItem(env.DB, core.OWNER, a),
   },
   {
     name: "add_plan_item",
     description: "Add an exercise to a unit of a phase. Create the exercise first with upsert_exercise if it does not exist. Without pos it is appended.",
     inputSchema: obj({ phase: int("Phase 1–3"), unit: UNIT, ...itemProps }, ["phase", "unit", "exercise_id"]),
-    run: (a, env) => core.addPlanItem(env.DB, a),
+    run: (a, env) => core.addPlanItem(env.DB, core.OWNER, a),
   },
   {
     name: "remove_plan_item",
     description: "Remove a plan item from the plan. Logged history of the exercise is kept.",
     inputSchema: obj({ id: int("Plan item id from get_plan") }, ["id"]),
-    run: (a, env) => core.removePlanItem(env.DB, Number(a.id)),
+    run: (a, env) => core.removePlanItem(env.DB, core.OWNER, Number(a.id)),
   },
   {
     name: "upsert_exercise",
-    description: "Create an exercise or change its name, video link, image or weight step. Images are file names under /img (see list_exercises for existing ones).",
+    description: "Create an exercise or change its name, video link, image or weight step. The exercise list is shared with the other users of the app. Images are file names under /img (see list_exercises for existing ones).",
     inputSchema: obj({
       id: str("Slug: a-z, 0-9, -"),
       name: str("Display name (German)"),

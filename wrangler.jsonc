@@ -21,6 +21,24 @@
   },
   // Builds of other branches (wrangler preview) need this block. Empty on purpose: a preview gets
   // neither the database nor the Access settings, so it only answers 503 and can't touch real data.
-  "previews": {}
-  // secrets: MCP_TOKEN (wrangler secret put MCP_TOKEN)
+  "previews": {},
+  // secrets (wrangler secret put <name>): OWNER_EMAIL, MCP_TOKEN
+
+  // Public demo: a second Worker, repertoire-demo, with its own database. Deploy it only with
+  // "npm run deploy:demo": in the Cloudflare build of the main Worker, a plain
+  // "wrangler deploy --env demo" would overwrite the main Worker.
+  "env": {
+    "demo": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "repertoire-demo",
+          "database_id": "e80eae17-de9e-477e-83a9-b902d3fae236",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vars": { "TZ": "Europe/Vienna", "DEMO": "1" },
+      "previews": {}
+    }
+  }
 }
