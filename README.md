@@ -11,13 +11,14 @@ static assets. No framework, no frontend build.
   (weeks 4, 8, 12), **Heute starten**.
 - **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and
   current weight (= last logged weight for that exercise), weight field with ± steps, optional
-  reps / RIR, **Erledigt**, **Überspringen**, video link. Weeks 8 and 12 show the reduced sets.
+  reps / RIR, **Erledigt**, **Überspringen**, **Video**. Weeks 8 and 12 show the reduced sets.
 - **Worauf achten** – technique view per exercise (button in the training, or tap any pictogram):
   the critical body parts marked and numbered, stance / grip width seen from above, short captions,
   then a common mistake with its fix, an easier variant and when to stop.
-  The exercises of units 1A and 1B also have a short silent video there (**Kurzvideo ansehen**): the movement, each point
-  in turn, and a typical mistake followed by the correct form. It is loaded only when tapped.
-- **Plan** – all phases and units with targets, last weights and video links.
+  Every exercise also has a short silent video there (**Kurzvideo ansehen**), generated from the same figures: the movement,
+  each point in turn, and typical mistakes followed by the correct form. It is loaded only when tapped.
+- **Plan** – all phases and units with targets, last weights and videos.
+- **Übungen** – all exercises by muscle group, with what they train, a one-sentence summary, explanation and video.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
   set the current week, log past sessions. Works on the owner's plan only.
 - **Users** – everyone Cloudflare Access lets in has their own plan, week and history. Nobody sees anybody else's.
@@ -34,7 +35,7 @@ static assets. No framework, no frontend build.
 - **Add a friend:** add the e-mail address to the Allow policy of the Access application. The first login creates the user.
 - **Remove a friend:** take the address out of the policy. The data stays in the database.
 - Friends start from the plan as seeded, not from the owner's adapted one: `plan_items` without a user are that template.
-- Exercises (name, video link, picture, weight step) are one shared list, so changing one through MCP changes it for everybody.
+- Exercises (name, picture, weight step) are one shared list, so changing one through MCP changes it for everybody.
 
 ## Layout
 
@@ -51,6 +52,7 @@ static assets. No framework, no frontend build.
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
 | `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` and `public/focus.js` |
 | `public/advice.js` | Common mistake, easier variant and stop sign per exercise, edited by hand |
+| `public/muscles.js` | Muscle group and trained muscles per exercise, edited by hand |
 | `scripts/icon-focus.mjs` | What to watch per exercise: markers and captions of the technique view |
 | `scripts/build-videos.mjs` | The technique videos; `npm run videos` regenerates `public/video/*.mp4` and `public/videos.js` |
 | `scripts/video-scenes.mjs` | How each exercise moves in its video, and what is shown per technique point |
@@ -119,6 +121,8 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 - `npm run videos` needs ffmpeg, the font Inter and a global Playwright with Chromium. To add a video, add the exercise to
   `video-scenes.mjs`, check the motion with `npm run videos -- --sheet sheet.png <name>`, then run `npm run videos -- <name>`.
   After changing a pose or caption in `icon-rig.mjs` or `icon-focus.mjs`, render the videos again.
-- An exercise added through MCP has a technique view only if it uses one of the generated pictograms.
+- An exercise added through MCP has a technique view, a video and a muscle group only if it uses one of the generated pictograms;
+  otherwise it is listed under "Weitere Übungen".
+- `exercises.video_url` is unused since migration 0004: there are no links to external videos any more.
 - Changing the plan after deployment is done through MCP (data lives in D1). `seed-data.mjs`
   is only the initial state; editing an already applied migration has no effect.

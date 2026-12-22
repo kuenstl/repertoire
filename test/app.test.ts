@@ -4,6 +4,8 @@ import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import advice from "../public/advice.js";
 // @ts-expect-error plain JS, generated
 import focus from "../public/focus.js";
+// @ts-expect-error plain JS
+import muscles, { groups } from "../public/muscles.js";
 // @ts-expect-error plain JS, generated
 import videos from "../public/videos.js";
 import worker from "../src/index";
@@ -66,16 +68,20 @@ describe("technique advice", () => {
 
 describe("technique videos", () => {
   const get = (path: string, headers: Record<string, string> = {}) => SELF.fetch(`https://app.test${path}`, { headers });
-  it("has a video for every exercise of units 1A and 1B, and every listed video exists", async () => {
-    const rows = (await env.DB.prepare("SELECT e.image FROM plan_items p JOIN exercises e ON e.id = p.exercise_id WHERE p.user_id = 1 AND p.phase = 1 AND p.unit IN ('A', 'B')").all<{ image: string }>()).results;
-    expect(rows).toHaveLength(17);
-    for (const { image } of rows) expect(Object.keys(videos)).toContain(image.replace(/\.svg$/, ""));
-    for (const name of Object.keys(videos)) {
-      expect(Object.keys(focus)).toContain(name);
+  it("has a video with a summary for every exercise", async () => {
+    const images = (await env.DB.prepare("SELECT DISTINCT image FROM exercises").all<{ image: string }>()).results.map((r: { image: string }) => r.image.replace(/\.svg$/, ""));
+    expect(Object.keys(videos).sort()).toEqual(images.sort());
+    for (const [name, [seconds, summary]] of Object.entries(videos as Record<string, [number, string]>)) {
+      expect([name, seconds > 15 && seconds < 45, summary.length > 20]).toEqual([name, true, true]);
       const res = await get(`/video/${name}.mp4`);
       expect([name, res.status, res.headers.get("content-type"), res.headers.get("accept-ranges")]).toEqual([name, 200, "video/mp4", "bytes"]);
       expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(50_000);
     }
+  });
+  it("links to no external video any more", async () => {
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM exercises WHERE video_url IS NOT NULL").first("n")).toBe(0);
+    const app = await (await get("/app.js")).text();
+    expect(app).not.toMatch(/https?:\/\/|video_url/);
   });
   it("answers byte ranges, which Safari needs", async () => {
     const path = "/video/goblet-squat.mp4", whole = new Uint8Array(await (await get(path)).arrayBuffer()), size = whole.length;
@@ -92,6 +98,17 @@ describe("technique videos", () => {
   });
 });
 
+describe("exercise list", () => {
+  it("returns every exercise, and each belongs to a muscle group", async () => {
+    const { status, data } = await api("GET", "/api/exercises");
+    expect([status, data.length]).toEqual([200, 49]);
+    expect(Object.keys(data[0]).sort()).toEqual(["id", "image", "name", "step_kg"]);
+    expect(data.map((e: { image: string }) => e.image.replace(/\.svg$/, "")).sort()).toEqual(Object.keys(muscles).sort());
+    for (const [name, [group, trains]] of Object.entries(muscles as Record<string, [string, string]>)) expect([name, group in groups, trains.length > 3]).toEqual([name, true, true]);
+    expect(new Set(Object.values(muscles as Record<string, [string, string]>).map(([group]) => group)).size).toBe(Object.keys(groups).length);
+  });
+});
+
 describe("training flow", () => {
   it("starts, completes with weight, skips and finishes", async () => {
     await api("POST", "/api/week", { week: 6 });
@@ -104,7 +121,8 @@ describe("training flow", () => {
     expect(s.items).toHaveLength(10);
     const squat = s.items.find((i: any) => i.exercise_id === "lh-kniebeuge");
     expect(squat).toMatchObject({ sets: 4, sets_today: 4, reps: "5–6", target_min: 40, target_max: 60, current_weight: null });
-    expect(squat.video_url).toContain("barbell-back-squat");
+    expect(squat.image).toBe("lh-kniebeuge.svg");
+    expect(squat).not.toHaveProperty("video_url");
 
     // starting again resumes the active session
     expect((await api("POST", "/api/sessions", { unit: "B" })).data.id).toBe(s.id);
@@ -211,10 +229,10 @@ describe("mcp", () => {
     expect(up.value).toMatchObject({ sets: 4, target_min: 16, target_max: 22, reps: "6–8" });
     expect((await tool("update_plan_item", { id: bench.id, exercise_id: "does-not-exist" })).isError).toBe(true);
 
-    const ex = await tool("upsert_exercise", { id: "face-pull", name: "Face Pull", video_url: "https://example.com/v", step_kg: 2.5 });
+    const ex = await tool("upsert_exercise", { id: "face-pull", name: "Face Pull", step_kg: 2.5 });
     expect(ex.value).toMatchObject({ id: "face-pull", name: "Face Pull", step_kg: 2.5 });
     expect((await tool("upsert_exercise", { id: "x y", name: "bad" })).isError).toBe(true);
-    expect((await tool("upsert_exercise", { id: "face-pull", video_url: "javascript:alert(1)" })).isError).toBe(true);
+    expect((await tool("upsert_exercise", { id: "face-pull", image: "kh-rudern.svg" })).value).toMatchObject({ name: "Face Pull", image: "kh-rudern.svg", step_kg: 2.5 });
 
     const added = await tool("add_plan_item", { phase: 2, unit: "C", exercise_id: "face-pull", pos: 2, sets: 3, reps: "12", target: "10–15 kg", target_min: 10, target_max: 15 });
     expect(added.value).toMatchObject({ pos: 2, name: "Face Pull", label: "8" });

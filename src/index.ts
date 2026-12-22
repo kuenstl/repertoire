@@ -24,6 +24,7 @@ async function api(request: Request, env: Env, user: User, path: string): Promis
     const all = await core.getPlan(db, me);
     return json({ ...(await core.weekOf(db, me, core.today(env))), items: all });
   }
+  if (path === "/api/exercises" && m === "GET") return json(await core.listExercises(db));
   if (path === "/api/week" && m === "POST") return json(await core.setWeek(db, me, Number((await body()).week), core.today(env)));
   if (path === "/api/sessions" && m === "POST") return json(await core.startSession(db, me, env, String((await body()).unit)));
   if ((match = /^\/api\/sessions\/(\d+)$/.exec(path))) {
