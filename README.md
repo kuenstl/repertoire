@@ -14,7 +14,7 @@ static assets. No framework, no frontend build.
   reps / RIR, **Erledigt**, **Überspringen**, video link. Weeks 8 and 12 show the reduced sets.
 - **Worauf achten** – technique view per exercise (button in the training, or tap any pictogram):
   the critical body parts marked and numbered, stance / grip width seen from above, short captions.
-  The exercises of unit 1A also have a short silent video there (**Kurzvideo ansehen**): the movement, each point
+  The exercises of units 1A and 1B also have a short silent video there (**Kurzvideo ansehen**): the movement, each point
   in turn, and a typical mistake followed by the correct form. It is loaded only when tapped.
 - **Plan** – all phases and units with targets, last weights and video links.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,

@@ -54,9 +54,9 @@ describe("pictograms", () => {
 
 describe("technique videos", () => {
   const get = (path: string, headers: Record<string, string> = {}) => SELF.fetch(`https://app.test${path}`, { headers });
-  it("has a video for every exercise of unit 1A, and every listed video exists", async () => {
-    const rows = (await env.DB.prepare("SELECT e.image FROM plan_items p JOIN exercises e ON e.id = p.exercise_id WHERE p.phase = 1 AND p.unit = 'A'").all<{ image: string }>()).results;
-    expect(rows).toHaveLength(9);
+  it("has a video for every exercise of units 1A and 1B, and every listed video exists", async () => {
+    const rows = (await env.DB.prepare("SELECT e.image FROM plan_items p JOIN exercises e ON e.id = p.exercise_id WHERE p.phase = 1 AND p.unit IN ('A', 'B')").all<{ image: string }>()).results;
+    expect(rows).toHaveLength(17);
     for (const { image } of rows) expect(Object.keys(videos)).toContain(image.replace(/\.svg$/, ""));
     for (const name of Object.keys(videos)) {
       expect(Object.keys(focus)).toContain(name);
