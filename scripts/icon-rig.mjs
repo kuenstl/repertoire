@@ -14,10 +14,14 @@ let current = "";
 /** Joints of the pose drawn last; the focus overlay attaches its markers to them. */
 let joints = {};
 
-/** Middle joint of a two-part limb; `bend` says which way the joint points. */
+/** Middle joint of a two-part limb; `bend` says which way the joint points, "none" = straight limb (slightly foreshortened if the target is near). */
 function joint(from, to, a, b, bend) {
   const d = dist(from, to);
   if (d > a + b + 1.5) warnings.push(`${current}: limb ${Math.round(d)} long, can reach ${a + b}`);
+  if (bend === "none") {
+    if (d < (a + b) * 0.88) warnings.push(`${current}: straight limb squeezed to ${Math.round((100 * d) / (a + b))} %`);
+    return [from[0] + ((to[0] - from[0]) * a) / (a + b), from[1] + ((to[1] - from[1]) * a) / (a + b)];
+  }
   const along = d >= a + b ? (d * a) / (a + b) : (a * a - b * b + d * d) / (2 * d);
   const h = Math.sqrt(Math.max(0, a * a - along * along)) * (d >= a + b ? 0 : 1);
   const ux = (to[0] - from[0]) / d, uy = (to[1] - from[1]) / d;
@@ -25,6 +29,17 @@ function joint(from, to, a, b, bend) {
   const [tx, ty] = TOWARDS[bend];
   const s = -uy * tx + ux * ty >= 0 ? 1 : -1;
   return [base[0] - uy * h * s, base[1] + ux * h * s];
+}
+
+/**
+ * Anatomy check for side views. Seen from the side, an elbow folds towards the front of the body and a knee towards the back.
+ * Limbs that point sideways, towards the viewer, are exempt: { sideways: true }.
+ * face = 1: looking right when upright (also: on the back with the head left, face down with the head right); -1: mirrored.
+ */
+function checkBend(what, from, mid, to, sense) {
+  const cross = (mid[0] - from[0]) * (to[1] - mid[1]) - (mid[1] - from[1]) * (to[0] - mid[0]);
+  const angle = (Math.asin(Math.max(-1, Math.min(1, cross / (dist(from, mid) * dist(mid, to) || 1)))) * 180) / Math.PI;
+  if (angle * sense > 8) warnings.push(`${current}: ${what} bends the wrong way (${Math.round(angle * sense)}°)`);
 }
 
 /** Rounded bar that tapers from radius r1 to r2. */
@@ -53,7 +68,7 @@ function leg(cls, hip, o, pre) {
  * Side view. hip + torso angle place the body; near limbs are dark, far limbs grey.
  * between = drawn behind the near arm, in front of the body (e.g. a barbell the hand holds).
  */
-export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "" }) {
+export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", face = 1 }) {
   const shoulder = at(hip, torso, LEN.torso);
   const headAt = at(shoulder, head ?? torso, LEN.neck);
   const middle = at([(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], 90, curve / 2);
@@ -63,8 +78,14 @@ export function side({ hip, torso, head, curve = 0, nearArm, farArm, nearLeg, fa
     : shape("ink", capsule(hip, shoulder, 10, 11.5));
   const headSvg = `<circle class="ink${headOverArm ? " halo" : ""}" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>`;
   const near = nearArm ? arm("ink halo", shoulder, nearArm, "") : "";
-  return (farArm ? arm("far", shoulder, farArm, "far ") : "") + (farLeg ? leg("far", hip, farLeg, "far ") : "") + (nearLeg ? leg("ink halo", hip, nearLeg, "") : "")
+  const svgOut = (farArm ? arm("far", shoulder, farArm, "far ") : "") + (farLeg ? leg("far", hip, farLeg, "far ") : "") + (nearLeg ? leg("ink halo", hip, nearLeg, "") : "")
     + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
+  for (const pre of ["", "far "]) {
+    const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
+    if (a && !a.sideways) checkBend(`${pre}elbow`, shoulder, joints[pre + "elbow"], joints[pre + "hand"], face);
+    if (l) checkBend(`${pre}knee`, hip, joints[pre + "knee"], joints[pre + "ankle"], -face);
+  }
+  return svgOut;
 }
 
 /** Front view: neck and hip centre, limbs given left / right as seen. */

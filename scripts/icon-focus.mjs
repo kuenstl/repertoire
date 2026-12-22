@@ -299,6 +299,6 @@ export default {
   "atmung": [
     ring("knee", 60, "Hüfte und Knie 90°", "Die Füße stehen flach an der Wand.", { far: 36 }),
     ring("shoulder", 95, "Lang ausatmen", "Dabei sinken die Rippen.", { far: 46 }),
-    ring("hand", 80, "Hand auf dem Bauch", "Einatmen hebt die Hand, die Brust bleibt ruhig.", { r: 11, far: 56 }),
+    ring("hand", 105, "Hand auf dem Bauch", "Einatmen hebt die Hand, die Brust bleibt ruhig.", { r: 11, far: 56 }),
   ],
 };
