@@ -30,6 +30,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .link { background: none; border: 0; padding: .5rem 0; color: var(--muted); text-decoration: underline; font-size: .9rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem; }
 .hint { background: var(--soft); border-radius: .8rem; padding: .7rem .9rem; margin: .9rem 0; font-size: .92rem; }
+.account { margin-top: 1.5rem; overflow-wrap: anywhere; } .account a { color: inherit; }
 .error { background: #b91c1c; color: #fff; border-radius: .8rem; padding: .7rem .9rem; margin: .75rem 0; }
 
 .chips { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0 0; }

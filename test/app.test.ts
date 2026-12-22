@@ -1,5 +1,5 @@
 import { env, SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 // @ts-expect-error plain JS
 import advice from "../public/advice.js";
 // @ts-expect-error plain JS, generated
@@ -24,7 +24,7 @@ const tool = async (name: string, args: unknown = {}) => {
 
 describe("seed", () => {
   it("has every card with the right number of exercises", async () => {
-    const rows = (await env.DB.prepare("SELECT phase || unit AS k, COUNT(*) AS n FROM plan_items GROUP BY 1").all<{ k: string; n: number }>()).results as { k: string; n: number }[];
+    const rows = (await env.DB.prepare("SELECT phase || unit AS k, COUNT(*) AS n FROM plan_items WHERE user_id = 1 GROUP BY 1").all<{ k: string; n: number }>()).results as { k: string; n: number }[];
     const counts = Object.fromEntries(rows.map((r) => [r.k, r.n]));
     expect(counts).toEqual({
       "1A": 9, "1B": 8, "1C": 8, "2A": 10, "2B": 9, "2C": 8, "3A": 10, "3B": 10, "3C": 8,
@@ -67,7 +67,7 @@ describe("technique advice", () => {
 describe("technique videos", () => {
   const get = (path: string, headers: Record<string, string> = {}) => SELF.fetch(`https://app.test${path}`, { headers });
   it("has a video for every exercise of units 1A and 1B, and every listed video exists", async () => {
-    const rows = (await env.DB.prepare("SELECT e.image FROM plan_items p JOIN exercises e ON e.id = p.exercise_id WHERE p.phase = 1 AND p.unit IN ('A', 'B')").all<{ image: string }>()).results;
+    const rows = (await env.DB.prepare("SELECT e.image FROM plan_items p JOIN exercises e ON e.id = p.exercise_id WHERE p.user_id = 1 AND p.phase = 1 AND p.unit IN ('A', 'B')").all<{ image: string }>()).results;
     expect(rows).toHaveLength(17);
     for (const { image } of rows) expect(Object.keys(videos)).toContain(image.replace(/\.svg$/, ""));
     for (const name of Object.keys(videos)) {
@@ -154,7 +154,7 @@ describe("auth", () => {
     expect(res.status).toBe(503);
   });
   it("requires a valid Access token when configured", async () => {
-    const locked = { ...env, DEV_OPEN: undefined, ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com", ACCESS_AUD: "aud" };
+    const locked = { ...env, DEV_OPEN: undefined, ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com", ACCESS_AUD: "aud", OWNER_EMAIL: "owner@example.com" };
     expect((await worker.fetch(new Request("https://app.test/api/state"), locked)).status).toBe(401);
     expect((await worker.fetch(new Request("https://app.test/"), locked)).status).toBe(401);
     const forged = new Request("https://app.test/api/state", { headers: { "Cf-Access-Jwt-Assertion": "a.b.c" } });
@@ -330,5 +330,134 @@ describe("review regressions", () => {
   it("treats split squat weights as per dumbbell in every phase", async () => {
     const rows = (await env.DB.prepare("SELECT DISTINCT per_hand FROM plan_items WHERE exercise_id = 'bulgarian-split-squat'").all()).results;
     expect(rows).toEqual([{ per_hand: 1 }]);
+  });
+});
+
+describe("users", () => {
+  const team = "users.cloudflareaccess.com";
+  const locked = { ...env, DEV_OPEN: undefined, ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: "aud", OWNER_EMAIL: "Owner@example.com" };
+  const b64 = (data: string | ArrayBuffer) => btoa(String.fromCharCode(...(typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  let keys: CryptoKeyPair;
+  const login = async (claims: object) => {
+    const head = b64(JSON.stringify({ alg: "RS256", kid: "k1" })) + "." + b64(JSON.stringify({ aud: ["aud"], iss: `https://${team}`, exp: Date.now() / 1000 + 60, ...claims }));
+    return head + "." + b64(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", keys.privateKey, new TextEncoder().encode(head)));
+  };
+  const as = (email: string) => async (method: string, path: string, body?: unknown, using: object = locked) => {
+    const res = await worker.fetch(new Request("https://app.test" + path, { method, headers: { "Cf-Access-Jwt-Assertion": await login({ email }) }, body: body ? JSON.stringify(body) : undefined }), using as typeof env);
+    const text = await res.text();
+    return { status: res.status, data: text.startsWith("{") ? JSON.parse(text) : text } as { status: number; data: any };
+  };
+  const owner = as("owner@example.com"), anna = as("Anna@example.com"), ben = as("ben@example.com");
+
+  beforeAll(async () => {
+    keys = (await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const jwk = { ...((await crypto.subtle.exportKey("jwk", keys.publicKey)) as JsonWebKey), kid: "k1" };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      expect(String(url)).toBe(`https://${team}/cdn-cgi/access/certs`);
+      return Response.json({ keys: [jwk] });
+    });
+    await env.DB.batch(["logs", "sessions", "state"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  });
+  afterAll(() => vi.restoreAllMocks());
+
+  it("gives the owner the plan that MCP edits, and refuses logins without an owner or an e-mail", async () => {
+    await tool("log_session", { date: "2026-12-15", unit: "A", week: 7, entries: [{ label: "1", weight_kg: 61 }] });
+    const st = (await owner("GET", "/api/state")).data;
+    expect(st.account).toEqual({ email: "owner@example.com", demo: false });
+    expect(st.recent_sessions).toHaveLength(1);
+    expect((await owner("GET", "/api/state", undefined, { ...locked, OWNER_EMAIL: undefined })).status).toBe(503);
+    const service = new Request("https://app.test/api/state", { headers: { "Cf-Access-Jwt-Assertion": await login({ common_name: "bot", sub: "" }) } });
+    expect((await worker.fetch(service, locked)).status).toBe(401);
+  });
+
+  it("gives a friend the original plan once, even when the first requests arrive together", async () => {
+    const mine = (await tool("get_plan", { phase: 1, unit: "C" })).value;
+    await tool("update_plan_item", { id: mine[0].id, target: "privat" });
+    const [st, plan] = await Promise.all([anna("GET", "/api/state"), anna("GET", "/api/plan")]);
+    expect(st.data.recent_sessions).toEqual([]);
+    expect(plan.data.items).toHaveLength(122);
+    expect(plan.data.items.filter((i: any) => i.current_weight !== null)).toEqual([]);
+    expect(JSON.stringify(plan.data)).not.toContain("privat");
+    expect((await anna("GET", "/api/plan")).data.items.map((i: any) => i.id)).toEqual(plan.data.items.map((i: any) => i.id));
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first("n")).toBe(2);
+    await tool("update_plan_item", { id: mine[0].id, target: mine[0].target });
+  });
+
+  it("keeps weeks, sessions and weights apart", async () => {
+    await owner("POST", "/api/week", { week: 9 });
+    await anna("POST", "/api/week", { week: 2 });
+    const a = (await anna("POST", "/api/sessions", { unit: "A" })).data;
+    const b = (await ben("POST", "/api/sessions", { unit: "B" })).data;
+    expect(b.id).not.toBe(a.id);
+    await anna("POST", `/api/sessions/${a.id}/log`, { plan_item_id: a.items[0].id, status: "done", weight_kg: 12 });
+
+    // knowing the id of somebody else's session or plan item gets you nowhere
+    for (const [who, own] of [[ben, b], [owner, null]] as const) {
+      expect((await who("GET", `/api/sessions/${a.id}`)).status).toBe(404);
+      expect((await who("POST", `/api/sessions/${a.id}/log`, { plan_item_id: a.items[0].id, status: "open" })).status).toBe(404);
+      expect((await who("POST", `/api/sessions/${a.id}/finish`)).status).toBe(404);
+      await who("DELETE", `/api/sessions/${a.id}`);
+      if (own) expect((await who("POST", `/api/sessions/${own.id}/log`, { plan_item_id: a.items[0].id, status: "done" })).status).toBe(400);
+    }
+    expect((await tool("update_plan_item", { id: a.items[0].id, sets: 9 })).isError).toBe(true);
+    expect((await tool("remove_plan_item", { id: a.items[0].id })).isError).toBe(true);
+    await tool("delete_session", { session_id: a.id });
+
+    const annas = (await anna("GET", "/api/state")).data, bens = (await ben("GET", "/api/state")).data, owners = (await owner("GET", "/api/state")).data;
+    expect([annas.week, bens.week, owners.week]).toEqual([2, 1, 9]);
+    expect(annas.active_session.items[0]).toMatchObject({ current_weight: 12, sets: a.items[0].sets, log: { weight_kg: 12 } });
+    expect(bens.active_session.id).toBe(b.id);
+    expect(owners.active_session).toBeNull();
+    const weights = async (who: typeof ben) => (await who("GET", "/api/plan")).data.items.map((i: any) => i.current_weight).filter((w: unknown) => w !== null);
+    expect(await weights(ben)).toEqual([]);
+    expect(new Set(await weights(owner))).toEqual(new Set([61]));
+
+    // MCP sees the owner only, also when date and unit are the same
+    await anna("POST", `/api/sessions/${a.id}/finish`);
+    await tool("log_session", { date: a.date, unit: "A", entries: [] });
+    expect((await anna("GET", `/api/sessions/${a.id}`)).data.status).toBe("done");
+    expect((await tool("get_history")).value.map((h: any) => h.weight_kg)).toEqual([61]);
+  });
+});
+
+describe("demo", () => {
+  const demo = { ...env, DEV_OPEN: undefined, MCP_TOKEN: undefined, DEMO: "1" };
+  const visit = async (method: string, path: string, body?: unknown) => (await worker.fetch(new Request("https://demo.test" + path, { method, body: body ? JSON.stringify(body) : undefined }), demo)).json() as Promise<any>;
+  const days = async (dates: string[]) => {
+    const seen = [];
+    for (const day of dates) {
+      vi.setSystemTime(new Date(day + "T10:00:00Z"));
+      seen.push(await visit("GET", "/api/state"));
+    }
+    return seen;
+  };
+  beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); });
+  afterAll(() => vi.useRealTimers());
+
+  it("is open, shows sample training up to yesterday and has no MCP", async () => {
+    const [mon, sun] = await days(["2027-01-04", "2027-01-10"]);
+    expect(mon).toMatchObject({ week: 6, phase: 2, done_units: [], active_session: null, account: { email: null, demo: true } });
+    expect(mon.recent_sessions).toHaveLength(8);
+    expect(sun).toMatchObject({ week: 6, done_units: ["A", "B"], suggested_unit: "C" });
+    for (const s of sun.recent_sessions) expect([s.status, s.date < "2027-01-10", s.done > 5]).toEqual(["done", true, true]);
+    const { items } = await visit("GET", "/api/plan");
+    for (const i of items.filter((i: any) => i.current_weight !== null)) expect([i.name, i.current_weight >= 0 && i.current_weight <= 200]).toEqual([i.name, true]);
+    expect(items.find((i: any) => i.phase === 2 && i.exercise_id === "lh-kniebeuge").current_weight).toBeGreaterThanOrEqual(40);
+    expect((await worker.fetch(new Request("https://demo.test/mcp/undefined", { method: "POST", body: "{}" }), demo)).status).toBe(404);
+  });
+
+  it("keeps what visitors do for the day and forgets it the next", async () => {
+    await days(["2027-01-11"]);
+    const s = await visit("POST", "/api/sessions", { unit: "A" });
+    await visit("POST", `/api/sessions/${s.id}/log`, { plan_item_id: s.items[0].id, status: "done", reps: "Hallo" });
+    await visit("POST", "/api/week", { week: 11 });
+    const [same, next] = await days(["2027-01-11", "2027-01-12"]);
+    expect([same.week, same.active_session.id]).toEqual([11, s.id]);
+    expect([next.week, next.active_session]).toEqual([6, null]);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM logs WHERE reps = 'Hallo'").first("n")).toBe(0);
+    // two first requests at the same time
+    vi.setSystemTime(new Date("2027-01-13T10:00:00Z"));
+    const [a, b] = await Promise.all([visit("GET", "/api/state"), visit("GET", "/api/state")]);
+    expect(a).toEqual(b);
   });
 });

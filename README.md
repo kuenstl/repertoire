@@ -19,13 +19,30 @@ static assets. No framework, no frontend build.
   in turn, and a typical mistake followed by the correct form. It is loaded only when tapped.
 - **Plan** – all phases and units with targets, last weights and video links.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
-  set the current week, log past sessions.
+  set the current week, log past sessions. Works on the owner's plan only.
+- **Users** – everyone Cloudflare Access lets in has their own plan, week and history. Nobody sees anybody else's.
+- **Demo** – a public copy without login (`repertoire-demo`), with its own database and invented training.
+
+## Users
+
+| | Owner | Friends | Demo |
+| --- | --- | --- | --- |
+| Login | Access, e-mail = secret `OWNER_EMAIL` | Access, any other allowed e-mail | none |
+| Plan | user 1, changed through MCP | copy of the original plan, made at the first login | original plan |
+| History | own | own | sample data, shared by all visitors, reset on the first request of each day |
+
+- **Add a friend:** add the e-mail address to the Allow policy of the Access application. The first login creates the user.
+- **Remove a friend:** take the address out of the policy. The data stays in the database.
+- Friends start from the plan as seeded, not from the owner's adapted one: `plan_items` without a user are that template.
+- Exercises (name, video link, picture, weight step) are one shared list, so changing one through MCP changes it for everybody.
 
 ## Layout
 
 | Path | |
 | --- | --- |
-| `src/index.ts` | Router, auth gate |
+| `src/index.ts` | Router |
+| `src/users.ts` | Who is asking: login → user, creates new users |
+| `src/demo.ts` | Sample history and daily reset of the demo |
 | `src/core.ts` | Week logic, plan queries, sessions, plan editing |
 | `src/mcp.ts` | Stateless MCP server (Streamable HTTP, JSON responses) and tool definitions |
 | `src/access.ts` | Cloudflare Access JWT verification |
@@ -45,16 +62,23 @@ static assets. No framework, no frontend build.
 npm install
 cp .dev.vars.example .dev.vars   # DEV_OPEN=1 disables the Access check locally
 npm run dev                      # applies migrations to a local D1, serves http://localhost:8787
+npm run dev:demo                 # the same for the demo
 npm test                         # vitest in the Workers runtime
 ```
 
 ## Deploy
 
-The D1 database `repertoire` already exists (id in `wrangler.jsonc`); it is still empty.
+The D1 databases `repertoire` and `repertoire-demo` already exist (ids in `wrangler.jsonc`).
 
 1. `npx wrangler login`
-2. `npm run deploy` – applies the migrations to the remote database and deploys the Worker.
+2. `npm run deploy` – applies the migrations and deploys, first the app, then the demo
+   (`deploy:app` and `deploy:demo` do one of them).
 3. `npx wrangler secret put MCP_TOKEN` – a long random string, e.g. `openssl rand -hex 24`.
+4. `npx wrangler secret put OWNER_EMAIL` – the e-mail address you log in with. Without it the app answers `503`.
+
+**Automatic builds (Workers Builds):** set the deploy command of the Worker `repertoire` to `npm run deploy`.
+`npx wrangler deploy` alone skips the migrations and the demo. Never use `wrangler deploy --env demo` there: the build
+forces the name of the connected Worker, so it would replace the app with the demo. `deploy:demo` switches that off.
 
 Until Access is configured the app answers `503` on purpose; only `/mcp/<token>` works.
 
@@ -62,7 +86,7 @@ Until Access is configured the app answers `503` on purpose; only `/mcp/<token>`
 
 1. Add a **self-hosted** application for the Worker's hostname (e.g.
    `repertoire.<subdomain>.workers.dev` or a custom domain), with an **Allow** policy for your
-   e-mail address.
+   e-mail address and those of your friends.
 2. Add a second self-hosted application for the same hostname with path `mcp` and a
    **Bypass** policy for *Everyone*. Claude's connector cannot log in through Access; this path
    is protected by the secret token instead.
@@ -71,6 +95,8 @@ Until Access is configured the app answers `503` on purpose; only `/mcp/<token>`
    then `npm run deploy` again. The Worker verifies the Access token on every app and API request.
 4. In the first application's cookie settings set **SameSite** to **Lax**. The Worker already refuses
    cross-origin writes; this is a second layer.
+
+Leave `repertoire-demo` out of Access: it is meant to be public.
 
 ### Connect Claude
 

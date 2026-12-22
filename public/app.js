@@ -72,13 +72,15 @@ function checklist(title, unit) {
     `<li>${picto(it, "thumb")}<span class="grow"><span class="name">${esc(it.name)}</span><br><span class="meta">${esc(it.cue)}</span></span><span class="right"><b>${esc(it.reps)}</b></span></li>`).join("")}</ul>
     ${unit === "warmup" ? `<p class="small muted">Dann Aufwärmsätze vor der ersten Hauptübung: leer × 8 → 50 % × 6 → 70 % × 4 → 85 % × 2. Vor der zweiten reichen 1–2.</p>` : ""}</details>`;
 }
+const demoNote = () => (state.account.demo ? `<p class="hint"><b>Demo mit Beispieldaten.</b> Alles ausprobieren ist erlaubt: Einträge sehen alle Besucher, und jede Nacht wird zurückgesetzt.</p>` : "");
+const accountLine = () => (state.account.email ? `<p class="muted small account">Angemeldet als ${esc(state.account.email)} · <a href="/cdn-cgi/access/logout">Abmelden</a></p>` : "");
 const header = () => `<p class="eyebrow">Phase ${state.phase} · ${esc(state.phase_name)}</p>`;
 
 // ---------- Heute ----------
 function viewToday() {
   const items = plan.items.filter((p) => p.phase === state.phase && p.unit === ui.unit);
   const done = new Set(state.done_units);
-  return `${header()}
+  return `${demoNote()}${header()}
     <div class="row"><h1 class="grow">Woche ${state.week} <span class="muted">/ 12</span></h1>
       <div class="weekctl" aria-label="Woche ändern"><button data-week="${state.week - 1}" aria-label="Eine Woche zurück" ${state.week <= 1 ? "disabled" : ""}>−</button><button data-week="${state.week + 1}" aria-label="Eine Woche vor" ${state.week >= 12 ? "disabled" : ""}>+</button></div></div>
     <p class="muted small">${dateDe(state.today)}</p>
@@ -90,7 +92,8 @@ function viewToday() {
     <h2>${items.length} Übungen</h2>
     <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.current_weight !== null ? `<b>${weightText(it, it.current_weight)}</b><br><span class="muted">zuletzt</span>` : "")).join("")}</ul></div>
     ${state.recent_sessions.length ? `<h2>Letzte Einheiten</h2><div class="card"><ul class="list">${state.recent_sessions.map((s) =>
-      `<li><span class="grow"><span class="name">${esc(dateDe(s.date))} · ${esc(s.unit.replace("_home", " zuhause"))}</span><br><span class="meta">Woche ${s.week} · ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? " · läuft" : ""}</span></span></li>`).join("")}</ul></div>` : ""}`;
+      `<li><span class="grow"><span class="name">${esc(dateDe(s.date))} · ${esc(s.unit.replace("_home", " zuhause"))}</span><br><span class="meta">Woche ${s.week} · ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? " · läuft" : ""}</span></span></li>`).join("")}</ul></div>` : ""}
+    ${accountLine()}`;
 }
 
 // ---------- Training ----------

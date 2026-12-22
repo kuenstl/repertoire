@@ -1,4 +1,5 @@
 // Plan, week and session logic shared by the HTTP API and the MCP endpoint.
+// Every function that touches a plan or a history takes the user's id and must filter by it.
 
 export interface Env {
   DB: D1Database;
@@ -6,7 +7,11 @@ export interface Env {
   MCP_TOKEN?: string;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
+  /** Who logs in as the owner (user 1). Everybody else Access lets in gets a user of their own. */
+  OWNER_EMAIL?: string;
   DEV_OPEN?: string;
+  /** "1" = the public demo: no login, one shared user, reset every day. Has its own database. */
+  DEMO?: string;
   TZ?: string;
 }
 
@@ -15,6 +20,9 @@ export class HttpError extends Error {
     super(message);
   }
 }
+
+/** User 1: created by the migration, edited through MCP. */
+export const OWNER = 1;
 
 export const UNITS = ["A", "B", "C", "C_home"] as const;
 export const UNIT_NAMES: Record<string, string> = { A: "Einheit A", B: "Einheit B", C: "Einheit C", C_home: "Einheit C zuhause" };
@@ -27,26 +35,26 @@ export function today(env: Env): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: env.TZ || "Europe/Vienna" }).format(new Date());
 }
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
-const dayNumber = (date: string) => Math.round(Date.parse(date + "T00:00:00Z") / 86400_000);
-const fromDayNumber = (n: number) => new Date(n * 86400_000).toISOString().slice(0, 10);
+export const dayNumber = (date: string) => Math.round(Date.parse(date + "T00:00:00Z") / 86400_000);
+export const fromDayNumber = (n: number) => new Date(n * 86400_000).toISOString().slice(0, 10);
 const weekday = (date: string) => new Date(date + "T00:00:00Z").getUTCDay();
-const monday = (date: string) => dayNumber(date) - ((weekday(date) + 6) % 7);
+export const monday = (date: string) => dayNumber(date) - ((weekday(date) + 6) % 7);
 
-async function getState(db: D1Database, key: string): Promise<string | null> {
-  return (await db.prepare("SELECT value FROM state WHERE key = ?").bind(key).first<string>("value")) ?? null;
+export async function getState(db: D1Database, user: number, key: string): Promise<string | null> {
+  return (await db.prepare("SELECT value FROM state WHERE user_id = ? AND key = ?").bind(user, key).first<string>("value")) ?? null;
 }
-async function putState(db: D1Database, key: string, value: string) {
-  await db.prepare("INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value).run();
-}
+/** Statement that stores a value, to run alone or in a batch. */
+export const putState = (db: D1Database, user: number, key: string, value: string) =>
+  db.prepare("INSERT INTO state (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value").bind(user, key, value);
 
 const rawWeek = (start: string, date: string) => Math.floor((dayNumber(date) - dayNumber(start)) / 7) + 1;
 
 /** Week 1 starts on the Monday stored in state.start_date (defaults to the current week). Only call this for the current day; see backfillWeek. */
-export async function weekOf(db: D1Database, date: string) {
-  let start = await getState(db, "start_date");
+export async function weekOf(db: D1Database, user: number, date: string) {
+  let start = await getState(db, user, "start_date");
   if (!start) {
     start = fromDayNumber(monday(date));
-    await putState(db, "start_date", start);
+    await putState(db, user, "start_date", start).run();
   }
   const raw = rawWeek(start, date);
   const week = Math.min(12, Math.max(1, raw));
@@ -55,18 +63,18 @@ export async function weekOf(db: D1Database, date: string) {
 }
 
 /** Plan week of a past session. Never stores a start date and never clamps: a wrong guess would file the session under the wrong phase. */
-async function backfillWeek(db: D1Database, date: string): Promise<number> {
-  const start = await getState(db, "start_date");
+async function backfillWeek(db: D1Database, user: number, date: string): Promise<number> {
+  const start = await getState(db, user, "start_date");
   if (!start) throw new HttpError(400, "the plan has no start date yet: pass week (1..12) or call set_week first");
   const week = rawWeek(start, date);
   if (week < 1 || week > 12) throw new HttpError(400, `${date} is outside the current 12-week block (starts ${start}): pass week (1..12)`);
   return week;
 }
 
-export async function setWeek(db: D1Database, week: number, asOf: string) {
+export async function setWeek(db: D1Database, user: number, week: number, asOf: string) {
   if (!Number.isInteger(week) || week < 1 || week > 12) throw new HttpError(400, "week must be 1..12");
-  await putState(db, "start_date", fromDayNumber(monday(asOf) - (week - 1) * 7));
-  return weekOf(db, asOf);
+  await putState(db, user, "start_date", fromDayNumber(monday(asOf) - (week - 1) * 7)).run();
+  return weekOf(db, user, asOf);
 }
 
 function weekHint(week: number, finished: boolean): string | null {
@@ -93,18 +101,18 @@ const ITEM_SQL = `
          p.target, p.target_min, p.target_max, p.per_hand, p.note,
          e.video_url, e.image, e.step_kg,
          (SELECT l.weight_kg FROM logs l JOIN sessions s ON s.id = l.session_id
-           WHERE l.exercise_id = p.exercise_id AND l.status = 'done' AND l.weight_kg IS NOT NULL
+           WHERE s.user_id = p.user_id AND l.exercise_id = p.exercise_id AND l.status = 'done' AND l.weight_kg IS NOT NULL
            ORDER BY s.date DESC, l.id DESC LIMIT 1) AS current_weight,
          (SELECT s.date FROM logs l JOIN sessions s ON s.id = l.session_id
-           WHERE l.exercise_id = p.exercise_id AND l.status = 'done' AND l.weight_kg IS NOT NULL
+           WHERE s.user_id = p.user_id AND l.exercise_id = p.exercise_id AND l.status = 'done' AND l.weight_kg IS NOT NULL
            ORDER BY s.date DESC, l.id DESC LIMIT 1) AS current_weight_date
   FROM plan_items p JOIN exercises e ON e.id = p.exercise_id`;
 
-export async function getPlan(db: D1Database, phase?: number, unit?: string) {
-  const where: string[] = [], args: unknown[] = [];
+export async function getPlan(db: D1Database, user: number, phase?: number, unit?: string) {
+  const where = ["p.user_id = ?"], args: unknown[] = [user];
   if (phase !== undefined) (where.push("p.phase = ?"), args.push(phase));
   if (unit !== undefined) (where.push("p.unit = ?"), args.push(unit));
-  const sql = ITEM_SQL + (where.length ? " WHERE " + where.join(" AND ") : "") + " ORDER BY p.phase, p.unit, p.pos";
+  const sql = ITEM_SQL + " WHERE " + where.join(" AND ") + " ORDER BY p.phase, p.unit, p.pos";
   return (await db.prepare(sql).bind(...args).all<Record<string, unknown>>()).results;
 }
 
@@ -112,10 +120,10 @@ export async function getPlan(db: D1Database, phase?: number, unit?: string) {
 
 interface SessionRow { id: number; date: string; week: number; phase: number; unit: string; status: string; started_at: string | null; finished_at: string | null; note: string | null }
 
-export async function sessionDetail(db: D1Database, id: number) {
-  const session = await db.prepare("SELECT * FROM sessions WHERE id = ?").bind(id).first<SessionRow>();
+export async function sessionDetail(db: D1Database, user: number, id: number) {
+  const session = await db.prepare("SELECT * FROM sessions WHERE id = ? AND user_id = ?").bind(id, user).first<SessionRow>();
   if (!session) throw new HttpError(404, "session not found");
-  const items = await getPlan(db, session.phase, session.unit);
+  const items = await getPlan(db, user, session.phase, session.unit);
   const logs = (await db.prepare("SELECT * FROM logs WHERE session_id = ?").bind(id).all<Record<string, unknown>>()).results;
   const byItem = new Map(logs.map((l) => [l.plan_item_id, l]));
   return {
@@ -125,39 +133,39 @@ export async function sessionDetail(db: D1Database, id: number) {
   };
 }
 
-export async function status(db: D1Database, env: Env) {
+export async function status(db: D1Database, user: number, env: Env) {
   const date = today(env);
-  const w = await weekOf(db, date);
+  const w = await weekOf(db, user, date);
   // By calendar week, not by stored plan week: the plan week can be repeated, skipped or stuck at 12.
   const mon = monday(date);
-  const done = (await db.prepare("SELECT DISTINCT unit FROM sessions WHERE status = 'done' AND date BETWEEN ? AND ?")
-    .bind(fromDayNumber(mon), fromDayNumber(mon + 6)).all<{ unit: string }>()).results.map((r) => r.unit);
+  const done = (await db.prepare("SELECT DISTINCT unit FROM sessions WHERE user_id = ? AND status = 'done' AND date BETWEEN ? AND ?")
+    .bind(user, fromDayNumber(mon), fromDayNumber(mon + 6)).all<{ unit: string }>()).results.map((r) => r.unit);
   const doneBase = new Set(done.map((u) => (u === "C_home" ? "C" : u)));
   const byDay = WEEKDAY_UNIT[weekday(date)];
   const suggested = byDay && !doneBase.has(byDay) ? byDay : (["A", "B", "C"].find((u) => !doneBase.has(u)) ?? "A");
-  const active = await db.prepare("SELECT id FROM sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1").first<number>("id");
+  const active = await db.prepare("SELECT id FROM sessions WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1").bind(user).first<number>("id");
   const recent = (await db.prepare(
     `SELECT s.id, s.date, s.week, s.unit, s.status,
             (SELECT COUNT(*) FROM logs l WHERE l.session_id = s.id AND l.status = 'done') AS done,
             (SELECT COUNT(*) FROM logs l WHERE l.session_id = s.id AND l.status = 'skipped') AS skipped
-       FROM sessions s ORDER BY s.date DESC, s.id DESC LIMIT 8`).all()).results;
+       FROM sessions s WHERE s.user_id = ? ORDER BY s.date DESC, s.id DESC LIMIT 8`).bind(user).all()).results;
   return {
     today: date, ...w, done_units: done, suggested_unit: suggested,
     units: UNITS.map((id) => ({ id, name: UNIT_NAMES[id] })),
-    active_session: active ? await sessionDetail(db, active) : null,
+    active_session: active ? await sessionDetail(db, user, active) : null,
     recent_sessions: recent,
   };
 }
 
-export async function startSession(db: D1Database, env: Env, unit: string) {
+export async function startSession(db: D1Database, user: number, env: Env, unit: string) {
   if (!(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "unknown unit");
-  const active = await db.prepare("SELECT id FROM sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1").first<number>("id");
-  if (active) return sessionDetail(db, active);
+  const active = await db.prepare("SELECT id FROM sessions WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1").bind(user).first<number>("id");
+  if (active) return sessionDetail(db, user, active);
   const date = today(env);
-  const w = await weekOf(db, date);
-  const r = await db.prepare("INSERT INTO sessions (date, week, phase, unit, status, started_at) VALUES (?, ?, ?, ?, 'active', ?)")
-    .bind(date, w.week, w.phase, unit, new Date().toISOString()).run();
-  return sessionDetail(db, r.meta.last_row_id);
+  const w = await weekOf(db, user, date);
+  const r = await db.prepare("INSERT INTO sessions (user_id, date, week, phase, unit, status, started_at) VALUES (?, ?, ?, ?, ?, 'active', ?)")
+    .bind(user, date, w.week, w.phase, unit, new Date().toISOString()).run();
+  return sessionDetail(db, user, r.meta.last_row_id);
 }
 
 const num = (v: unknown, name: string): number | null => {
@@ -171,11 +179,11 @@ const text = (v: unknown, max = 200): string | null => (v === null || v === unde
 export interface LogInput { plan_item_id?: number; status?: string; weight_kg?: unknown; reps?: unknown; rir?: unknown; note?: unknown }
 
 /** Complete or skip an exercise; status "open" removes the entry again. */
-export async function logItem(db: D1Database, sessionId: number, input: LogInput) {
-  const session = await db.prepare("SELECT * FROM sessions WHERE id = ?").bind(sessionId).first<SessionRow>();
+export async function logItem(db: D1Database, user: number, sessionId: number, input: LogInput) {
+  const session = await db.prepare("SELECT * FROM sessions WHERE id = ? AND user_id = ?").bind(sessionId, user).first<SessionRow>();
   if (!session) throw new HttpError(404, "session not found");
-  const item = await db.prepare("SELECT id, exercise_id FROM plan_items WHERE id = ? AND phase = ? AND unit = ?")
-    .bind(input.plan_item_id ?? null, session.phase, session.unit).first<{ id: number; exercise_id: string }>();
+  const item = await db.prepare("SELECT id, exercise_id FROM plan_items WHERE id = ? AND user_id = ? AND phase = ? AND unit = ?")
+    .bind(input.plan_item_id ?? null, user, session.phase, session.unit).first<{ id: number; exercise_id: string }>();
   if (!item) throw new HttpError(400, "plan item does not belong to this session");
   if (input.status === "open") {
     await db.prepare("DELETE FROM logs WHERE session_id = ? AND plan_item_id = ?").bind(sessionId, item.id).run();
@@ -189,17 +197,20 @@ export async function logItem(db: D1Database, sessionId: number, input: LogInput
       .bind(sessionId, item.id, item.exercise_id, input.status, done ? num(input.weight_kg, "weight_kg") : null,
         done ? text(input.reps, 40) : null, done ? text(input.rir, 20) : null, text(input.note), new Date().toISOString()).run();
   } else throw new HttpError(400, "status must be done, skipped or open");
-  return sessionDetail(db, sessionId);
+  return sessionDetail(db, user, sessionId);
 }
 
-export async function finishSession(db: D1Database, id: number) {
-  const r = await db.prepare("UPDATE sessions SET status = 'done', finished_at = ? WHERE id = ?").bind(new Date().toISOString(), id).run();
+export async function finishSession(db: D1Database, user: number, id: number) {
+  const r = await db.prepare("UPDATE sessions SET status = 'done', finished_at = ? WHERE id = ? AND user_id = ?").bind(new Date().toISOString(), id, user).run();
   if (!r.meta.changes) throw new HttpError(404, "session not found");
-  return sessionDetail(db, id);
+  return sessionDetail(db, user, id);
 }
 
-export async function deleteSession(db: D1Database, id: number) {
-  await db.batch([db.prepare("DELETE FROM logs WHERE session_id = ?").bind(id), db.prepare("DELETE FROM sessions WHERE id = ?").bind(id)]);
+export async function deleteSession(db: D1Database, user: number, id: number) {
+  await db.batch([
+    db.prepare("DELETE FROM logs WHERE session_id IN (SELECT id FROM sessions WHERE id = ? AND user_id = ?)").bind(id, user),
+    db.prepare("DELETE FROM sessions WHERE id = ? AND user_id = ?").bind(id, user),
+  ]);
   return { deleted: id };
 }
 
@@ -208,14 +219,14 @@ export async function deleteSession(db: D1Database, id: number) {
 export interface BackfillEntry { label?: string; exercise_id?: string; status?: string; weight_kg?: unknown; reps?: unknown; rir?: unknown; note?: unknown }
 
 /** Record a finished session after the fact (e.g. from a photo of a filled-in card). Replaces any session with the same date and unit, finished or still active. */
-export async function backfillSession(db: D1Database, a: { date?: unknown; unit?: unknown; week?: unknown; note?: unknown; entries?: BackfillEntry[] }) {
+export async function backfillSession(db: D1Database, user: number, a: { date?: unknown; unit?: unknown; week?: unknown; note?: unknown; entries?: BackfillEntry[] }) {
   if (!isDate(a.date)) throw new HttpError(400, "date must be YYYY-MM-DD");
   const unit = String(a.unit);
   if (!(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "unit must be A, B, C or C_home");
-  const week = a.week === undefined || a.week === null ? await backfillWeek(db, a.date) : Number(a.week);
+  const week = a.week === undefined || a.week === null ? await backfillWeek(db, user, a.date) : Number(a.week);
   if (!Number.isInteger(week) || week < 1 || week > 12) throw new HttpError(400, "week must be 1..12");
   const phase = Math.ceil(week / 4);
-  const items = (await db.prepare("SELECT id, label, exercise_id FROM plan_items WHERE phase = ? AND unit = ? ORDER BY pos").bind(phase, unit).all<{ id: number; label: string; exercise_id: string }>()).results;
+  const items = (await db.prepare("SELECT id, label, exercise_id FROM plan_items WHERE user_id = ? AND phase = ? AND unit = ? ORDER BY pos").bind(user, phase, unit).all<{ id: number; label: string; exercise_id: string }>()).results;
   const seen = new Set<number>();
   const rows = (a.entries ?? []).map((e, n) => {
     const key = e.label ?? e.exercise_id;
@@ -229,29 +240,29 @@ export async function backfillSession(db: D1Database, a: { date?: unknown; unit?
     if (st !== "done" && st !== "skipped") throw new HttpError(400, `entry ${n + 1}: status must be done or skipped`);
     return { item, st, weight: st === "done" ? num(e.weight_kg, "weight_kg") : null, reps: text(e.reps, 40), rir: text(e.rir, 20), note: text(e.note) };
   });
-  const old = (await db.prepare("SELECT id FROM sessions WHERE date = ? AND unit = ?").bind(a.date, unit).all<{ id: number }>()).results;
+  const old = (await db.prepare("SELECT id FROM sessions WHERE user_id = ? AND date = ? AND unit = ?").bind(user, a.date, unit).all<{ id: number }>()).results;
   const stamp = a.date + "T12:00:00.000Z";
-  // One batch = one transaction: a failure must not leave the old session deleted. After the deletes, date + unit identify the new session.
+  // One batch = one transaction: a failure must not leave the old session deleted. After the deletes, user + date + unit identify the new session.
   const results = await db.batch([
-    db.prepare("DELETE FROM logs WHERE session_id IN (SELECT id FROM sessions WHERE date = ? AND unit = ?)").bind(a.date, unit),
-    db.prepare("DELETE FROM sessions WHERE date = ? AND unit = ?").bind(a.date, unit),
-    db.prepare("INSERT INTO sessions (date, week, phase, unit, status, started_at, finished_at, note) VALUES (?, ?, ?, ?, 'done', ?, ?, ?)")
-      .bind(a.date, week, phase, unit, stamp, stamp, text(a.note)),
+    db.prepare("DELETE FROM logs WHERE session_id IN (SELECT id FROM sessions WHERE user_id = ? AND date = ? AND unit = ?)").bind(user, a.date, unit),
+    db.prepare("DELETE FROM sessions WHERE user_id = ? AND date = ? AND unit = ?").bind(user, a.date, unit),
+    db.prepare("INSERT INTO sessions (user_id, date, week, phase, unit, status, started_at, finished_at, note) VALUES (?, ?, ?, ?, ?, 'done', ?, ?, ?)")
+      .bind(user, a.date, week, phase, unit, stamp, stamp, text(a.note)),
     ...rows.map((x) =>
       db.prepare(`INSERT INTO logs (session_id, plan_item_id, exercise_id, status, weight_kg, reps, rir, note, created_at)
-                  VALUES ((SELECT id FROM sessions WHERE date = ? AND unit = ?), ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(a.date, unit, x.item.id, x.item.exercise_id, x.st, x.weight, x.reps, x.rir, x.note, stamp)),
+                  VALUES ((SELECT id FROM sessions WHERE user_id = ? AND date = ? AND unit = ?), ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(user, a.date, unit, x.item.id, x.item.exercise_id, x.st, x.weight, x.reps, x.rir, x.note, stamp)),
   ]);
   return { session_id: results[2].meta.last_row_id, date: a.date, week, phase, unit, logged: rows.length, replaced_sessions: old.map((o) => o.id) };
 }
 
-export async function history(db: D1Database, exerciseId?: string, limit = 20) {
+export async function history(db: D1Database, user: number, exerciseId?: string, limit = 20) {
   const n = Math.min(200, Math.max(1, Math.floor(Number(limit)) || 20));
   const sql = `SELECT s.id AS session_id, s.date, s.week, s.unit, p.label, l.exercise_id, e.name, l.status, l.weight_kg, l.reps, l.rir, l.note
      FROM logs l JOIN sessions s ON s.id = l.session_id JOIN exercises e ON e.id = l.exercise_id
      LEFT JOIN plan_items p ON p.id = l.plan_item_id
-     ${exerciseId ? "WHERE l.exercise_id = ?" : ""} ORDER BY s.date DESC, s.id DESC, p.pos LIMIT ?`;
-  return (await db.prepare(sql).bind(...(exerciseId ? [exerciseId, n] : [n])).all()).results;
+     WHERE s.user_id = ?${exerciseId ? " AND l.exercise_id = ?" : ""} ORDER BY s.date DESC, s.id DESC, p.pos LIMIT ?`;
+  return (await db.prepare(sql).bind(user, ...(exerciseId ? [exerciseId, n] : [n])).all()).results;
 }
 
 const ITEM_FIELDS = ["label", "exercise_id", "name", "cue", "sets", "reps", "rir", "rest", "target", "target_min", "target_max", "per_hand", "note", "pos"] as const;
@@ -276,21 +287,21 @@ function position(v: unknown, max: number): number {
   return Math.min(max, Math.max(1, n));
 }
 /** Labels identify items when a card is logged, so they must be unique within a unit. */
-async function unitItems(db: D1Database, phase: number, unit: string) {
-  return (await db.prepare("SELECT id, label FROM plan_items WHERE phase = ? AND unit = ? ORDER BY pos, id").bind(phase, unit).all<{ id: number; label: string }>()).results;
+async function unitItems(db: D1Database, user: number, phase: number, unit: string) {
+  return (await db.prepare("SELECT id, label FROM plan_items WHERE user_id = ? AND phase = ? AND unit = ? ORDER BY pos, id").bind(user, phase, unit).all<{ id: number; label: string }>()).results;
 }
 function requireFreeLabel(others: { label: string }[], label: unknown) {
   if (others.some((o) => o.label === String(label))) throw new HttpError(400, `label ${label} is already used in this unit`);
 }
 
-export async function updatePlanItem(db: D1Database, a: Record<string, unknown>) {
+export async function updatePlanItem(db: D1Database, user: number, a: Record<string, unknown>) {
   const id = Number(a.id);
   const vals = itemValues(a).filter(([f]) => f !== "pos");
   if (!vals.length && !("pos" in a)) throw new HttpError(400, "nothing to update");
-  const item = await db.prepare("SELECT phase, unit FROM plan_items WHERE id = ?").bind(id).first<{ phase: number; unit: string }>();
+  const item = await db.prepare("SELECT phase, unit FROM plan_items WHERE id = ? AND user_id = ?").bind(id, user).first<{ phase: number; unit: string }>();
   if (!item) throw new HttpError(404, "plan item not found");
   if ("exercise_id" in a) await requireExercise(db, a.exercise_id);
-  const others = (await unitItems(db, item.phase, item.unit)).filter((o) => o.id !== id);
+  const others = (await unitItems(db, user, item.phase, item.unit)).filter((o) => o.id !== id);
   if ("label" in a) requireFreeLabel(others, a.label);
   const stmts: D1PreparedStatement[] = [];
   if (vals.length) stmts.push(db.prepare(`UPDATE plan_items SET ${vals.map(([f]) => `${f} = ?`).join(", ")} WHERE id = ?`).bind(...vals.map(([, v]) => v), id));
@@ -300,14 +311,14 @@ export async function updatePlanItem(db: D1Database, a: Record<string, unknown>)
     order.forEach((itemId, n) => stmts.push(db.prepare("UPDATE plan_items SET pos = ? WHERE id = ?").bind(n + 1, itemId)));
   }
   await db.batch(stmts);
-  return (await getPlan(db)).find((p) => p.id === id);
+  return (await getPlan(db, user)).find((p) => p.id === id);
 }
 
-export async function addPlanItem(db: D1Database, a: Record<string, unknown>) {
+export async function addPlanItem(db: D1Database, user: number, a: Record<string, unknown>) {
   const phase = Number(a.phase), unit = String(a.unit);
   if (![1, 2, 3].includes(phase) || !(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "phase must be 1..3 and unit A, B, C or C_home");
   await requireExercise(db, a.exercise_id);
-  const items = await unitItems(db, phase, unit);
+  const items = await unitItems(db, user, phase, unit);
   const pos = a.pos === undefined ? items.length + 1 : position(a.pos, items.length + 1);
   let label = a.label;
   if (label === undefined || label === null || label === "") {
@@ -318,23 +329,24 @@ export async function addPlanItem(db: D1Database, a: Record<string, unknown>) {
   requireFreeLabel(items, label);
   const vals = itemValues({ ...a, label, pos });
   const results = await db.batch([
-    db.prepare("UPDATE plan_items SET pos = pos + 1 WHERE phase = ? AND unit = ? AND pos >= ?").bind(phase, unit, pos),
-    db.prepare(`INSERT INTO plan_items (phase, unit, ${vals.map(([f]) => f).join(", ")}) VALUES (?, ?, ${vals.map(() => "?").join(", ")})`)
-      .bind(phase, unit, ...vals.map(([, v]) => v)),
+    db.prepare("UPDATE plan_items SET pos = pos + 1 WHERE user_id = ? AND phase = ? AND unit = ? AND pos >= ?").bind(user, phase, unit, pos),
+    db.prepare(`INSERT INTO plan_items (user_id, phase, unit, ${vals.map(([f]) => f).join(", ")}) VALUES (?, ?, ?, ${vals.map(() => "?").join(", ")})`)
+      .bind(user, phase, unit, ...vals.map(([, v]) => v)),
   ]);
-  return (await getPlan(db, phase, unit)).find((p) => p.id === results[1].meta.last_row_id);
+  return (await getPlan(db, user, phase, unit)).find((p) => p.id === results[1].meta.last_row_id);
 }
 
-export async function removePlanItem(db: D1Database, id: number) {
-  const item = await db.prepare("SELECT phase, unit, pos FROM plan_items WHERE id = ?").bind(id).first<{ phase: number; unit: string; pos: number }>();
+export async function removePlanItem(db: D1Database, user: number, id: number) {
+  const item = await db.prepare("SELECT phase, unit, pos FROM plan_items WHERE id = ? AND user_id = ?").bind(id, user).first<{ phase: number; unit: string; pos: number }>();
   if (!item) throw new HttpError(404, "plan item not found");
   await db.batch([
     db.prepare("DELETE FROM plan_items WHERE id = ?").bind(id),
-    db.prepare("UPDATE plan_items SET pos = pos - 1 WHERE phase = ? AND unit = ? AND pos > ?").bind(item.phase, item.unit, item.pos),
+    db.prepare("UPDATE plan_items SET pos = pos - 1 WHERE user_id = ? AND phase = ? AND unit = ? AND pos > ?").bind(user, item.phase, item.unit, item.pos),
   ]);
   return { removed: id }; // logs keep their exercise_id, so history survives
 }
 
+/** Exercises are shared by all users: a new name or video link shows up in everybody's plan. */
 export async function upsertExercise(db: D1Database, a: Record<string, unknown>) {
   const id = String(a.id ?? "");
   if (!/^[a-z0-9-]{2,60}$/.test(id)) throw new HttpError(400, "id must be a slug (a-z, 0-9, -)");
