@@ -42,6 +42,16 @@ function checkBend(what, from, mid, to, sense) {
   if (angle * sense > 8) warnings.push(`${current}: ${what} bends the wrong way (${Math.round(angle * sense)}°)`);
 }
 
+/**
+ * Same for the foot: from pointed in line with the shin (0°) over standing (90°) to the knee pushed far over the toes (135°).
+ * Anything else is a foot folded back along the shin. Kneeling or on the instep: foot: 200, toes away from the knee.
+ */
+function checkFoot(what, knee, ankle, toes, face) {
+  const s = [ankle[0] - knee[0], ankle[1] - knee[1]], t = [toes[0] - ankle[0], toes[1] - ankle[1]];
+  const angle = (-face * Math.atan2(s[0] * t[1] - s[1] * t[0], s[0] * t[0] + s[1] * t[1]) * 180) / Math.PI;
+  if (angle < -30 || angle > 140) warnings.push(`${current}: ${what} is folded against the shin (${Math.round(angle)}°)`);
+}
+
 /** Rounded bar that tapers from radius r1 to r2. */
 function capsule(a, b, r1, r2) {
   const d = dist(a, b) || 0.01, t = Math.atan2(b[1] - a[1], b[0] - a[0]), k = Math.acos(Math.max(-1, Math.min(1, (r1 - r2) / d)));
@@ -55,19 +65,34 @@ function limb(cls, from, to, { a, b, r, bend, mid, names }) {
   if (names) (joints[names[0]] = m), (joints[names[1]] = to);
   return shape(cls, capsule(from, m, r[0], r[1]) + capsule(m, to, r[1], r[2]));
 }
-/** forearm: draw only elbow to hand, for a grip on the back where the upper arm lies hidden behind the forearm. */
+/**
+ * forearm: draw only elbow to hand, for a grip on the back where the upper arm lies hidden behind the forearm.
+ * toViewer (with elbow): the forearm lies on the floor and points out of the picture, so only a short piece with the fist shows.
+ */
 function arm(cls, shoulder, o, pre) {
   if (o.forearm) {
     joints[pre + "elbow"] = o.elbow, joints[pre + "hand"] = o.hand;
     return shape(cls, capsule(o.elbow, o.hand, 6.5, 5.5));
   }
+  if (o.toViewer) {
+    const hand = [o.elbow[0] + 5, o.elbow[1] + 1];
+    joints[pre + "elbow"] = o.elbow, joints[pre + "hand"] = hand;
+    return shape(cls, capsule(shoulder, o.elbow, 7.5, 6) + capsule(o.elbow, hand, 6, 6.5));
+  }
   return limb(cls, shoulder, o.hand, { names: [pre + "elbow", pre + "hand"], a: LEN.upper, b: LEN.fore, r: [7.5, 6, 5], bend: o.bend ?? "d", mid: o.elbow });
 }
+/** toViewer: lying on the side, the foot points out of the picture; only its end shows, across the leg. */
 export function leg(cls, hip, o, pre) {
   const f = o.foot ?? 0, side = o.flip ? -1 : 1; // foot: angle of the sole, toes to the right unless flip
   const t = (dx, dy) => { const c = Math.cos((f * Math.PI) / 180), s = Math.sin((f * Math.PI) / 180); return [o.ankle[0] + side * (dx * c + dy * s), o.ankle[1] - dx * s + dy * c]; };
   joints[pre + "foot"] = t(7, 4);
   const main = limb(cls, hip, o.ankle, { names: [pre + "knee", pre + "ankle"], a: LEN.thigh, b: LEN.shin, r: [9.5, 7.5, 5.5], bend: o.bend ?? "r", mid: o.knee });
+  if (o.toViewer) {
+    const [kx, ky] = joints[pre + "knee"], a = (Math.atan2(ky - o.ankle[1], o.ankle[0] - kx) * 180) / Math.PI, end = at(o.ankle, a, 2);
+    joints[pre + "foot"] = end;
+    return main.replace('"/>', capsule(at(end, a + 90, 3), at(end, a - 90, 3), 5.5, 5.5) + '"/>');
+  }
+  joints[pre + "toes"] = t(16, 4);
   return main.replace('"/>', capsule(t(-3, 3), t(16, 4), 5, 4) + '"/>');
 }
 
@@ -93,7 +118,7 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
   for (const pre of ["", "far "]) {
     const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
     if (a && !a.forearm && !a.turned) checkBend(`${pre}elbow`, shoulder, joints[pre + "elbow"], joints[pre + "hand"], face);
-    if (l) checkBend(`${pre}knee`, hip, joints[pre + "knee"], joints[pre + "ankle"], -face);
+    if (l) (checkBend(`${pre}knee`, hip, joints[pre + "knee"], joints[pre + "ankle"], -face), l.toViewer || checkFoot(`${pre}foot`, joints[pre + "knee"], joints[pre + "ankle"], joints[pre + "toes"], face));
   }
   if (bar) {
     const feet = [nearLeg, farLeg].filter(Boolean).map((l) => l.ankle[0] + 6.5); // the sole reaches from heel -8 to toes +21 around the ankle
@@ -126,10 +151,9 @@ export const dumbbell = ([x, y], cls = "load") =>
 /** Grip of the kettlebell at the given point; angle = direction in which the ball hangs. */
 export const kettlebell = ([x, y], angle = -90) =>
   `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-angle - 90)})"><path class="handle" d="M-8 12L-7 3Q-6 0 -3 0H3Q6 0 7 3L8 12"/><circle class="load" cx="0" cy="20" r="13"/></g>`;
-/** End of a barbell, drawn over the hand that holds it. */
-export const barEnd = ([x, y]) => `<circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
+/** Weight plate. The hands grip the bar between the plates, so draw it after the figure; the hand shows through. */
 export const plate = ([x, y], r = 26) =>
-  `<circle class="plate" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
+  `<circle class="plate through" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
 
 // ---------- motion ----------
 const tip = ([x, y], angle) => { const a = at([x, y], angle + 142, 11), b = at([x, y], angle - 142, 11); return `M${P(a)}L${P([x, y])}L${P(b)}`; };
@@ -148,7 +172,7 @@ export const tick = (d) => `<path class="move thin" d="${d}"/>`;
 // Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
 export const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
   + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}`
-  + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}`
+  + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}.through{fill-opacity:.7}`
   + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
   + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}`
   + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
