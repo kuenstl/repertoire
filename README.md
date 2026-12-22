@@ -13,7 +13,8 @@ static assets. No framework, no frontend build.
   current weight (= last logged weight for that exercise), weight field with ± steps, optional
   reps / RIR, **Erledigt**, **Überspringen**, video link. Weeks 8 and 12 show the reduced sets.
 - **Worauf achten** – technique view per exercise (button in the training, or tap any pictogram):
-  the critical body parts marked and numbered, stance / grip width seen from above, short captions.
+  the critical body parts marked and numbered, stance / grip width seen from above, short captions,
+  then a common mistake with its fix, an easier variant and when to stop.
   The exercises of units 1A and 1B also have a short silent video there (**Kurzvideo ansehen**): the movement, each point
   in turn, and a typical mistake followed by the correct form. It is loaded only when tapped.
 - **Plan** – all phases and units with targets, last weights and video links.
@@ -32,6 +33,7 @@ static assets. No framework, no frontend build.
 | `migrations/` | D1 schema and seed |
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
 | `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` and `public/focus.js` |
+| `public/advice.js` | Common mistake, easier variant and stop sign per exercise, edited by hand |
 | `scripts/icon-focus.mjs` | What to watch per exercise: markers and captions of the technique view |
 | `scripts/build-videos.mjs` | The technique videos; `npm run videos` regenerates `public/video/*.mp4` and `public/videos.js` |
 | `scripts/video-scenes.mjs` | How each exercise moves in its video, and what is shown per technique point |

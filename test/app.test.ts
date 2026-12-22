@@ -1,5 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error plain JS
+import advice from "../public/advice.js";
 // @ts-expect-error plain JS, generated
 import focus from "../public/focus.js";
 // @ts-expect-error plain JS, generated
@@ -48,6 +50,16 @@ describe("pictograms", () => {
         const markers = (await res.text()).split('class="num"').length - 1;
         expect([file, markers]).toEqual([file, file === image ? 0 : (focus as Record<string, unknown[]>)[name].length]);
       }
+    }
+  });
+});
+
+describe("technique advice", () => {
+  it("names a mistake, its fix and an easier variant for every exercise", () => {
+    expect(Object.keys(advice).sort()).toEqual(Object.keys(focus).sort());
+    for (const [name, a] of Object.entries(advice as Record<string, (string | null)[]>)) {
+      expect([name, a.length]).toEqual([name, 4]);
+      for (const text of a.slice(0, 3)) expect([name, typeof text === "string" && text.length > 3]).toEqual([name, true]);
     }
   });
 });

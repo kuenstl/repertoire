@@ -151,9 +151,9 @@ export const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stro
   + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}`
   + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
 
-const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`
+const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.edge{stroke:#f3f1ec;stroke-width:8}.plumb{stroke-width:4;stroke-linecap:butt;stroke-dasharray:7 4}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`
   + `text.num{display:inline;fill:#fff}.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}.body{fill:#c9cbc8}.print{fill:#1d2128}`
-  + `@media(prefers-color-scheme:dark){.mark,.guide{stroke:#4ade80}.badge{fill:#4ade80;stroke:#2b2f35}text.num{fill:#0c2415}.inset{fill:#1f2226;stroke:#434951}.body{fill:#5d646e}.print{fill:#eceef1}}`;
+  + `@media(prefers-color-scheme:dark){.mark,.guide{stroke:#4ade80}.edge{stroke:#2b2f35}.badge{fill:#4ade80;stroke:#2b2f35}text.num{fill:#0c2415}.inset{fill:#1f2226;stroke:#434951}.body{fill:#5d646e}.print{fill:#eceef1}}`;
 
 const badge = ([x, y], i) => `<circle class="badge" cx="${n(x)}" cy="${n(y)}" r="13"/><text class="num" x="${n(x)}" y="${n(y + 5.8)}" font-size="16">${i}</text>`;
 
@@ -188,7 +188,7 @@ function mark(m, i, pt, placed) {
     const r = m.line ? 0 : (m.r ?? 13);
     spot = away(anchor, m.dir, m.far ?? 40);
     svgOut = `<path class="mark lead" d="M${P(at(anchor, m.dir, r))}L${P(spot)}"/>`
-      + (m.line ? `<path class="mark" d="M${pts.map(P).join("L")}"/>` : `<circle class="mark" cx="${n(anchor[0])}" cy="${n(anchor[1])}" r="${r}"/>`);
+      + (m.line ? (m.dashed ? `<path class="mark edge" d="M${pts.map(P).join("L")}"/>` : "") + `<path class="mark${m.dashed ? " plumb" : ""}" d="M${pts.map(P).join("L")}"/>` : `<circle class="mark" cx="${n(anchor[0])}" cy="${n(anchor[1])}" r="${r}"/>`);
     if (m.push !== undefined) { // direction in which the marked part should work
       const a = at(anchor, m.push, r + 5), b = at(anchor, m.push, r + 27);
       svgOut += `<path class="mark" d="M${P(a)}L${P(b)}${tip(b, m.push)}"/>`;
