@@ -18,6 +18,9 @@
     // Application Audience (AUD) tag of the Access application protecting this Worker.
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": ""
-  }
+  },
+  // Builds of other branches (wrangler preview) need this block. Empty on purpose: a preview gets
+  // neither the database nor the Access settings, so it only answers 503 and can't touch real data.
+  "previews": {}
   // secrets: MCP_TOKEN (wrangler secret put MCP_TOKEN)
 }
