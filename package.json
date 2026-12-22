@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler d1 migrations apply repertoire --local && wrangler dev",
     "seed": "node scripts/build-seed.mjs",
+    "icons": "node scripts/build-icons.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler d1 migrations apply repertoire --remote && wrangler deploy"

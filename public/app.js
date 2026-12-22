@@ -1,4 +1,6 @@
 // Trainingsplan – single-page app, no dependencies.
+import focus from "./focus.js";
+
 const $app = document.getElementById("app");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
@@ -50,18 +52,22 @@ function apply([newState, newPlan]) {
 
 // ---------- pieces ----------
 const img = (it, cls) => (it.image ? `<img class="${cls}" src="/img/${esc(it.image)}" alt="" loading="lazy" width="144" height="144">` : `<span class="${cls}"></span>`);
+/** Numbered technique points for the item's pictogram, if there are any. */
+const points = (it) => focus[String(it.image ?? "").replace(/\.svg$/, "")];
+/** Pictogram that opens the technique view. */
+const picto = (it, cls) => (points(it) ? `<button type="button" class="picto" data-technique="${it.id}" aria-label="${esc(it.name)}: worauf achten">${img(it, cls)}</button>` : img(it, cls));
 const dose = (it, sets = it.sets) => (sets ? `${sets} × ${esc(it.reps)}` : esc(it.reps ?? ""));
 const weightText = (it, w) => (w === null || w === undefined ? null : `${it.per_hand ? "2 × " : ""}${kg(w)} kg`);
 
 function itemRow(it, right) {
-  return `<li><span class="label">${esc(it.label)}</span>${img(it, "thumb")}
+  return `<li><span class="label">${esc(it.label)}</span>${picto(it, "thumb")}
     <span class="grow"><span class="name">${esc(it.name)}</span><br><span class="meta">${dose(it, it.sets_today ?? it.sets)}${it.target ? " · " + esc(it.target) : ""}</span></span>
     ${right ? `<span class="right">${right}</span>` : ""}</li>`;
 }
 function checklist(title, unit) {
   const rows = plan.items.filter((p) => p.phase === 0 && p.unit === unit);
   return `<details><summary>${title}</summary><ul class="list">${rows.map((it) =>
-    `<li>${img(it, "thumb")}<span class="grow"><span class="name">${esc(it.name)}</span><br><span class="meta">${esc(it.cue)}</span></span><span class="right"><b>${esc(it.reps)}</b></span></li>`).join("")}</ul>
+    `<li>${picto(it, "thumb")}<span class="grow"><span class="name">${esc(it.name)}</span><br><span class="meta">${esc(it.cue)}</span></span><span class="right"><b>${esc(it.reps)}</b></span></li>`).join("")}</ul>
     ${unit === "warmup" ? `<p class="small muted">Dann Aufwärmsätze vor der ersten Hauptübung: leer × 8 → 50 % × 6 → 70 % × 4 → 85 % × 2. Vor der zweiten reichen 1–2.</p>` : ""}</details>`;
 }
 const header = () => `<p class="eyebrow">Phase ${state.phase} · ${esc(state.phase_name)}</p>`;
@@ -117,8 +123,9 @@ function viewSession(s) {
   return `${top}${steps}
     ${ui.index === 0 && !log ? checklist("Aufwärmen (ca. 15 min)", "warmup") : ""}
     <article class="card">
-      <div class="ex-head">${img(it, "ex-img")}<div class="grow"><p class="muted small" style="margin:0">Übung ${esc(it.label)}</p><h1>${esc(it.name)}</h1></div></div>
+      <div class="ex-head">${picto(it, "ex-img")}<div class="grow"><p class="muted small" style="margin:0">Übung ${esc(it.label)}</p><h1>${esc(it.name)}</h1></div></div>
       <p class="cue">${esc(it.cue)}</p>
+      ${points(it) ? `<button type="button" class="btn slim" data-technique="${it.id}">Worauf achten</button>` : ""}
       <dl class="facts">
         <div class="fact wide"><dt>Sätze × Wiederholungen</dt><dd>${dose(it, it.sets_today)}${setsNote}</dd></div>
         <div class="fact"><dt>Ziel</dt><dd>${esc(it.target ?? "–")}${it.note ? `<small>${esc(it.note)}</small>` : ""}</dd></div>
@@ -166,6 +173,21 @@ function viewPlan() {
     <p class="small muted">Steigern, wenn alle Sätze am oberen Ende sauber gelingen: Beine +2,5–5 kg, Oberkörper +1–2,5 kg. Zweimal Ziel verfehlt → −10 %. Maßgeblich ist die Reserve (RIR), nicht die Zahl.</p>`;
 }
 
+// ---------- Worauf achten ----------
+const $technique = document.getElementById("technique");
+/** A dialog outside #app: the weight form underneath keeps what has been typed. */
+function openTechnique(id) {
+  const it = state.active_session?.items.find((x) => x.id === id) ?? plan.items.find((x) => x.id === id);
+  $technique.innerHTML = `<div class="row"><div class="grow"><p class="eyebrow">Worauf achten</p><h1 id="technique-title">${esc(it.name)}</h1></div>
+      <button type="button" class="close" data-close aria-label="Schließen">✕</button></div>
+    <img class="tech-img" src="/img/${esc(it.image.replace(/\.svg$/, "-fokus.svg"))}" alt="" width="240" height="240">
+    <ol class="points">${points(it).map(([what, how]) => `<li><b>${esc(what)}</b><span>${esc(how)}</span></li>`).join("")}</ol>
+    ${it.video_url ? `<a class="btn" href="${esc(it.video_url)}" target="_blank" rel="noopener noreferrer">▶ Video</a>` : ""}`;
+  $technique.showModal();
+  $technique.scrollTop = 0;
+}
+$technique.addEventListener("click", (e) => { if (e.target === $technique || e.target.closest("[data-close]")) $technique.close(); });
+
 // ---------- render & events ----------
 function render() {
   if (!state) return;
@@ -212,7 +234,8 @@ $app.addEventListener("click", (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   const d = t.dataset;
-  if (d.unit) { ui.unit = d.unit; render(); }
+  if (d.technique) openTechnique(Number(d.technique));
+  else if (d.unit) { ui.unit = d.unit; render(); }
   else if (d.phase) { ui.planPhase = Number(d.phase); render(); }
   else if (d.go !== undefined) { goto(Number(d.go)); render(); }
   else if (d.step) {

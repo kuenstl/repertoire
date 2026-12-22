@@ -12,6 +12,8 @@ static assets. No framework, no frontend build.
 - **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and
   current weight (= last logged weight for that exercise), weight field with ± steps, optional
   reps / RIR, **Erledigt**, **Überspringen**, video link. Weeks 8 and 12 show the reduced sets.
+- **Worauf achten** – technique view per exercise (button in the training, or tap any pictogram):
+  the critical body parts marked and numbered, stance / grip width seen from above, short captions.
 - **Plan** – all phases and units with targets, last weights and video links.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
   set the current week, log past sessions.
@@ -27,7 +29,9 @@ static assets. No framework, no frontend build.
 | `public/` | The app (`index.html`, `app.js`, `style.css`) and pictograms (`img/`) |
 | `migrations/` | D1 schema and seed |
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
-| `scripts/extract-icons.py` | One-off: crops the pictograms out of the training cards PDF |
+| `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` and `public/focus.js` |
+| `scripts/icon-focus.mjs` | What to watch per exercise: markers and captions of the technique view |
+| `scripts/icon-rig.mjs` | Drawing kit: body with fixed limb lengths, equipment, arrows, markers |
 
 ## Local development
 
@@ -79,5 +83,7 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 
 - The plan week follows the calendar: week 1 starts on the Monday stored in `state.start_date`
   (set by the ± buttons in the app or `set_week`).
+- `public/icon-*.png` and `apple-touch-icon.png` are rendered from `public/icon.svg`; re-render them when it changes.
+- An exercise added through MCP has a technique view only if it uses one of the generated pictograms.
 - Changing the plan after deployment is done through MCP (data lives in D1). `seed-data.mjs`
   is only the initial state; editing an already applied migration has no effect.

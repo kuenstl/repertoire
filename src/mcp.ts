@@ -115,7 +115,7 @@ const tools: Tool[] = [
       id: str("Slug: a-z, 0-9, -"),
       name: str("Display name (German)"),
       video_url: strOrNull("https link to an instruction video"),
-      image: strOrNull("Image file name, e.g. 'hip-thrust.png'"),
+      image: strOrNull("Image file name, e.g. 'hip-thrust.svg'"),
       step_kg: { type: "number", description: "Step for the +/- buttons in kg" },
     }, ["id"]),
     run: (a, env) => core.upsertExercise(env.DB, a),

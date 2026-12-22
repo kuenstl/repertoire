@@ -1,5 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error plain JS, generated
+import focus from "../public/focus.js";
 import worker from "../src/index";
 
 const api = async (method: string, path: string, body?: unknown) => {
@@ -29,6 +31,22 @@ describe("seed", () => {
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM exercises WHERE image IS NULL").first("n")).toBe(0);
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM plan_items WHERE target LIKE '%kg%' AND target_min IS NULL").first("n")).toBe(0);
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM plan_items WHERE target_min > target_max").first("n")).toBe(0);
+  });
+});
+
+describe("pictograms", () => {
+  it("has a pictogram, a technique view and captions for every exercise", async () => {
+    const images = (await env.DB.prepare("SELECT DISTINCT image FROM exercises").all<{ image: string }>()).results.map((r: { image: string }) => r.image);
+    expect(images).toHaveLength(49);
+    for (const image of images) {
+      const name = image.replace(/\.svg$/, "");
+      for (const file of [`${name}.svg`, `${name}-fokus.svg`]) {
+        const res = await SELF.fetch(`https://app.test/img/${file}`);
+        expect([file, res.status, res.headers.get("content-type")]).toEqual([file, 200, "image/svg+xml"]);
+        const markers = (await res.text()).split('class="num"').length - 1;
+        expect([file, markers]).toEqual([file, file === image ? 0 : (focus as Record<string, unknown[]>)[name].length]);
+      }
+    }
   });
 });
 
