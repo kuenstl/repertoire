@@ -1,7 +1,7 @@
 // The technique videos: how each exercise moves, and what is shown while each point from icon-focus.mjs is on screen.
 // Pose coordinates as in build-icons.mjs. d = progress of the movement (0 start, 1 end), e = size of the mistake shown
 // (err names it if a pose knows several), w = walking phase. Tracks are [seconds, value] pairs; values ease between them.
-import { at, bench, box, dumbbell, front, joint, kettlebell, leg, plate, rack, rackFront, side, wall, word } from "./icon-rig.mjs";
+import { at, bench, box, dumbbell, front, joint, kettlebell, leg, plate, rack, rackBack, rackFront, side, wall, word } from "./icon-rig.mjs";
 
 const mix = (a, b, k) => a + (b - a) * k;
 const mixP = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
@@ -44,11 +44,11 @@ const gobletFront = ({ e }) => {
     + `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${arms}" stroke="#f3f1ec" stroke-width="17"/><path d="${arms}" stroke="#1d2128" stroke-width="12"/></g>`;
 };
 /** The dumbbells travel in a vertical line over the middle of the feet. err "far": they drift away from the legs. */
-const rdl = (barbell) => ({ d, e, err }) => {
+const rdl = (barbell, beside = "") => ({ d, e, err }) => {
   const hip = mixP([120, 110], [90, 120], d), torso = mix(88, 18, d), round = err === "far" ? 0 : e, away = err === "far" ? e : 0;
   const shoulder = at(hip, torso, 60), hand = hang(shoulder, mix(132, 136, d) + 31 * away), load = plus(hand, 1, 5);
   return side({ hip, torso, head: torso - 38 * round, curve: 34 * round, bar: away ? undefined : load, farLeg: { ankle: [130, 198] }, nearLeg: { ankle: [124, 198] },
-    farArm: barbell ? undefined : straight(plus(hand, 5, 0)), nearArm: straight(hand) }) + (barbell ? plate(plus(hand, 0, 2)) : dumbbell(load));
+    farArm: barbell ? undefined : straight(plus(hand, 5, 0)), nearArm: straight(hand) }) + beside + (barbell ? plate(plus(hand, 0, 2)) : dumbbell(load));
 };
 const splitSquat = ({ d }) => {
   const hip = mixP([112, 114], [103, 146], d), torso = mix(86, 77, d), hand = plus(at(hip, torso, 60), -1, 63.5);
@@ -241,24 +241,27 @@ const pogo = ({ d, e, err }) => {
   const low = 1 - d, near = onToes([122, 202 - 17 * d], mix(err === "heel" ? mix(-34, -4, e) : -34, -58, d)), hip = [118, near.ankle[1] - mix(87.5, 89.5, d) + (err === "knee" ? 20 * e * low : 0)];
   return side({ hip, torso: 90 - (err === "knee" ? 8 * e * low : 0), farLeg: { ankle: plus(near.ankle, 6, 0), foot: near.foot }, nearLeg: near, farArm: { hand: plus(hip, 28, -22 - 5 * d), bend: "d" }, nearArm: { hand: plus(hip, 20, -16 - 5 * d), bend: "l" } });
 };
-/** Bar on the upper back, in a vertical line over mid-foot. In the rack. */
+const stand = rack();
+/** In the squat stand; bar on the upper back, in a vertical line over mid-foot. */
 const backSquat = ({ d, e }) => {
   const torso = mix(80, 53, d) - 8 * e, rad = (torso * Math.PI) / 180, x = 125 - (64.8 * Math.cos(rad) - 11.9 * Math.sin(rad)), hip = [x, mix(110.5, 161, d)], shoulder = at(hip, torso, 60);
   const bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(at(shoulder, torso, -28), torso + 90, 4);
-  return rack.behind
-    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true } }) + rack.front + plate(bar, 28);
+  return stand.behind
+    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true } }) + stand.front + plate(bar, 28);
 };
-/** From the front in the rack, d = 1 at the bottom, where the bar almost reaches the safety arms. e: the knees fall in. */
-const backSquatFront = ({ d, e }) => {
+/** From the front or from behind, d = 1 at the bottom, where the bar almost reaches the safety arms. e: the knees fall in. */
+const squatFacing = (rear) => ({ d, e }) => {
   const w = mix(mix(17, 33, d), 15, e), y = mix(mix(154, 157, d), 160, e), bar = mix(52, 102, d), disc = (x) => `<rect class="load" x="${x}" y="${bar - 30}" width="11" height="60" rx="4"/>`;
-  return rackFront + `<path d="M20 ${bar}H220" stroke="#c2410c" stroke-width="5" stroke-linecap="round"/>` + disc(26) + disc(203)
-    + front({ neck: [120, bar - 1], hip: [120, mix(110, 160, d)], leftArm: { hand: [76, bar], elbow: [85, bar + 29] }, rightArm: { hand: [164, bar], elbow: [155, bar + 29] },
+  const barbell = `<path d="M20 ${bar}H220" stroke="#c2410c" stroke-width="5" stroke-linecap="round"/>` + disc(26) + disc(203);
+  const lifter = front({ neck: [120, bar - 1], hip: [120, mix(110, 160, d)], leftArm: { hand: [76, bar], elbow: [85, bar + 29] }, rightArm: { hand: [164, bar], elbow: [155, bar + 29] },
       leftLeg: { ankle: [94, 198], knee: [120 - w, y], front: 1 }, rightLeg: { ankle: [146, 198], knee: [120 + w, y], front: 1 } });
+  return rear ? rackBack.stands + lifter + rackBack.arms + barbell : barbell + lifter + rackFront;
 };
-/** Taking the bar from the hooks of the rack at hip height: d = 0 on the hooks, 1 standing free. */
+const backSquatFront = squatFacing(false), backSquatBehind = squatFacing(true);
+/** Taking the bar from the safety arms, set to hip height: d = 0 on the arms, 1 standing free. */
 const unrack = ({ d }) => {
-  const k = 0.32 * (1 - d), hook = 122;
-  return `<path class="wall" d="M182 20V206"/><path class="safety" d="M182 ${hook + 17}H${128}V${hook + 8}"/>` + rdl(true)({ d: k, e: 0 });
+  const low = rack({ arm: 132 });
+  return low.behind + rdl(true, low.front)({ d: 0.32 * (1 - d), e: 0 });
 };
 /** 0 standing in front of the box, 1 dip, 2 take-off, 3 in the air, 4 landed, 5 standing on the box, 6 one foot down, 7 = 0. */
 const boxJump = ({ d }) => {
@@ -690,7 +693,7 @@ export default {
     title: "LH-Kniebeuge", lead: "Die Stange liegt auf dem oberen Rücken: Hüfte nach hinten und unten, dann kraftvoll hoch.", view: backSquat, scale: 0.86,
     intro: { dur: 3.8, d: reps(rep(0.4, 1.4, 0.2, 1.1)) },
     cues: [
-      { dur: 5.4, view: backSquatFront, label: FRONT, d: [[0, 0], [0.4, 0], [1.9, 1]], say: "Links und rechts je eine, knapp unter dem tiefsten Punkt der Stange. Ablegen vorher üben.", mark: () => [52, 188].map((x) => ({ on: [x, 113.5], r: 14 })) },
+      { dur: 5.4, view: backSquatBehind, label: BEHIND, d: [[0, 0], [0.4, 0], [1.9, 1]], say: "Links und rechts je eine, knapp unter dem tiefsten Punkt der Stange. Ablegen vorher üben.", mark: () => [52, 188].map((x) => ({ on: [x, 116], r: 17 })) },
       { dur: 6, d: [[0, 0], [0.1, 0], [1.4, 1]], e: mistake(0.3, 0.9, 1.4, 0.9), wrong: [0.5, 2.7, roundBack], beside: 24 },
       { dur: 6.2, view: backSquatFront, label: FRONT, d: [[0, 1]], e: mistake(0.5, 0.7, 1.4, 1), wrong: [0.7, 2.9, "Die Knie fallen nach innen."],
         mark: kneeArrows },

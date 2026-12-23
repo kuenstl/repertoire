@@ -156,13 +156,26 @@ export const bench = (x1, x2, top) =>
   `<path class="leg" d="M${x1 + 12} ${top + 8}V${FLOOR - 1}M${x2 - 12} ${top + 8}V${FLOOR - 1}"/><rect class="gear" x="${x1}" y="${top}" width="${x2 - x1}" height="12" rx="5"/>`;
 export const dumbbell = ([x, y], cls = "load") =>
   `<g class="${cls}" transform="translate(${n(x)} ${n(y)})"><rect x="-13" y="-2.5" width="26" height="5"/><rect x="-20" y="-9" width="9" height="18" rx="2.5"/><rect x="11" y="-9" width="9" height="18" rx="2.5"/></g>`;
-/** Rack from the side. It has two safety arms, one on each side of the lifter: draw behind before the figure, front after it (the plate comes last). */
-export const rack = {
-  behind: `<g class="beyond"><path class="wall" d="M66 6V193M204 6V193"/><path class="safety" d="M66 103H204"/></g><path class="wall" d="M50 16V203H188V16"/>`,
-  front: `<path class="safety cased" d="M50 114H188"/><path class="safety" d="M50 114H188"/>`,
+/**
+ * Squat stand from the side: on the left and on the right of the lifter an upright with a cup on top, and from it a safety arm
+ * back past the lifter, with a lip at its end and a post below. arm / top: height of the arms and of the cups.
+ * Draw behind before the figure, front (the near arm) after it, the plate last.
+ */
+export function rack({ arm = 114, top = 54 } = {}) {
+  const armLine = `M52 ${arm - 8}V${arm}H188`, stand = (foot) => `<path class="leg" d="M74 ${arm}V${foot}M188 160L206 ${foot}"/><path class="wall" d="M188 ${top}V${foot}"/><path class="leg" d="M180 ${top - 8}L182 ${top}H194L196 ${top - 18}"/>`;
+  return {
+    behind: `<g class="beyond" transform="translate(16 -11)">${stand(210)}<path class="safety" d="${armLine}"/></g>${stand(203)}<path class="wall" d="M46 203H210"/>`,
+    front: `<path class="safety cased" d="${armLine}"/><path class="safety" d="${armLine}"/>`,
+  };
+}
+const SIDES = [52, 188]; // where the stand is, seen along the body
+/** The stand from the lifter's front: the arms point away, so the uprights hide them. Draw after the barbell. */
+export const rackFront = SIDES.map((x) => `<path class="leg" d="M${x - 8} 48V54H${x + 8}V48"/><path class="wall" d="M${x} 54V203"/><path class="wall" d="M${x - 5} 203H${x + 5}"/>`).join("");
+/** The stand from behind the lifter: the arms come towards the viewer, seen a little from above. arms: draw before the barbell. */
+export const rackBack = {
+  stands: SIDES.map((x) => `<path class="leg" d="M${x - 8} 48V54H${x + 8}V48"/><path class="wall" d="M${x} 54V200"/>`).join(""),
+  arms: SIDES.map((x) => `<path class="leg" d="M${x} 130V203M${x - 8} 203H${x + 8}"/><path class="top" d="M${x - 4} 103H${x + 4}L${x + 9} 118H${x - 9}Z"/><rect class="arms" x="${x - 10}" y="114" width="20" height="15" rx="3"/>`).join(""),
 };
-/** Rack from the front: the two safety arms point at the viewer, left and right under the barbell. */
-export const rackFront = [52, 188].map((x) => `<path class="wall" d="M${x} 16V203"/><rect class="arms" x="${x - 9}" y="108" width="18" height="11" rx="3"/>`).join("");
 /** Grip of the kettlebell at the given point; angle = direction in which the ball hangs. */
 export const kettlebell = ([x, y], angle = -90) =>
   `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-angle - 90)})"><path class="handle" d="M-8 12L-7 3Q-6 0 -3 0H3Q6 0 7 3L8 12"/><circle class="load" cx="0" cy="20" r="13"/></g>`;
@@ -186,10 +199,10 @@ export const tick = (d) => `<path class="move thin" d="${d}"/>`;
 
 // Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
 export const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
-  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}.cased{stroke:#f3f1ec;stroke-width:12}.beyond{opacity:.6}.arms{fill:#8f8c84}`
+  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}.cased{stroke:#f3f1ec;stroke-width:12}.beyond{opacity:.6}.arms{fill:#8f8c84}.top{fill:#a8a59c}`
   + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}.through{fill-opacity:.7}`
   + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
-  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}.cased{stroke:#2b2f35}.arms{fill:#9aa1ab}`
+  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}.cased{stroke:#2b2f35}.arms{fill:#9aa1ab}.top{fill:#7d848e}`
   + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
 
 const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.edge{stroke:#f3f1ec;stroke-width:8}.plumb{stroke-width:4;stroke-linecap:butt;stroke-dasharray:7 4}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`

@@ -36,8 +36,8 @@ const icons = {
     const bar = [125, 102];
     const lifter = side({ hip: [95.5, 161], torso: 53, head: 66, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow: [111, 133], forearm: true } }), disc = plate(bar, 30);
     if (!technique) return { art: f + lifter + disc + up(196) };
-    // The rack appears only here, where a caption explains it: posts, base and the two safety arms just under the barbell.
-    return { scale: 0.85, dx: -44, art: floor(44, 294) + rack.behind + lifter + rack.front + disc };
+    // The rack appears only here, where a caption explains it: uprights and the two safety arms just under the barbell.
+    return { scale: 0.85, dx: -44, art: floor(44, 294) + rack().behind + lifter + rack().front + disc };
   },
   "rdl-kh": () => ({
     art: f + side({ ...hinge, bar: [137, 168], farArm: straight([142, 164]), nearArm: straight([136, 163]) }) + dumbbell([137, 168]) + arrow([66, 118], [28, 118]),
