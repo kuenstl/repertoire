@@ -45,8 +45,9 @@ From the repository, not discussed in the interview:
 ## Capabilities and Constraints
 
 - Views: Heute (with the running training), Plan, Übungen, and the technique view that opens from any pictogram.
-- The app needs a connection: there is no offline mode. Typed values survive a failed save.
-- Videos load only when tapped.
+- The app works without a connection once it has been opened online: plan, technique and the whole training. Entries
+  wait on the phone and are sent later; a line above the tabs says so.
+- Videos load only when tapped. Offline, only those that have been watched before are there.
 - An exercise added through MCP has technique points, a video and a muscle group only if it uses one of the generated
   pictograms. Screens must work without them.
 - Currently plain HTML, CSS and JavaScript without a framework or front-end build, on Cloudflare's free tier. This

@@ -19,20 +19,24 @@ async function api(request: Request, env: Env, user: User, path: string): Promis
   const body = async () => ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   let match: RegExpExecArray | null;
 
-  if (path === "/api/state" && m === "GET") return json({ ...(await core.status(db, me, env)), account: { email: user.email, demo: env.DEMO === "1" } });
+  // Entries kept on a phone belong to whoever made them, and somebody else may have logged in there since.
+  const by = request.headers.get("x-user-id");
+  if (by !== null && Number(by) !== me) throw new HttpError(409, "entry of another user");
+
+  if (path === "/api/state" && m === "GET") return json({ ...(await core.status(db, me, env)), account: { id: me, email: user.email, demo: env.DEMO === "1" } });
   if (path === "/api/plan" && m === "GET") {
     const all = await core.getPlan(db, me);
     return json({ ...(await core.weekOf(db, me, core.today(env))), items: all });
   }
   if (path === "/api/exercises" && m === "GET") return json(await core.listExercises(db));
-  if (path === "/api/week" && m === "POST") return json(await core.setWeek(db, me, Number((await body()).week), core.today(env)));
-  if (path === "/api/sessions" && m === "POST") return json(await core.startSession(db, me, env, String((await body()).unit)));
+  if (path === "/api/week" && m === "POST") return json(await core.setWeekOn(db, me, env, await body()));
+  if (path === "/api/sessions" && m === "POST") return json(await core.startSession(db, me, env, await body()));
   if ((match = /^\/api\/sessions\/(\d+)$/.exec(path))) {
     if (m === "GET") return json(await core.sessionDetail(db, me, Number(match[1])));
     if (m === "DELETE") return json(await core.deleteSession(db, me, Number(match[1])));
   }
   if ((match = /^\/api\/sessions\/(\d+)\/log$/.exec(path)) && m === "POST") return json(await core.logItem(db, me, Number(match[1]), await body()));
-  if ((match = /^\/api\/sessions\/(\d+)\/finish$/.exec(path)) && m === "POST") return json(await core.finishSession(db, me, Number(match[1])));
+  if ((match = /^\/api\/sessions\/(\d+)\/finish$/.exec(path)) && m === "POST") return json(await core.finishSession(db, me, Number(match[1]), (await body()).at));
   throw new HttpError(404, "not found");
 }
 

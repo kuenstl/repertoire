@@ -2,39 +2,52 @@
 import advice from "./advice.js";
 import focus from "./focus.js";
 import muscles, { groups } from "./muscles.js";
+import { add, current, forget, realId, sync, waiting } from "./store.js";
 import videos from "./videos.js";
 
-const $app = document.getElementById("app");
+const $app = document.getElementById("app"), $net = document.getElementById("net");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
 const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonntag, zuhause" };
 
-const ui = { tab: "today", unit: null, index: null, planPhase: null, group: null, error: null, busy: false, acts: 0 };
+const ui = { tab: "today", unit: null, index: null, planPhase: null, group: null, error: null, session: null, changedAt: 0 };
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 let state = null, plan = null, exercises = null;
 
-async function call(method, path, body) {
-  const res = await fetch(path, { method, redirect: "manual", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-  // An expired Access login answers with a redirect to its login page, which only a full page load can follow.
-  if (res.status === 401 || res.type === "opaqueredirect") { location.reload(); throw new Error("Nicht angemeldet"); }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Fehler ${res.status}`), { status: res.status });
-  return data;
+/** Everything the user changes goes through here: it is on screen at once and is sent when there is a connection. */
+function change(c) {
+  ui.error = null; ui.changedAt = Date.now();
+  add(c);
+  apply(current());
+  syncNow();
 }
-async function act(fn) {
-  if (ui.busy) return;
-  ui.busy = true; ui.error = null; ui.acts++;
-  let keepForm = false;
-  try { await fn(); } catch (e) {
-    ui.error = e.message;
-    keepForm = true;
-    if (e.status === 404) { // the session was deleted or replaced elsewhere (MCP)
-      ui.error = "Diese Einheit gibt es nicht mehr.";
-      try { await load(); ui.index = null; keepForm = false; } catch { /* still offline: keep what is on screen */ }
-    }
-  }
-  ui.busy = false;
-  if (keepForm) showError(); else render();
+/** The next exercise appears at once, with its buttons in the same place: the second half of a double tap must not hit it. */
+const doubleTap = () => Date.now() - ui.changedAt < 500;
+
+let retry = 0, problem = null;
+async function syncNow() {
+  clearTimeout(retry);
+  const result = await sync();
+  problem = result.problem;
+  for (const r of result.refused) ui.error = r.gone ? "Diese Einheit gibt es nicht mehr." : `${r.name ?? "Eintrag"} wurde nicht gespeichert: ${r.message}`;
+  if (!state && problem === "login" && !returned) return location.replace("/?login");
+  if (result.refused.length && typing()) showError();
+  refresh();
+  if (!state && problem) $app.innerHTML = `<p class="error" role="alert">${problem === "login" ? 'Anmeldung hat nicht geklappt. <a href="/?login">Nochmal versuchen</a>' : "Keine Verbindung. Beim ersten Öffnen braucht die App einmal Internet."}</p>`;
+  clearTimeout(retry);
+  if (problem === "offline") retry = setTimeout(() => { if (document.visibilityState === "visible") syncNow(); }, 15_000);
+}
+/** Is somebody filling in the form? Then nothing may be redrawn underneath. */
+const typing = () => [...$app.querySelectorAll("form[data-log] input")].some((i) => i.value !== i.defaultValue || i === document.activeElement);
+/** Show what is known by now, without disturbing anybody. */
+function refresh() {
+  renderNet();
+  if (typing()) return;
+  const data = current();
+  if (!data) return;
+  apply(data);
+  render(true);
 }
 /** Show ui.error without re-rendering, so that typed values survive. */
 function showError() {
@@ -43,12 +56,12 @@ function showError() {
   $app.firstElementChild.scrollIntoView({ block: "center" });
 }
 const errorHtml = () => (ui.error ? `<p class="error" role="alert">${esc(ui.error)}</p>` : "");
-const fetchAll = () => Promise.all([call("GET", "/api/state"), call("GET", "/api/plan"), call("GET", "/api/exercises")]);
-async function load() { apply(await fetchAll()); }
-function apply([newState, newPlan, newExercises]) {
-  if (state && state.today !== newState.today) ui.unit = null; // new day, new suggestion
-  if (state?.active_session?.id !== newState.active_session?.id) ui.index = null;
-  state = newState; plan = newPlan; exercises = newExercises;
+function apply(data) {
+  if (state && state.today !== data.state.today) ui.unit = null; // new day, new suggestion
+  ({ state, plan, exercises } = data);
+  const session = state.active_session?.id ?? null;
+  if (realId(ui.session) !== session) ui.index = null;
+  ui.session = session;
   ui.unit ??= state.suggested_unit;
   ui.planPhase ??= state.phase;
 }
@@ -78,7 +91,10 @@ function checklist(title, unit) {
     ${unit === "warmup" ? `<p class="small muted">Dann Aufwärmsätze vor der ersten Hauptübung: leer × 8 → 50 % × 6 → 70 % × 4 → 85 % × 2. Vor der zweiten reichen 1–2.</p>` : ""}</details>`;
 }
 const demoNote = () => (state.account.demo ? `<p class="hint"><b>Demo mit Beispieldaten.</b> Alles ausprobieren ist erlaubt: Einträge sehen alle Besucher, und jede Nacht wird zurückgesetzt.</p>` : "");
-const accountLine = () => (state.account.email ? `<p class="muted small account">Angemeldet als ${esc(state.account.email)} · <a href="/cdn-cgi/access/logout">Abmelden</a></p>` : "");
+const accountLine = () => (state.account.email ? `<p class="muted small account">Angemeldet als ${esc(state.account.email)} · <a href="/cdn-cgi/access/logout" data-logout>Abmelden</a></p>` : "");
+/** Installing: Android and desktop browsers offer it to the page, on the iPhone it is in the share menu. */
+const installLine = () => (installed ? "" : ui.install ? `<button type="button" class="btn install" data-install>App installieren</button>`
+  : navigator.standalone === false ? `<p class="muted small install">Als App installieren: im Browser auf Teilen, dann „Zum Home-Bildschirm“.</p>` : "");
 const header = () => `<p class="eyebrow">Phase ${state.phase} · ${esc(state.phase_name)}</p>`;
 
 // ---------- Heute ----------
@@ -93,12 +109,12 @@ function viewToday() {
     <h2>Einheit</h2>
     <div class="chips">${state.units.map((u) => `<button class="chip ${u.id === ui.unit ? "on" : ""}" data-unit="${u.id}" aria-pressed="${u.id === ui.unit}">${esc(u.name.replace("Einheit ", ""))}${done.has(u.id) ? '<span class="tick" aria-label="diese Woche erledigt">✓</span>' : ""}</button>`).join("")}</div>
     <p class="muted small">${esc(UNIT_DAY[ui.unit])}${done.has(ui.unit) ? " · diese Woche schon erledigt" : ""}</p>
-    <button class="btn primary" data-start ${ui.busy ? "disabled" : ""}>Heute starten</button>
+    <button class="btn primary" data-start>Heute starten</button>
     <h2>${items.length} Übungen</h2>
     <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.current_weight !== null ? `<b>${weightText(it, it.current_weight)}</b><br><span class="muted">zuletzt</span>` : "")).join("")}</ul></div>
     ${state.recent_sessions.length ? `<h2>Letzte Einheiten</h2><div class="card"><ul class="list">${state.recent_sessions.map((s) =>
       `<li><span class="grow"><span class="name">${esc(dateDe(s.date))} · ${esc(s.unit.replace("_home", " zuhause"))}</span><br><span class="meta">Woche ${s.week} · ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? " · läuft" : ""}</span></span></li>`).join("")}</ul></div>` : ""}
-    ${accountLine()}`;
+    ${installLine()}${accountLine()}`;
 }
 
 // ---------- Training ----------
@@ -155,7 +171,7 @@ function viewSession(s) {
           <label>RIR (optional)<input name="rir" inputmode="numeric" autocomplete="off" placeholder="${esc(it.rir ?? "")}" value="${esc(log?.rir ?? "")}"></label>
         </div>
         <div class="actions">
-          <button class="btn primary" type="submit" ${ui.busy ? "disabled" : ""}>${log?.status === "done" ? "Speichern" : "Erledigt"}</button>
+          <button class="btn primary" type="submit">${log?.status === "done" ? "Speichern" : "Erledigt"}</button>
           <div class="actions two">
             <button class="btn" type="button" data-skip="${it.id}">Überspringen</button>
             ${videos[key(it)] ? `<button class="btn" type="button" ${opens(it, true)}>▶ Video</button>` : `<button class="btn" type="button" disabled>Kein Video</button>`}
@@ -247,15 +263,23 @@ $technique.addEventListener("click", (e) => {
 $technique.addEventListener("close", () => $technique.querySelector("video")?.remove());
 
 // ---------- render & events ----------
-function render() {
-  if (!state) return;
+let shown = null;
+function render(quiet) {
   const s = state.active_session;
   const body = ui.tab === "plan" ? viewPlan() : ui.tab === "exercises" ? viewExercises() : s ? viewSession(s) : viewToday();
-  $app.innerHTML = errorHtml() + body;
+  const html = errorHtml() + body;
+  if (quiet && html === shown) return; // keeps opened lists open
+  $app.innerHTML = shown = html;
   document.querySelectorAll(".tabs button").forEach((b) => {
     b.classList.toggle("on", b.dataset.tab === ui.tab);
     if (b.dataset.tab === "today") b.textContent = s ? "Training" : "Heute";
   });
+}
+/** One line above the tabs while something has not reached the server. */
+function renderNet() {
+  const n = waiting(), kept = n ? `${n === 1 ? "1 Eintrag ist" : `${n} Einträge sind`} auf dem Handy gespeichert.` : "";
+  $net.hidden = !problem || !state;
+  $net.innerHTML = problem === "login" ? `Anmeldung abgelaufen. ${kept} <a href="/?login">Neu anmelden</a>` : `Offline. ${kept || "Trainieren geht trotzdem."}`;
 }
 /** Empty = no weight; anything but one plain number is an error, never a guess. */
 function parseKg(v) {
@@ -263,19 +287,26 @@ function parseKg(v) {
   if (!s) return null;
   const m = /^(\d+(?:[.,]\d+)?)\s*(?:kg)?$/i.exec(s);
   if (!m) throw new Error("Gewicht bitte als einzelne Zahl eingeben, z. B. 57,5.");
-  return Number(m[1].replace(",", "."));
+  const n = Number(m[1].replace(",", "."));
+  if (n > 1000) throw new Error("Gewicht bitte in kg eingeben, höchstens 1000.");
+  return n;
 }
-const refresh = async () => { await load(); };
 const goto = (i) => { ui.index = i; scrollTo(0, 0); };
 
-async function logCurrent(itemId, status, form) {
-  const s = state.active_session;
-  const body = { plan_item_id: itemId, status };
-  if (status === "done" && form) Object.assign(body, { weight_kg: parseKg(form.weight?.value ?? ""), reps: form.reps.value.trim(), rir: form.rir.value.trim() });
-  state.active_session = await call("POST", `/api/sessions/${s.id}/log`, body);
-  const next = state.active_session.items.findIndex((it, i) => i > ui.index && !it.log);
-  goto(next === -1 ? firstOpen(state.active_session) : next);
-  plan = await call("GET", "/api/plan").catch(() => plan); // the entry is saved; only the plan tab's last weights lag behind
+function logCurrent(itemId, status, form) {
+  const entry = { plan_item_id: itemId, status };
+  if (status === "done") {
+    try { Object.assign(entry, { weight_kg: parseKg(form.weight?.value ?? ""), reps: form.reps.value.trim(), rir: form.rir.value.trim() }); }
+    catch (e) { ui.error = e.message; return showError(); }
+  }
+  const session = state.active_session, index = ui.index;
+  change({ type: "log", session: session.id, name: session.items.find((it) => it.id === itemId)?.name, entry });
+  const s = state.active_session; // null if the session was ended elsewhere meanwhile
+  if (s) {
+    const next = s.items.findIndex((it, i) => i > index && !it.log);
+    goto(next === -1 ? firstOpen(s) : next);
+  }
+  render();
 }
 
 document.querySelector(".tabs").addEventListener("click", (e) => {
@@ -286,7 +317,7 @@ $app.addEventListener("submit", (e) => {
   const form = e.target.closest("form[data-log]");
   if (!form) return;
   e.preventDefault();
-  act(() => logCurrent(Number(form.dataset.log), "done", form));
+  if (!doubleTap()) logCurrent(Number(form.dataset.log), "done", form);
 });
 $app.addEventListener("click", (e) => {
   const t = e.target.closest("button");
@@ -302,26 +333,49 @@ $app.addEventListener("click", (e) => {
     try { input.value = kg(Math.max(0, (parseKg(input.value) ?? 0) + Number(d.step))); }
     catch (err) { ui.error = err.message; showError(); }
   }
-  else if (d.week) act(async () => { await call("POST", "/api/week", { week: Number(d.week) }); await refresh(); });
-  else if ("start" in d) act(async () => { state.active_session = await call("POST", "/api/sessions", { unit: ui.unit }); ui.index = null; scrollTo(0, 0); });
-  else if (d.skip) act(() => logCurrent(Number(d.skip), "skipped"));
-  else if ("finish" in d) act(async () => { await call("POST", `/api/sessions/${state.active_session.id}/finish`); ui.index = null; ui.unit = null; await refresh(); scrollTo(0, 0); });
+  else if (d.week) { change({ type: "week", week: Number(d.week) }); render(); }
+  else if ("install" in d) { ui.install.prompt(); ui.install = null; render(); }
+  else if (doubleTap()) return;
+  else if ("start" in d) { change({ type: "start", unit: ui.unit, week: state.week }); scrollTo(0, 0); render(); }
+  else if (d.skip) logCurrent(Number(d.skip), "skipped");
+  else if ("finish" in d) { change({ type: "finish", session: state.active_session.id }); ui.unit = state.suggested_unit; scrollTo(0, 0); render(); }
   else if ("abort" in d) {
-    if (confirm("Training abbrechen? Die Einträge dieser Einheit werden gelöscht.")) act(async () => { await call("DELETE", `/api/sessions/${state.active_session.id}`); ui.index = null; await refresh(); });
+    if (confirm("Training abbrechen? Die Einträge dieser Einheit werden gelöscht.")) { change({ type: "delete", session: state.active_session.id }); render(); }
   }
 });
-
-// The installed app is resumed from memory, possibly days later: catch up when it becomes visible.
-document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState !== "visible" || ui.busy) return;
-  const acts = ui.acts;
-  let fresh;
-  try { fresh = await fetchAll(); } catch { return; } // offline: the next action reports it
-  if (ui.acts !== acts) return; // the user did something meanwhile, fresh may be outdated
-  const typed = [...$app.querySelectorAll("form[data-log] input")].some((i) => i.value !== i.defaultValue);
-  if (typed || (state && JSON.stringify(fresh) === JSON.stringify([state, plan, exercises]))) return;
-  apply(fresh);
-  render();
+$app.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-logout]")) return;
+  const n = waiting();
+  if (!navigator.onLine) { e.preventDefault(); ui.error = "Abmelden geht nur mit Verbindung."; showError(); }
+  else if (n && !confirm(`${n === 1 ? "Ein Eintrag ist" : `${n} Einträge sind`} noch nicht übertragen und ${n === 1 ? "geht" : "gehen"} beim Abmelden verloren. Trotzdem abmelden?`)) e.preventDefault();
+  else forget();
 });
 
-load().then(render).catch((e) => { $app.innerHTML = `<p class="error" role="alert">${esc(e.message)}</p>`; });
+// ---------- app: resuming, installing, updating ----------
+// The installed app is resumed from memory, possibly days later: catch up when it becomes visible.
+let outdated = false;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (outdated && !typing() && !$technique.open) return location.reload();
+  navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+  refresh(); // it may be another day
+  syncNow();
+});
+addEventListener("online", syncNow);
+
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ui.install = e; refresh(); });
+addEventListener("appinstalled", () => { ui.install = null; refresh(); });
+if (installed) navigator.storage?.persist?.().catch(() => {}); // entries that wait for a connection should not be cleaned up
+
+// Not on localhost: there every change of a file should show at once. To try it locally open 127.0.0.1 instead.
+if ("serviceWorker" in navigator && location.hostname !== "localhost") {
+  let controlled = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { outdated = controlled; controlled = true; }); // the first one is no update
+  navigator.serviceWorker.register("/sw.js").catch(() => {}); // offline, or not logged in: next time
+}
+
+// "/?login" is the address the service worker leaves alone, so that Access can show its login page.
+const returned = new URLSearchParams(location.search).has("login");
+if (returned) history.replaceState(null, "", "/");
+try { refresh(); } catch { state = null; } // stored by an older version and not usable any more: wait for the server
+syncNow();

@@ -1,5 +1,7 @@
 // Plan, week and session logic shared by the HTTP API and the MCP endpoint.
 // Every function that touches a plan or a history takes the user's id and must filter by it.
+import { dayNumber, fromDayNumber, monday, rawWeek, setsToday, startFor, suggestUnit, UNIT_NAMES, UNITS, weekInfo } from "../public/rules.js";
+export { dayNumber, fromDayNumber, monday, UNIT_NAMES, UNITS };
 
 export interface Env {
   DB: D1Database;
@@ -24,21 +26,19 @@ export class HttpError extends Error {
 /** User 1: created by the migration, edited through MCP. */
 export const OWNER = 1;
 
-export const UNITS = ["A", "B", "C", "C_home"] as const;
-export const UNIT_NAMES: Record<string, string> = { A: "Einheit A", B: "Einheit B", C: "Einheit C", C_home: "Einheit C zuhause" };
-const PHASE_NAMES = ["", "Technik & Gewöhnung", "Kraftaufbau", "Kraft & Power"];
-const WEEKDAY_UNIT: Record<number, string> = { 2: "A", 4: "B", 0: "C" }; // Di, Do, So
-
 // ---------- dates & weeks ----------
 
 export function today(env: Env): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: env.TZ || "Europe/Vienna" }).format(new Date());
 }
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
-export const dayNumber = (date: string) => Math.round(Date.parse(date + "T00:00:00Z") / 86400_000);
-export const fromDayNumber = (n: number) => new Date(n * 86400_000).toISOString().slice(0, 10);
-const weekday = (date: string) => new Date(date + "T00:00:00Z").getUTCDay();
-export const monday = (date: string) => dayNumber(date) - ((weekday(date) + 6) % 7);
+
+/** When the app did something. It may send it much later, after training without a connection. Nothing happens in the future. */
+const dayOf = (v: unknown, env: Env) => (isDate(v) && v < today(env) ? v : today(env));
+const stampOf = (v: unknown) => {
+  const t = typeof v === "string" ? Date.parse(v) : NaN;
+  return new Date(t < Date.now() ? t : Date.now()).toISOString();
+};
 
 export async function getState(db: D1Database, user: number, key: string): Promise<string | null> {
   return (await db.prepare("SELECT value FROM state WHERE user_id = ? AND key = ?").bind(user, key).first<string>("value")) ?? null;
@@ -47,8 +47,6 @@ export async function getState(db: D1Database, user: number, key: string): Promi
 export const putState = (db: D1Database, user: number, key: string, value: string) =>
   db.prepare("INSERT INTO state (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value").bind(user, key, value);
 
-const rawWeek = (start: string, date: string) => Math.floor((dayNumber(date) - dayNumber(start)) / 7) + 1;
-
 /** Week 1 starts on the Monday stored in state.start_date (defaults to the current week). Only call this for the current day; see backfillWeek. */
 export async function weekOf(db: D1Database, user: number, date: string) {
   let start = await getState(db, user, "start_date");
@@ -56,10 +54,7 @@ export async function weekOf(db: D1Database, user: number, date: string) {
     start = fromDayNumber(monday(date));
     await putState(db, user, "start_date", start).run();
   }
-  const raw = rawWeek(start, date);
-  const week = Math.min(12, Math.max(1, raw));
-  const phase = Math.ceil(week / 4);
-  return { week, phase, phase_name: PHASE_NAMES[phase], start_date: start, block_finished: raw > 12, hint: weekHint(week, raw > 12) };
+  return weekInfo(start, date);
 }
 
 /** Plan week of a past session. Never stores a start date and never clamps: a wrong guess would file the session under the wrong phase. */
@@ -71,26 +66,13 @@ async function backfillWeek(db: D1Database, user: number, date: string): Promise
   return week;
 }
 
+/** Set the week from the app: it was the right one on the day it was set. */
+export const setWeekOn = (db: D1Database, user: number, env: Env, a: { week?: unknown; date?: unknown }) => setWeek(db, user, Number(a.week), dayOf(a.date, env));
+
 export async function setWeek(db: D1Database, user: number, week: number, asOf: string) {
   if (!Number.isInteger(week) || week < 1 || week > 12) throw new HttpError(400, "week must be 1..12");
-  await putState(db, user, "start_date", fromDayNumber(monday(asOf) - (week - 1) * 7)).run();
+  await putState(db, user, "start_date", startFor(week, asOf)).run();
   return weekOf(db, user, asOf);
-}
-
-function weekHint(week: number, finished: boolean): string | null {
-  if (finished) return "12 Wochen geschafft: neuer Block mit leicht höheren Startgewichten.";
-  if (week === 4) return "Woche 4: Gewichte aus Woche 3 halten, Technik verfeinern.";
-  if (week === 8) return "Woche 8 = Entlastung: Gewichte halten, ein Drittel weniger Sätze.";
-  if (week === 12) return "Woche 12 = Entlastung: Umfang −40 %, optional 3–5-Wdh.-Test bei Kniebeuge und Kreuzheben.";
-  return null;
-}
-
-/** Deload weeks cut the number of sets, not the weight. */
-function setsToday(sets: number | null, week: number): number | null {
-  if (sets === null) return null;
-  if (week === 8) return Math.max(1, Math.round((sets * 2) / 3));
-  if (week === 12) return Math.max(1, Math.round(sets * 0.6));
-  return sets;
 }
 
 // ---------- plan ----------
@@ -140,9 +122,6 @@ export async function status(db: D1Database, user: number, env: Env) {
   const mon = monday(date);
   const done = (await db.prepare("SELECT DISTINCT unit FROM sessions WHERE user_id = ? AND status = 'done' AND date BETWEEN ? AND ?")
     .bind(user, fromDayNumber(mon), fromDayNumber(mon + 6)).all<{ unit: string }>()).results.map((r) => r.unit);
-  const doneBase = new Set(done.map((u) => (u === "C_home" ? "C" : u)));
-  const byDay = WEEKDAY_UNIT[weekday(date)];
-  const suggested = byDay && !doneBase.has(byDay) ? byDay : (["A", "B", "C"].find((u) => !doneBase.has(u)) ?? "A");
   const active = await db.prepare("SELECT id FROM sessions WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1").bind(user).first<number>("id");
   const recent = (await db.prepare(
     `SELECT s.id, s.date, s.week, s.unit, s.status,
@@ -150,21 +129,31 @@ export async function status(db: D1Database, user: number, env: Env) {
             (SELECT COUNT(*) FROM logs l WHERE l.session_id = s.id AND l.status = 'skipped') AS skipped
        FROM sessions s WHERE s.user_id = ? ORDER BY s.date DESC, s.id DESC LIMIT 8`).bind(user).all()).results;
   return {
-    today: date, ...w, done_units: done, suggested_unit: suggested,
+    today: date, ...w, done_units: done, suggested_unit: suggestUnit(date, done),
     units: UNITS.map((id) => ({ id, name: UNIT_NAMES[id] })),
     active_session: active ? await sessionDetail(db, user, active) : null,
     recent_sessions: recent,
   };
 }
 
-export async function startSession(db: D1Database, user: number, env: Env, unit: string) {
-  if (!(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "unknown unit");
-  const active = await db.prepare("SELECT id FROM sessions WHERE user_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1").bind(user).first<number>("id");
-  if (active) return sessionDetail(db, user, active);
-  const date = today(env);
-  const w = await weekOf(db, user, date);
+export interface StartInput { unit?: unknown; date?: unknown; week?: unknown; at?: unknown }
+
+/**
+ * Start a unit, or resume the one that is running. With a date (the app always sends one, maybe days later) only the same unit
+ * of the same day is resumed: training done offline must not end up in another session, and sending it twice changes nothing.
+ */
+export async function startSession(db: D1Database, user: number, env: Env, a: StartInput) {
+  const unit = String(a.unit);
+  if (!UNITS.includes(unit)) throw new HttpError(400, "unknown unit");
+  const date = dayOf(a.date, env);
+  const active = (await db.prepare("SELECT id, date, unit FROM sessions WHERE user_id = ? AND status = 'active' ORDER BY id DESC").bind(user).all<{ id: number; date: string; unit: string }>()).results
+    .find((s) => a.date === undefined || (s.date === date && s.unit === unit));
+  if (active) return sessionDetail(db, user, active.id);
+  // The week the app showed decides which exercises were done, also if the plan was moved in the meantime.
+  const week = a.week === undefined ? (await weekOf(db, user, today(env))).week : Number(a.week);
+  if (!Number.isInteger(week) || week < 1 || week > 12) throw new HttpError(400, "week must be 1..12");
   const r = await db.prepare("INSERT INTO sessions (user_id, date, week, phase, unit, status, started_at) VALUES (?, ?, ?, ?, ?, 'active', ?)")
-    .bind(user, date, w.week, w.phase, unit, new Date().toISOString()).run();
+    .bind(user, date, week, Math.ceil(week / 4), unit, stampOf(a.at)).run();
   return sessionDetail(db, user, r.meta.last_row_id);
 }
 
@@ -176,7 +165,7 @@ const num = (v: unknown, name: string): number | null => {
 };
 const text = (v: unknown, max = 200): string | null => (v === null || v === undefined || v === "" ? null : String(v).slice(0, max));
 
-export interface LogInput { plan_item_id?: number; status?: string; weight_kg?: unknown; reps?: unknown; rir?: unknown; note?: unknown }
+export interface LogInput { plan_item_id?: number; status?: string; weight_kg?: unknown; reps?: unknown; rir?: unknown; note?: unknown; at?: unknown }
 
 /** Complete or skip an exercise; status "open" removes the entry again. */
 export async function logItem(db: D1Database, user: number, sessionId: number, input: LogInput) {
@@ -195,13 +184,13 @@ export async function logItem(db: D1Database, user: number, sessionId: number, i
        ON CONFLICT(session_id, plan_item_id) DO UPDATE SET exercise_id = excluded.exercise_id, status = excluded.status, weight_kg = excluded.weight_kg,
          reps = excluded.reps, rir = excluded.rir, note = excluded.note, created_at = excluded.created_at`)
       .bind(sessionId, item.id, item.exercise_id, input.status, done ? num(input.weight_kg, "weight_kg") : null,
-        done ? text(input.reps, 40) : null, done ? text(input.rir, 20) : null, text(input.note), new Date().toISOString()).run();
+        done ? text(input.reps, 40) : null, done ? text(input.rir, 20) : null, text(input.note), stampOf(input.at)).run();
   } else throw new HttpError(400, "status must be done, skipped or open");
   return sessionDetail(db, user, sessionId);
 }
 
-export async function finishSession(db: D1Database, user: number, id: number) {
-  const r = await db.prepare("UPDATE sessions SET status = 'done', finished_at = ? WHERE id = ? AND user_id = ?").bind(new Date().toISOString(), id, user).run();
+export async function finishSession(db: D1Database, user: number, id: number, at?: unknown) {
+  const r = await db.prepare("UPDATE sessions SET status = 'done', finished_at = ? WHERE id = ? AND user_id = ?").bind(stampOf(at), id, user).run();
   if (!r.meta.changes) throw new HttpError(404, "session not found");
   return sessionDetail(db, user, id);
 }
@@ -222,7 +211,7 @@ export interface BackfillEntry { label?: string; exercise_id?: string; status?: 
 export async function backfillSession(db: D1Database, user: number, a: { date?: unknown; unit?: unknown; week?: unknown; note?: unknown; entries?: BackfillEntry[] }) {
   if (!isDate(a.date)) throw new HttpError(400, "date must be YYYY-MM-DD");
   const unit = String(a.unit);
-  if (!(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "unit must be A, B, C or C_home");
+  if (!UNITS.includes(unit)) throw new HttpError(400, "unit must be A, B, C or C_home");
   const week = a.week === undefined || a.week === null ? await backfillWeek(db, user, a.date) : Number(a.week);
   if (!Number.isInteger(week) || week < 1 || week > 12) throw new HttpError(400, "week must be 1..12");
   const phase = Math.ceil(week / 4);
@@ -316,7 +305,7 @@ export async function updatePlanItem(db: D1Database, user: number, a: Record<str
 
 export async function addPlanItem(db: D1Database, user: number, a: Record<string, unknown>) {
   const phase = Number(a.phase), unit = String(a.unit);
-  if (![1, 2, 3].includes(phase) || !(UNITS as readonly string[]).includes(unit)) throw new HttpError(400, "phase must be 1..3 and unit A, B, C or C_home");
+  if (![1, 2, 3].includes(phase) || !UNITS.includes(unit)) throw new HttpError(400, "phase must be 1..3 and unit A, B, C or C_home");
   await requireExercise(db, a.exercise_id);
   const items = await unitItems(db, user, phase, unit);
   const pos = a.pos === undefined ? items.length + 1 : position(a.pos, items.length + 1);

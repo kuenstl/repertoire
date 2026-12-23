@@ -1,7 +1,11 @@
 {
   "name": "Trainingsplan",
   "short_name": "Training",
+  "description": "12 Wochen Krafttraining: Übungen, Technik und Gewichte, auch ohne Internet.",
+  "lang": "de",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f6f5f2",
   "theme_color": "#c2410c",

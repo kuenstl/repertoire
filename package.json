@@ -3,16 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply repertoire --local --env= && wrangler dev --env=",
-    "dev:demo": "wrangler d1 migrations apply repertoire-demo --local --env demo && wrangler dev --env demo",
+    "dev": "npm run sw && wrangler d1 migrations apply repertoire --local --env= && wrangler dev --env=",
+    "dev:demo": "npm run sw && wrangler d1 migrations apply repertoire-demo --local --env demo && wrangler dev --env demo",
     "seed": "node scripts/build-seed.mjs",
     "icons": "node scripts/build-icons.mjs",
     "videos": "node scripts/build-videos.mjs",
+    "sw": "node scripts/build-sw.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "deploy": "npm run deploy:app && npm run deploy:demo",
-    "deploy:app": "wrangler d1 migrations apply repertoire --remote --env= && wrangler deploy --env=",
-    "deploy:demo": "wrangler d1 migrations apply repertoire-demo --remote --env demo && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG wrangler deploy --env demo"
+    "deploy:app": "npm run sw && wrangler d1 migrations apply repertoire --remote --env= && wrangler deploy --env=",
+    "deploy:demo": "npm run sw && wrangler d1 migrations apply repertoire-demo --remote --env demo && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG wrangler deploy --env demo"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.0",
