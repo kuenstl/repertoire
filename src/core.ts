@@ -86,7 +86,7 @@ function weekHint(week: number, finished: boolean): string | null {
 }
 
 /** Deload weeks cut the number of sets, not the weight. */
-function setsToday(sets: number | null, week: number): number | null {
+export function setsToday(sets: number | null, week: number): number | null {
   if (sets === null) return null;
   if (week === 8) return Math.max(1, Math.round((sets * 2) / 3));
   if (week === 12) return Math.max(1, Math.round(sets * 0.6));
@@ -124,13 +124,27 @@ export async function sessionDetail(db: D1Database, user: number, id: number) {
   const session = await db.prepare("SELECT * FROM sessions WHERE id = ? AND user_id = ?").bind(id, user).first<SessionRow>();
   if (!session) throw new HttpError(404, "session not found");
   const items = await getPlan(db, user, session.phase, session.unit);
-  const logs = (await db.prepare("SELECT * FROM logs WHERE session_id = ?").bind(id).all<Record<string, unknown>>()).results;
+  const logs = (await db.prepare("SELECT l.*, e.name AS exercise_name FROM logs l LEFT JOIN exercises e ON e.id = l.exercise_id WHERE l.session_id = ?").bind(id).all<Record<string, unknown>>()).results;
   const byItem = new Map(logs.map((l) => [l.plan_item_id, l]));
+  const last = await lastTime(db, user, session);
   return {
     ...session,
     unit_name: UNIT_NAMES[session.unit] ?? session.unit,
-    items: items.map((it) => ({ ...it, sets_today: setsToday(it.sets as number | null, session.week), log: byItem.get(it.id) ?? null })),
+    items: items.map((it) => ({ ...it, sets_today: setsToday(it.sets as number | null, session.week), last: last.get(it.exercise_id as string) ?? null, log: byItem.get(it.id) ?? null })),
   };
+}
+
+interface LastTime { exercise_id: string; date: string; weight_kg: number | null; reps: string | null; rir: string | null }
+
+/** What was logged for each exercise the last time before this session. */
+async function lastTime(db: D1Database, user: number, session: SessionRow): Promise<Map<string, Omit<LastTime, "exercise_id">>> {
+  const rows = (await db.prepare(
+    `SELECT exercise_id, date, weight_kg, reps, rir FROM (
+       SELECT l.exercise_id, s.date, l.weight_kg, l.reps, l.rir, ROW_NUMBER() OVER (PARTITION BY l.exercise_id ORDER BY s.date DESC, l.id DESC) AS n
+         FROM logs l JOIN sessions s ON s.id = l.session_id
+        WHERE s.user_id = ?1 AND l.status = 'done' AND (s.date < ?2 OR (s.date = ?2 AND s.id < ?3)))
+      WHERE n = 1`).bind(user, session.date, session.id).all<LastTime>()).results;
+  return new Map(rows.map(({ exercise_id, ...rest }) => [exercise_id, rest]));
 }
 
 export async function status(db: D1Database, user: number, env: Env) {
@@ -203,6 +217,19 @@ export async function logItem(db: D1Database, user: number, sessionId: number, i
 export async function finishSession(db: D1Database, user: number, id: number) {
   const r = await db.prepare("UPDATE sessions SET status = 'done', finished_at = ? WHERE id = ? AND user_id = ?").bind(new Date().toISOString(), id, user).run();
   if (!r.meta.changes) throw new HttpError(404, "session not found");
+  return sessionDetail(db, user, id);
+}
+
+/** Take back finishing the latest session, e.g. to correct a weight. Only one session can be active. */
+export async function reopenSession(db: D1Database, user: number, id: number) {
+  const latest = await db.prepare("SELECT id FROM sessions WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1").bind(user).first<number>("id");
+  const r = await db.prepare(
+    `UPDATE sessions SET status = 'active', finished_at = NULL WHERE id = ?1 AND user_id = ?2 AND id = ?3
+       AND NOT EXISTS (SELECT 1 FROM sessions WHERE user_id = ?2 AND status = 'active' AND id <> ?1)`).bind(id, user, latest).run();
+  if (!r.meta.changes) {
+    await sessionDetail(db, user, id); // 404 if it is not the user's
+    throw new HttpError(409, "only the latest session can be reopened, and only while no other is active");
+  }
   return sessionDetail(db, user, id);
 }
 

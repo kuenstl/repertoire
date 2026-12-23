@@ -8,16 +8,18 @@ static assets. No framework, no frontend build.
 ## What it does
 
 - **Heute** – current week and phase, suggested unit (Di → A, Do → B, So → C), deload hints
-  (weeks 4, 8, 12), **Heute starten**.
-- **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and
-  current weight (= last logged weight for that exercise), weight field with ± steps, optional
-  reps / RIR, **Erledigt**, **Überspringen**, **Video**. Weeks 8 and 12 show the reduced sets.
-- **Worauf achten** – technique view per exercise (button in the training, or tap any pictogram):
+  (weeks 4, 8, 12), **Heute starten**. Past units open with everything that was logged; the latest one can be reopened.
+- **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and what was done last time.
+  The weight (± steps, preset to the last one) and **Erledigt** stay at the bottom of the screen. Optional: tap a set when it is
+  done (again for one rep less), which also starts the rest clock; RIR; **Überspringen**. The first main exercise shows its
+  warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone, unsaved input survives
+  switching tabs and closing the app, and without a connection saving can be tried again.
+- **Worauf achten** – technique view per exercise (button in the training, or tap a pictogram in the lists):
   the critical body parts marked and numbered, stance / grip width seen from above, short captions,
   then a common mistake with its fix, an easier variant and when to stop.
   Every exercise also has a short silent video there (**Kurzvideo ansehen**), generated from the same figures: the movement,
   each point in turn, and typical mistakes followed by the correct form. It is loaded only when tapped.
-- **Plan** – all phases and units with targets, last weights and videos.
+- **Plan** – all phases and units with targets and last weights.
 - **Übungen** – all exercises by muscle group, with what they train, a one-sentence summary, explanation and video.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
   set the current week, log past sessions. Works on the owner's plan only.
