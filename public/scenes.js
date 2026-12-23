@@ -1,7 +1,8 @@
-// The technique videos: how each exercise moves, and what is shown while each point from icon-focus.mjs is on screen.
+// How each exercise moves, and what the figure shows for each technique point from focus.js. Played by the app (figure.js, player.js)
+// and by the video files (scripts/build-videos.mjs). To check a motion: npm run videos -- --sheet sheet.png <name>
 // Pose coordinates as in build-icons.mjs. d = progress of the movement (0 start, 1 end), e = size of the mistake shown
 // (err names it if a pose knows several), w = walking phase. Tracks are [seconds, value] pairs; values ease between them.
-import { at, band, bench, box, dumbbell, front, inFront, joint, kettlebell, leg, plate, rack, rackBack, rackFront, side, wall, word } from "./icon-rig.mjs";
+import { at, band, bench, box, dumbbell, front, inFront, joint, kettlebell, leg, plate, rack, rackBack, rackFront, side, wall, word } from "./rig.js";
 
 const mix = (a, b, k) => a + (b - a) * k;
 const mixP = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
@@ -555,7 +556,7 @@ export const poses = { reverseLunge, sideLunge, slidingCurl, pallofFront, squatJ
 // ---------- scenes ----------
 // view: a pose above, with a label if it is not the main view; cues: one scene per technique point, in the order of the app;
 // wrong: [from, to, text] shows the mistake in red before the point; beside: distance of a line from the body (0 = through it);
-// mark: replaces the marker from icon-focus.mjs, a list of { on | line | arrow | arc, o? } depending on joints and pose.
+// loop: the whole movement for the app, where it takes more than the intro with a way back; mark: replaces the marker from focus.js, a list of { on | line | arrow | arc, o? } depending on joints and pose.
 const FRONT = "Von vorn", ABOVE = "Von oben", SIDE = "Von der Seite";
 const both = (a, b, more) => () => [a, b].map((on) => ({ on, ...more }));
 /** Arrows at the knee: red where it falls to, green where it belongs. */
@@ -885,6 +886,7 @@ export default {
   "klimmzug-negativ": {
     title: "Klimmzug-Negativ", lead: "Oben von der Box starten und 4 Sekunden lang kontrolliert ablassen.", view: negative, scale: 0.8,
     intro: { dur: 5.4, d: [[0, 0], [0.7, 0], [4.7, 1]] },
+    loop: { dur: 7.4, d: [[0, 0], [0.7, 0], [4.7, 1], [5.2, 1], [7.2, 2]] },
     cues: [
       { dur: 4.6, d: [[0, 1], [0.4, 1], [2.4, 2]], mark: () => [{ on: [152, 159], r: 11 }] },
       { dur: 5.4, d: [[0, 2], [0.5, 2], [4.5, 3]], mark: both("far elbow", "elbow", { r: 11 }) },
@@ -918,6 +920,7 @@ export default {
   "box-jump": {
     title: "Box Jump", lead: "Explosiv abspringen, leise in der halben Hocke landen und oben aufrichten.", view: boxJump, scale: 0.76, dx: -6,
     intro: { dur: 4.6, d: [[0, 0], [0.5, 0], [1.2, 1], [1.35, 1], [2, 4], [2.6, 4], [3.4, 5]] },
+    loop: { dur: 6.8, d: [[0, 0], [0.5, 0], [1.2, 1], [1.35, 1], [2, 4], [2.6, 4], [3.4, 5], [4.1, 5], [5.4, 6], [6.5, 7]] },
     cues: [
       { dur: 4.8, d: [[0, 5], [0.6, 5], [1.9, 6], [2.2, 6], [3.3, 7]], mark: () => [{ on: [134, 154], r: 11 }] },
       { dur: 5, view: (p) => boxJump(p), d: [[0, 0], [0.6, 0], [1.5, 1], [2.9, 1], [3.6, 4]], mark: (j, { d }) => [{ on: "hip", o: Math.max(0, 1 - Math.max(0, d - 1) * 2) }, { on: "hand", r: 11 }] },
@@ -1172,6 +1175,7 @@ export default {
   "squat-jump-landung": {
     title: "Squat Jump mit Landung", lead: "Hoch abspringen, leise in der halben Hocke landen und 2 Sekunden stehen bleiben.", view: squatJump, scale: 0.8,
     intro: { dur: 4.4, d: [[0, 0], [0.4, 0], [1, 1], [1.1, 1], [1.4, 2], [1.7, 3], [2, 4], [2.35, 5], [4.4, 5]] },
+    loop: { dur: 5.6, d: [[0, 0], [0.4, 0], [1, 1], [1.1, 1], [1.4, 2], [1.7, 3], [2, 4], [2.35, 5], [4.4, 5], [5.3, 6]] },
     cues: [
       { dur: 6.8, d: [[0, 5], [0.2, 5], [0.3, 4], [0.6, 5], [3, 5], [3.5, 3], [3.9, 3], [4.2, 4], [4.6, 5]], e: [[0, 0], [0.1, 0], [0.3, 1], [2.8, 1], [3.4, 0]], wrong: [0.4, 2.8, "Mit steifen Beinen gelandet."], mark: (j) => [{ on: "foot" }] },
       { dur: 6.2, view: landFront, label: FRONT, e: mistake(0.5, 0.7, 1.4, 1), wrong: [0.7, 2.9, "Die Knie fallen nach innen."], mark: kneeArrows },
@@ -1268,6 +1272,7 @@ export default {
   "turkish-get-up": {
     title: "Turkish Get-up", lead: "Vom Liegen bis zum Stehen, die Kettlebell bleibt die ganze Zeit über der Schulter.", view: getUp, scale: 0.72,
     intro: { dur: 7.4, view: (p) => getUp(p), d: [[0, 0], [0.5, 0], [1.4, 1], [2.2, 2], [3, 3], [4, 4], [5, 5], [6.2, 6], [7.4, 6]] },
+    loop: { dur: 14.4, d: [[0, 0], [0.5, 0], [1.4, 1], [2.2, 2], [3, 3], [4, 4], [5, 5], [6.2, 6], [7.2, 6], [8.5, 5], [9.7, 4], [10.8, 3], [11.8, 2], [12.8, 1], [13.9, 0]] },
     cues: [
       { dur: 5.8, view: getUpStart, d: [[0, 0], [1.6, 0], [3.2, 1], [4, 2]], mark: (j, { d }) => [{ on: "hand", r: 11 }, { on: "knee", o: Math.max(0, d - 1) }] },
       { dur: 4.6, d: [[0, 0]] },

@@ -4,7 +4,9 @@ import advice from "../public/advice.js";
 import focus from "../public/focus.js";
 import muscles, { groups } from "../public/muscles.js";
 import { combine } from "../public/store.js";
-import videos from "../public/videos.js";
+import { repeats, stage } from "../public/figure.js";
+import { warnings } from "../public/rig.js";
+import scenes from "../public/scenes.js";
 import worker from "../src/index";
 
 const api = async (method: string, path: string, body?: unknown) => {
@@ -63,13 +65,36 @@ describe("technique advice", () => {
   });
 });
 
+describe("moving figure", () => {
+  const names = Object.keys(scenes) as (keyof typeof scenes)[];
+  it("has a movement with a summary for every exercise, and a scene for every technique point", () => {
+    expect([...names].sort()).toEqual(Object.keys(focus).sort());
+    for (const name of names) {
+      expect([name, scenes[name].lead.length > 20]).toEqual([name, true]);
+      expect([name, repeats(name).cues.length]).toEqual([name, focus[name].length]);
+    }
+  });
+  it("draws every scene in possible poses and repeats it without a jump", () => {
+    for (const name of names) {
+      const v = repeats(name);
+      [v.whole, ...v.cues].forEach((s, i) => {
+        warnings.length = 0;
+        for (let k = 0; k <= 24; k++) expect(stage(v, s, (s.dur * k) / 24, 1)).not.toMatch(/NaN|undefined/);
+        expect([name, i, warnings]).toEqual([name, i, []]);
+        const bare = { ...s, cue: null }; // without the marker, which may change from wrong to right
+        if (!s.cut) expect([name, i, stage(v, bare, s.dur, 1) === stage(v, bare, 0, 1)]).toEqual([name, i, true]);
+      });
+      expect([name, "cut" in v.whole]).toEqual([name, false]);
+    }
+  });
+});
+
 describe("technique videos", () => {
   const get = (path: string, headers: Record<string, string> = {}) => SELF.fetch(`https://app.test${path}`, { headers });
-  it("has a video with a summary for every exercise", async () => {
+  it("has a video file for every exercise", async () => {
     const images = (await env.DB.prepare("SELECT DISTINCT image FROM exercises").all<{ image: string }>()).results.map((r: { image: string }) => r.image.replace(/\.svg$/, ""));
-    expect(Object.keys(videos).sort()).toEqual(images.sort());
-    for (const [name, [seconds, summary]] of Object.entries(videos as unknown as Record<string, [number, string]>)) {
-      expect([name, seconds > 15 && seconds < 45, summary.length > 20]).toEqual([name, true, true]);
+    expect(Object.keys(scenes).sort()).toEqual(images.sort());
+    for (const name of images) {
       const res = await get(`/video/${name}.mp4`);
       expect([name, res.status, res.headers.get("content-type"), res.headers.get("accept-ranges")]).toEqual([name, 200, "video/mp4", "bytes"]);
       expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(50_000);

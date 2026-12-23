@@ -4,14 +4,15 @@ import focus from "./focus.js";
 import muscles, { groups, shortGroups } from "./muscles.js";
 import { PHASE_NAMES, weekHint } from "./rules.js";
 import { add, current, forget, pastSession, realId, sync, waiting } from "./store.js";
-import videos from "./videos.js";
+import { createPlayer } from "./player.js";
+import scenes from "./scenes.js";
 
 const $app = document.getElementById("app"), $status = document.getElementById("status"), $net = document.getElementById("net");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
 const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonntag" }, UNIT_DUE = { A: 1, B: 3, C: 6, C_home: 6 }; // days after Monday
-const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", dumbbell: "M7 7.5v9M4 9.5v5M17 7.5v9M20 9.5v5M7 12h10", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
+const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", pause: "M8.5 6v12M15.5 6v12", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", dumbbell: "M7 7.5v9M4 9.5v5M17 7.5v9M20 9.5v5M7 12h10", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 const ui = { tab: "today", unit: null, index: null, group: null, error: null, session: null, savedAt: 0,
@@ -127,12 +128,12 @@ function apply(data) {
 
 // ---------- pieces ----------
 const img = (it, cls) => (it.image ? `<img class="${cls}" src="/img/${esc(it.image)}" alt="" loading="lazy" width="144" height="144">` : `<span class="${cls} noimg">${icon("dumbbell")}</span>`);
-/** Name of the pictogram: the key of everything that is written or generated per exercise (focus, advice, videos, muscles). */
+/** Name of the pictogram: the key of everything that is written or generated per exercise (focus, scenes, advice, muscles). */
 const key = (it) => String(it.image ?? "").replace(/\.svg$/, "");
 /** Numbered technique points for the item's pictogram, if there are any. */
 const points = (it) => focus[key(it)];
-/** Attributes of a button that opens the technique view, with the video running if asked for. */
-const opens = (it, play) => `data-technique="${esc(key(it))}" data-title="${esc(it.name)}"${play ? " data-play" : ""}`;
+/** Attributes of a button that opens the technique view. */
+const opens = (it) => `data-technique="${esc(key(it))}" data-title="${esc(it.name)}"`;
 /** Pictogram that opens the technique view. */
 const picto = (it, cls) => (points(it) ? `<button type="button" class="picto" ${opens(it)} aria-label="${esc(it.name)}: worauf achten">${img(it, cls)}</button>` : img(it, cls));
 const dose = (it, sets = it.sets) => (sets ? `${sets} × ${esc(it.reps)}` : esc(it.reps ?? ""));
@@ -505,11 +506,9 @@ function viewPlan() {
 
 // ---------- Übungen ----------
 function exerciseEntry(it) {
-  const [seconds, summary] = videos[key(it)] ?? [], trains = muscles[key(it)]?.[1];
-  return `<li>${picto(it, "thumb")}<div class="grow"><span class="name">${esc(it.name)}</span>${trains ? `<br><span class="meta">${esc(trains)}</span>` : ""}
-    ${summary ? `<p class="small">${esc(summary)}</p>` : ""}
-    ${points(it) ? `<div class="pair"><button type="button" class="btn small" ${opens(it)} aria-label="${esc(it.name)}: Erklärung">Erklärung</button>${seconds
-      ? `<button type="button" class="btn small" ${opens(it, true)} aria-label="${esc(it.name)}: Video, ${seconds} Sekunden">${icon("play")} Video · ${seconds}&nbsp;s</button>` : ""}</div>` : ""}</div></li>`;
+  const summary = scenes[key(it)]?.lead, trains = muscles[key(it)]?.[1];
+  const inner = `${img(it, "thumb")}<span class="grow"><span class="name">${esc(it.name)}</span>${trains ? `<br><span class="meta">${esc(trains)}</span>` : ""}${summary ? `<span class="small about-ex">${esc(summary)}</span>` : ""}</span>`;
+  return `<li>${points(it) ? `<button type="button" class="rowbtn" ${opens(it)} aria-haspopup="dialog">${inner}<span class="sr-only">, Bewegung und Technik</span>${icon("right")}</button>` : inner}</li>`;
 }
 /** All exercises by muscle group; one without a known pictogram (added through MCP) comes last. */
 function viewExercises() {
@@ -518,7 +517,7 @@ function viewExercises() {
   const chosen = byGroup.some((g) => g.id === ui.group) ? ui.group : null;
   const chip = (id, title) => `<button class="chip ${id === chosen ? "on" : ""}" data-group="${id ?? ""}" aria-pressed="${id === chosen}">${esc(title)}</button>`;
   return `<h1 tabindex="-1">Übungen</h1>
-    <p class="muted small">${exercises.length} Übungen nach Muskelgruppe, mit Erklärung und Kurzvideo. ${abbr(exercises.map((it) => it.name).join(" "))}.</p>
+    <p class="muted small">${exercises.length} Übungen nach Muskelgruppe, mit Bewegung und Technik. ${abbr(exercises.map((it) => it.name).join(" "))}.</p>
     <div class="chips tight" role="group" aria-label="Muskelgruppe">${chip(null, "Alle")}${byGroup.map((g) => chip(g.id, shortGroups[g.id] ?? "Weitere")).join("")}</div>
     ${byGroup.filter((g) => !chosen || g.id === chosen).map((g) => `<h2>${esc(g.title)} · ${g.list.length}</h2><div class="card"><ul class="list exercises">${g.list.map(exerciseEntry).join("")}</ul></div>`).join("")}`;
 }
@@ -543,64 +542,93 @@ function inPlan(it) {
     ${explained.length ? `<p class="small muted">${explained.map(esc).join(" ")}</p>` : ""}</section>`;
 }
 const $body = document.getElementById("technique-body");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let shownItem = null; // the plan item in the technique view: { id, ids, moved }, with the rows it can go on to
+let player = null, still = false; // the moving figure; still: nothing moves until the user asks for it
+/** The figure, and below it what it can show: the whole movement and each technique point, with its mistake for screen readers. */
+function moving(name) {
+  const { lead, cues } = scenes[name];
+  const row = (id, dot, what, how, wrong) => `<button type="button" class="point" data-point="${id}" aria-pressed="false"><span class="dot">${dot}</span><span class="grow"><b>${esc(what)}</b><span>${esc(how)}</span>${wrong ? `<span class="sr-only">Nicht so: ${esc(wrong)}</span>` : ""}</span></button>`;
+  return `<div class="tech"><div class="stage"><div class="screen"><img src="/img/${esc(name)}-fokus.svg" alt=""><div class="figure" aria-hidden="true"></div><span class="view" aria-hidden="true"></span></div>
+      <div class="stage-foot"><p aria-hidden="true"></p><button type="button" class="iconbtn" data-motion></button></div></div>
+    <div class="points" role="group" aria-label="Was die Figur zeigt">${row("", icon("play"), "Ganze Bewegung", lead)}
+      <ol>${focus[name].map(({ say: [what, how] }, i) => `<li>${row(i, i + 1, what, how, cues[i].wrong?.[2])}</li>`).join("")}</ol></div></div>`;
+}
+/** Shows point i or the whole movement (null). Standing still, the whole movement is the picture with all the numbers. */
+function showPoint(i, play = !still) {
+  player.show(i, play);
+  $body.querySelectorAll("[data-point]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.point === String(i ?? "")));
+  showMotion();
+}
+function showMotion() {
+  const button = $body.querySelector("[data-motion]"), overview = player.cue === null && !player.playing;
+  button.innerHTML = icon(player.playing ? "pause" : "play");
+  button.setAttribute("aria-label", player.playing ? "Bewegung anhalten" : "Bewegung abspielen");
+  $body.querySelector(".stage").classList.toggle("overview", overview);
+  if (player.cue === null) $body.querySelector(".stage-foot p").textContent = overview ? "Alle Punkte auf einen Blick" : "Tippe auf einen Punkt, die Figur zeigt ihn.";
+}
+function startPlayer(name) {
+  player?.pause();
+  player = null;
+  const host = $body.querySelector(".figure");
+  if (!host) return;
+  $technique.style.setProperty("--head", `${$body.querySelector(".dialog-head").offsetHeight}px`); // a long name takes two lines
+  player = createPlayer(host, name, ({ label, bad, text }) => {
+    const p = $body.querySelector(".stage-foot p");
+    $body.querySelector(".stage .view").textContent = label;
+    p.className = text ? (bad ? "wrong" : "right") : "";
+    if (text) p.innerHTML = `${icon(bad ? "close" : "check")}<span>${bad ? "<b>Nicht so:</b> " : ""}${esc(text)}</span>`;
+  });
+  showPoint(null);
+}
 function fillTechnique(name, title, it) {
-  const [seconds, summary] = videos[name] ?? [], trains = muscles[name]?.[1], known = focus[name], at = shownItem ? shownItem.ids.indexOf(shownItem.id) : -1;
+  const trains = muscles[name]?.[1], known = focus[name], at = shownItem ? shownItem.ids.indexOf(shownItem.id) : -1;
   const step = (to, text, inner) => { const x = plan.items.find((p) => p.id === shownItem.ids[to]); return `<button type="button" class="btn small" data-step-to="${to}" ${x ? `aria-label="${text}: ${esc(x.name)}"` : "disabled"}>${inner}</button>`; };
   $body.innerHTML = `<div class="row dialog-head"><h1 class="grow" id="technique-title">${esc(title)}</h1>
       <button type="button" class="iconbtn" data-close aria-label="Schließen">${icon("close")}</button></div>
     ${it?.phase ? inPlan(it) : ""}
-    ${summary ? `<p class="small">${esc(summary)}</p>` : ""}${trains ? `<p class="muted small">Trainiert: ${esc(trains)}</p>` : ""}
-    ${known ? `<img class="tech-img" src="/img/${esc(name)}-fokus.svg" alt="" width="240" height="240">` : it?.image ? img(it, "tech-img") : ""}
-    ${seconds ? `<button type="button" class="btn slim" data-clip="${esc(name)}">${icon("play")} Kurzvideo ansehen (${seconds}&nbsp;s)</button>` : ""}
-    ${known ? `<ol class="points">${known.map(([what, how]) => `<li><b>${esc(what)}</b><span>${esc(how)}</span></li>`).join("")}</ol>` : `<p class="muted small">Für diese Übung gibt es noch keine Technikpunkte und kein Video.</p>`}
+    ${trains ? `<p class="muted small">Trainiert: ${esc(trains)}</p>` : ""}
+    ${known ? moving(name) : `${it?.image ? img(it, "tech-img") : ""}<p class="muted small">Für diese Übung gibt es noch keine Technikpunkte und keine Bewegung.</p>`}
     ${adviceList(advice[name])}
     <div class="dialog-foot">${shownItem?.ids.length > 1 ? `${step(at - 1, "Vorige", `${icon("left")} Vorige`)}<span class="muted small">${at + 1} von ${shownItem.ids.length}</span>${step(at + 1, "Nächste", `Nächste ${icon("right")}`)}` : ""}</div>`;
   $technique.scrollTop = 0;
 }
 /** A dialog outside #app: the weight form underneath keeps what has been typed. */
-function openTechnique(name, title, play, it, ids) {
+function openTechnique(name, title, it, ids) {
   shownItem = it ? { id: it.id, ids, moved: false } : null;
+  still = calm.matches;
   fillTechnique(name, title, it);
   $technique.showModal();
   history.pushState({ ...history.state, technique: true }, "");
-  const clip = play && $technique.querySelector("[data-clip]");
-  if (clip) toggleClip(clip);
+  startPlayer(name);
   $technique.scrollTop = 0;
 }
 /** A row of the plan: the other rows of its list are one tap away. */
 function openItem(row) {
   const it = plan.items.find((p) => p.id === Number(row.dataset.item));
-  if (it) openTechnique(key(it), it.name, false, it, [...row.closest("ul").querySelectorAll("[data-item]")].map((el) => Number(el.dataset.item)));
+  if (it) openTechnique(key(it), it.name, it, [...row.closest("ul").querySelectorAll("[data-item]")].map((el) => Number(el.dataset.item)));
 }
 function stepTechnique(button) {
   const back = Number(button.dataset.stepTo) < shownItem.ids.indexOf(shownItem.id), it = plan.items.find((p) => p.id === shownItem.ids[button.dataset.stepTo]);
   Object.assign(shownItem, { id: it.id, moved: true });
   fillTechnique(key(it), it.name, it);
+  startPlayer(key(it));
   const buttons = [...$body.querySelectorAll("[data-step-to]")];
   (back ? buttons : buttons.reverse()).find((b) => !b.disabled)?.focus({ preventScroll: true });
   document.getElementById("technique-status").textContent = `${it.name}, ${shownItem.ids.indexOf(it.id) + 1} von ${shownItem.ids.length}`;
 }
-/** Technique video in place of the picture; loaded only when asked for. The button switches back. */
-function toggleClip(button) {
-  const shown = $technique.querySelector("video.tech-img"), still = $technique.querySelector("img.tech-img");
-  button.dataset.label ??= button.innerHTML;
-  still.hidden = !shown;
-  button.innerHTML = shown ? button.dataset.label : "Bild ansehen";
-  if (shown) return shown.remove();
-  const video = Object.assign(document.createElement("video"), { className: "tech-img", src: `/video/${button.dataset.clip}.mp4`, controls: true, muted: true, playsInline: true, width: 720, height: 1280 });
-  video.addEventListener("error", () => { // offline, or the login has expired
-    if (!video.isConnected) return;
-    toggleClip(button);
-    button.textContent = "Video nicht geladen – nochmal versuchen";
-  });
-  still.after(video);
-  video.play().catch(() => {}); // not allowed to start by itself: the controls are there
-  $technique.scrollTop = 0;
-}
 $technique.addEventListener("click", (e) => {
-  const clip = e.target.closest("[data-clip]"), step = e.target.closest("[data-step-to]"), rir = e.target.closest("[data-toggle]");
-  if (clip) toggleClip(clip);
+  const point = e.target.closest("[data-point]"), motion = e.target.closest("[data-motion]"), step = e.target.closest("[data-step-to]"), rir = e.target.closest("[data-toggle]");
+  if (point) { // the point that is already shown leads back to the whole movement
+    const i = point.dataset.point === "" || point.getAttribute("aria-pressed") === "true" ? null : Number(point.dataset.point);
+    showPoint(i);
+    point.scrollIntoView({ block: "nearest" });
+    $body.querySelector(".stage").scrollIntoView({ block: "nearest" }); // where it does not stay in view by itself
+  }
+  else if (motion) {
+    if (player.playing) player.pause(); else if (still) { still = false; showPoint(player.cue); } else player.play();
+    showMotion();
+  }
   else if (step) stepTechnique(step);
   else if (rir) {
     const open = !ui.open.has("rir");
@@ -610,7 +638,8 @@ $technique.addEventListener("click", (e) => {
   else if (e.target === $technique || e.target.closest("[data-close]")) $technique.close();
 });
 $technique.addEventListener("close", () => {
-  $technique.querySelector("video")?.remove();
+  player?.pause();
+  player = null;
   document.getElementById("technique-status").textContent = "";
   if (shownItem?.moved) $app.querySelector(`[data-item="${shownItem.id}"]`)?.focus(); // back in the list where the user got to
 });
@@ -805,7 +834,7 @@ $app.addEventListener("click", (e) => {
   if (!t) return;
   const d = t.dataset;
   if (d.item) openItem(t);
-  else if (d.technique) openTechnique(d.technique, d.title, "play" in d);
+  else if (d.technique) openTechnique(d.technique, d.title);
   else if (d.toggle) { ui.open[ui.open.has(d.toggle) ? "delete" : "add"](d.toggle); render(); }
   else if (d.unit) { ui.unit = d.unit; render(); say(`${state.units.find((u) => u.id === d.unit).name}, ${plan.items.filter((p) => p.phase === state.phase && p.unit === d.unit).length} Übungen`); }
   else if ("weekctl" in d) { ui.week = ui.week !== null ? null : state.block_finished ? 1 : state.week; render(); }

@@ -110,7 +110,7 @@ const tools: Tool[] = [
   },
   {
     name: "upsert_exercise",
-    description: "Create an exercise or change its name, image or weight step. The exercise list is shared with the other users of the app. Images are file names under /img (see list_exercises for existing ones); the technique view, the video and the muscle group in the app come with the image.",
+    description: "Create an exercise or change its name, image or weight step. The exercise list is shared with the other users of the app. Images are file names under /img (see list_exercises for existing ones); the technique view, the moving figure and the muscle group in the app come with the image.",
     inputSchema: obj({
       id: str("Slug: a-z, 0-9, -"),
       name: str("Display name (German)"),
