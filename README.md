@@ -7,14 +7,16 @@ static assets. No framework, no frontend build.
 
 ## What it does
 
-- **Heute** – current week and phase, suggested unit (Di → A, Do → B, So → C), deload hints
-  (weeks 4, 8, 12), **Heute starten**. Past units open with everything that was logged; the latest one can be reopened.
+- **Heute** – current week and phase, the four units with their first loaded exercise, the suggested one marked "dran"
+  (Di → A, Do → B, So → C), how many of the week's three are done, deload hints (weeks 4, 8, 12). **Einheit … starten** stays at
+  the bottom of the screen; a unit started by mistake can be swapped until something is logged. **Woche ändern** saves only with
+  "übernehmen". Past units open with everything that was logged; the latest one can be reopened.
 - **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and what was done last time.
   The weight (± steps, preset to the last one) and **Erledigt** stay at the bottom of the screen. Optional: tap a set when it is
   done (again for one rep less), which also starts the rest clock; RIR; **Überspringen**. The first main exercise shows its
   warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone, unsaved input survives
   switching tabs and closing the app, and without a connection saving can be tried again.
-- **Worauf achten** – technique view per exercise (button in the training, or tap a pictogram in the lists):
+- **Worauf achten** – technique view per exercise (button in the training, or tap an exercise in the lists):
   the critical body parts marked and numbered, stance / grip width seen from above, short captions,
   then a common mistake with its fix, an easier variant and when to stop.
   Every exercise also has a short silent video there (**Kurzvideo ansehen**), generated from the same figures: the movement,
@@ -118,7 +120,7 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 ## Notes
 
 - The plan week follows the calendar: week 1 starts on the Monday stored in `state.start_date`
-  (set by the ± buttons in the app or `set_week`).
+  (set by **Woche ändern** in the app or `set_week`).
 - `public/icon-*.png` and `apple-touch-icon.png` are rendered from `public/icon.svg`; re-render them when it changes.
 - `npm run videos` needs ffmpeg, the font Inter and a global Playwright with Chromium. To add a video, add the exercise to
   `video-scenes.mjs`, check the motion with `npm run videos -- --sheet sheet.png <name>`, then run `npm run videos -- <name>`.
