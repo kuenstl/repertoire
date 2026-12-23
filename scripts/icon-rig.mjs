@@ -81,19 +81,23 @@ function arm(cls, shoulder, o, pre) {
   }
   return limb(cls, shoulder, o.hand, { names: [pre + "elbow", pre + "hand"], a: LEN.upper, b: LEN.fore, r: [7.5, 6, 5], bend: o.bend ?? "d", mid: o.elbow });
 }
-/** toViewer: lying on the side, the foot points out of the picture; only its end shows, across the leg. */
+/**
+ * toViewer: lying on the side, the foot points out of the picture; only its end shows, across the leg.
+ * front: 1 = the foot points at the viewer and a little outwards, so it looks short; 0 = seen from the side.
+ */
 export function leg(cls, hip, o, pre) {
-  const f = o.foot ?? 0, side = o.flip ? -1 : 1; // foot: angle of the sole, toes to the right unless flip
+  const f = o.foot ?? 0, front = o.front ?? 0, side = o.flip ? -1 : 1; // foot: angle of the sole, toes to the right unless flip
   const t = (dx, dy) => { const c = Math.cos((f * Math.PI) / 180), s = Math.sin((f * Math.PI) / 180); return [o.ankle[0] + side * (dx * c + dy * s), o.ankle[1] - dx * s + dy * c]; };
-  joints[pre + "foot"] = t(7, 4);
+  joints[pre + "foot"] = t(7 - 5 * front, 4);
   const main = limb(cls, hip, o.ankle, { names: [pre + "knee", pre + "ankle"], a: LEN.thigh, b: LEN.shin, r: [9.5, 7.5, 5.5], bend: o.bend ?? "r", mid: o.knee });
   if (o.toViewer) {
     const [kx, ky] = joints[pre + "knee"], a = (Math.atan2(ky - o.ankle[1], o.ankle[0] - kx) * 180) / Math.PI, end = at(o.ankle, a, 2);
     joints[pre + "foot"] = end;
     return main.replace('"/>', capsule(at(end, a + 90, 3), at(end, a - 90, 3), 5.5, 5.5) + '"/>');
   }
-  joints[pre + "toes"] = t(16, 4);
-  return main.replace('"/>', capsule(t(-3, 3), t(16, 4), 5, 4) + '"/>');
+  const toes = t(16 - 11 * front, 4 - front);
+  joints[pre + "toes"] = toes;
+  return main.replace('"/>', capsule(t(-3 + 1.5 * front, 3), toes, 5, 4 + front) + '"/>');
 }
 
 /**
@@ -128,7 +132,10 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
   return svgOut;
 }
 
-/** Front view: neck and hip centre, limbs given left / right as seen (a leg may be left out); tilt turns the shoulder line (degrees, clockwise). */
+/**
+ * Front view: neck and hip centre, limbs given left / right as seen (a leg may be left out); tilt turns the shoulder line (degrees, clockwise).
+ * Standing on the floor, give the legs front: 1. Both legs then share one outline, so neither cuts into the other.
+ */
 export function front({ neck, hip, head = 90, tilt = 0, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
   const cos = Math.cos((tilt * Math.PI) / 180), sin = Math.sin((tilt * Math.PI) / 180);
   const by = (dx, dy) => [neck[0] + dx * cos - dy * sin, neck[1] + dx * sin + dy * cos];
@@ -136,7 +143,8 @@ export function front({ neck, hip, head = 90, tilt = 0, leftArm, rightArm, leftL
   const arms = arm(armsBehind ? "far" : "ink", left, leftArm, "far ") + arm(armsBehind ? "far" : "ink", right, rightArm, "");
   Object.assign(joints, { hip, shoulder: right, "far shoulder": left, head: headAt, neck, back: [(neck[0] + hx) / 2, (neck[1] + hy) / 2] });
   const torso = `<path class="ink round" d="M${P(by(-15, 4))}L${P(by(15, 4))}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
-  const legs = [[-9, leftLeg && { flip: true, ...leftLeg }], [9, rightLeg]].filter(([, o]) => o).map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
+  let legs = [[-9, leftLeg && { flip: true, ...leftLeg }], [9, rightLeg]].filter(([, o]) => o).map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
+  if (leftLeg?.front === 1 && rightLeg?.front === 1) legs = legs.replace('"/><path class="ink halo" d="', "");
   return `${arms}${torso}<circle class="ink" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>${legs}`;
 }
 
@@ -148,6 +156,26 @@ export const bench = (x1, x2, top) =>
   `<path class="leg" d="M${x1 + 12} ${top + 8}V${FLOOR - 1}M${x2 - 12} ${top + 8}V${FLOOR - 1}"/><rect class="gear" x="${x1}" y="${top}" width="${x2 - x1}" height="12" rx="5"/>`;
 export const dumbbell = ([x, y], cls = "load") =>
   `<g class="${cls}" transform="translate(${n(x)} ${n(y)})"><rect x="-13" y="-2.5" width="26" height="5"/><rect x="-20" y="-9" width="9" height="18" rx="2.5"/><rect x="11" y="-9" width="9" height="18" rx="2.5"/></g>`;
+/**
+ * Squat stand from the side: on the left and on the right of the lifter an upright with a cup on top, and from it a safety arm
+ * back past the lifter, with a lip at its end and a post below. arm / top: height of the arms and of the cups.
+ * Draw behind before the figure, front (the near arm) after it, the plate last.
+ */
+export function rack({ arm = 114, top = 54 } = {}) {
+  const armLine = `M52 ${arm - 8}V${arm}H188`, stand = (foot) => `<path class="leg" d="M74 ${arm}V${foot}M188 160L206 ${foot}"/><path class="wall" d="M188 ${top}V${foot}"/><path class="leg" d="M180 ${top - 8}L182 ${top}H194L196 ${top - 18}"/>`;
+  return {
+    behind: `<g class="beyond" transform="translate(16 -11)">${stand(210)}<path class="safety" d="${armLine}"/></g>${stand(203)}<path class="wall" d="M46 203H210"/>`,
+    front: `<path class="safety cased" d="${armLine}"/><path class="safety" d="${armLine}"/>`,
+  };
+}
+const SIDES = [52, 188]; // where the stand is, seen along the body
+/** The stand from the lifter's front: the arms point away, so the uprights hide them. Draw after the barbell. */
+export const rackFront = SIDES.map((x) => `<path class="leg" d="M${x - 8} 48V54H${x + 8}V48"/><path class="wall" d="M${x} 54V203"/><path class="wall" d="M${x - 5} 203H${x + 5}"/>`).join("");
+/** The stand from behind the lifter: the arms come towards the viewer, seen a little from above. arms: draw before the barbell. */
+export const rackBack = {
+  stands: SIDES.map((x) => `<path class="leg" d="M${x - 8} 48V54H${x + 8}V48"/><path class="wall" d="M${x} 54V200"/>`).join(""),
+  arms: SIDES.map((x) => `<path class="leg" d="M${x} 130V203M${x - 8} 203H${x + 8}"/><path class="top" d="M${x - 4} 103H${x + 4}L${x + 9} 118H${x - 9}Z"/><rect class="arms" x="${x - 10}" y="114" width="20" height="15" rx="3"/>`).join(""),
+};
 /** Grip of the kettlebell at the given point; angle = direction in which the ball hangs. */
 export const kettlebell = ([x, y], angle = -90) =>
   `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-angle - 90)})"><path class="handle" d="M-8 12L-7 3Q-6 0 -3 0H3Q6 0 7 3L8 12"/><circle class="load" cx="0" cy="20" r="13"/></g>`;
@@ -171,26 +199,26 @@ export const tick = (d) => `<path class="move thin" d="${d}"/>`;
 
 // Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
 export const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
-  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}`
+  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}.cased{stroke:#f3f1ec;stroke-width:12}.beyond{opacity:.6}.arms{fill:#8f8c84}.top{fill:#a8a59c}`
   + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}.through{fill-opacity:.7}`
   + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
-  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}`
+  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}.cased{stroke:#2b2f35}.arms{fill:#9aa1ab}.top{fill:#7d848e}`
   + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
 
 const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.edge{stroke:#f3f1ec;stroke-width:8}.plumb{stroke-width:4;stroke-linecap:butt;stroke-dasharray:7 4}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`
-  + `text.num{display:inline;fill:#fff}.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}.body{fill:#c9cbc8}.print{fill:#1d2128}`
-  + `@media(prefers-color-scheme:dark){.mark,.guide{stroke:#4ade80}.edge{stroke:#2b2f35}.badge{fill:#4ade80;stroke:#2b2f35}text.num{fill:#0c2415}.inset{fill:#1f2226;stroke:#434951}.body{fill:#5d646e}.print{fill:#eceef1}}`;
+  + `text.num{display:inline;fill:#fff}.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}text.scale{display:inline;fill:#15803d}.span{fill:none;stroke:#15914a;stroke-width:2.5;stroke-linecap:round}.print{fill:#1d2128}`
+  + `@media(prefers-color-scheme:dark){.mark,.guide,.span{stroke:#4ade80}text.scale{fill:#4ade80}.edge{stroke:#2b2f35}.badge{fill:#4ade80;stroke:#2b2f35}text.num{fill:#0c2415}.inset{fill:#1f2226;stroke:#434951}.print{fill:#eceef1}}`;
 
 const badge = ([x, y], i) => `<circle class="badge" cx="${n(x)}" cy="${n(y)}" r="13"/><text class="num" x="${n(x)}" y="${n(y + 5.8)}" font-size="16">${i}</text>`;
 
-/** Seen from above: shoulders with feet or hands below, `width` relative to shoulder width. */
+/** Seen from above: the prints of feet or hands, `width` relative to shoulder width, which is marked above them. */
 export function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
   const cx = corner === "l" ? 52 : 188, half = 21 * width;
   const print = kind === "feet"
-    ? (s) => `<path class="print" transform="translate(${n(cx + s * half)} 62) rotate(${s * out})" d="M-5 11Q-6 16 0 16T5 11L6 -8Q5 -16 0 -16T-7 -8Z"/>`
-    : (s) => `<path class="print" transform="translate(${n(cx + s * half)} 62) scale(${s} 1)" d="M-6 9Q-6 13 0 13T6 9V-7Q6 -10 4 -10T2 -7Q2 -13 0 -13T-2 -7Q-3 -12 -5 -10L-6 -1L-10 -5Q-13 -5 -12 -2Z"/>`;
-  return `<g transform="translate(0 ${corner === "br" ? 112 : 0})"><rect class="inset" x="${cx - 44}" y="8" width="88" height="80" rx="10"/><rect class="body" x="${cx - 28}" y="18" width="56" height="16" rx="8"/><circle class="body" cx="${cx}" cy="25" r="11"/>`
-    + `<path class="guide" d="M${cx - 21} 38V84M${cx + 21} 38V84"/>${print(-1)}${print(1)}</g>`;
+    ? (s) => `<path class="print" transform="translate(${n(cx + s * half)} 63) rotate(${s * out}) scale(${s} 1)" d="M-6 1Q-8 -8 -6 -13Q-4 -18 0 -17Q6 -15 7 -7Q7 -2 5 3Q0 5 -6 1ZM-5 6Q0 9 5 7L5 12Q4 17 0 17T-5 12Z"/>`
+    : (s) => `<path class="print" transform="translate(${n(cx + s * half)} 63) scale(${s} 1)" d="M-6 9Q-6 13 0 13T6 9V-7Q6 -10 4 -10T2 -7Q2 -13 0 -13T-2 -7Q-3 -12 -5 -10L-6 -1L-10 -5Q-13 -5 -12 -2Z"/>`;
+  return `<g transform="translate(0 ${corner === "br" ? 112 : 0})"><rect class="inset" x="${cx - 44}" y="8" width="88" height="80" rx="10"/><text class="scale" x="${cx}" y="23.5" font-size="9.7">Schulterbreite</text>`
+    + `<path class="guide" d="M${cx - 21} 36V84M${cx + 21} 36V84"/><path class="span" d="M${cx - 21} 31H${cx + 21}M${cx - 21} 27V35M${cx + 21} 27V35"/>${print(-1)}${print(1)}</g>`;
 }
 
 /** A pose with the joints it was drawn from, for the technique videos. */
@@ -207,7 +235,7 @@ function mark(m, i, pt, placed) {
   const away = (p, angle, d) => { const q = at(p, angle, d); return [Math.min(225, Math.max(15, q[0])), Math.min(224, Math.max(15, q[1]))]; };
   if (m.inset) {
     svgOut = inset(m.inset);
-    spot = [m.inset.corner ? 144 : 96, m.inset.corner === "br" ? 132 : 20];
+    spot = [m.inset.corner ? 138 : 102, m.inset.corner === "br" ? 126 : 14]; // on the corner, clear of the label
   } else {
     const pts = (m.line ?? [m.on]).map(pt);
     const anchor = m.line ? (m.on ? pt(m.on) : pts[Math.floor(pts.length / 2)]) : pts[0];

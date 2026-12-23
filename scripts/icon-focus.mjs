@@ -23,7 +23,7 @@ export default {
     ring("hip", 200, "Tief nur mit langem Rücken", "Nur so tief, wie die Fersen unten und der Rücken lang bleiben.", { far: 44 }),
   ],
   "lh-kniebeuge": [
-    ring([170, 114], 0, "Ablagen richtig einhängen", "Die Querstange im Rack fängt die Hantel: knapp unter ihrem tiefsten Punkt einhängen, Ablegen vorher üben.", { r: 10, far: 48 }),
+    ring([170, 114], 0, "Ablagen richtig einstellen", "Links und rechts je eine, knapp unter dem tiefsten Punkt der Stange. Sie fangen die Hantel; Ablegen vorher üben.", { r: 10, far: 48 }),
     line(BACK, 235, "Bauch fest vor jeder Wdh.", "Tief einatmen und anspannen, nach dem schwersten Teil ausatmen.", { on: "hip", far: 36 }),
     ring("knee", 0, "Knie in Zehenrichtung", "Sie dürfen vor die Zehen, aber nicht nach innen fallen.", { far: 66 }),
     line([[125, 108], [125, 206]], 0, "Hantel über der Fußmitte", "Von der Seite gesehen bleibt die Stange die ganze Zeit senkrecht darüber.", { on: [125, 201], far: 82, dashed: true }),
