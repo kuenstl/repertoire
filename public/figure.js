@@ -1,7 +1,7 @@
 // One frame of the moving figure: a pose from scenes.js with the markers of the technique point from focus.js.
 // Pure functions that return SVG as text, used by the app (player.js) and by the video files (scripts/build-videos.mjs).
 import focus from "./focus.js";
-import { FLOOR, STYLE, floor, posed } from "./rig.js";
+import { COVERED, FLOOR, floor, posed } from "./rig.js";
 import scenes from "./scenes.js";
 
 export const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -69,7 +69,7 @@ function marker(m, j, colour, t, beside) {
 /** Figure, ground and markers of scene s of the timeline v, u seconds into it. clock: seconds that go on when a scene is repeated, for the steps of a walk. */
 export function stage(v, s, u, clock) {
   const { scale = 1, dx = 0 } = v, p = { d: track(s.d, u), e: track(s.e, u), w: (v.walks ?? 0) * clock, err: s.err };
-  const { art, joints } = posed(`${v.name} ${n(clock)} s`, () => s.view(p));
+  const { art, joints } = posed(`${v.name} ${n(clock)} s`, () => s.view(p), s.hide);
   let marks = "";
   const m = focus[v.name][s.cue];
   if (m) {
@@ -95,15 +95,17 @@ function endless(v, cue) {
   const hold = s.dur + 0.6, back = hold + 0.5 + 0.8 * Math.abs(last - first);
   return { ...s, d: [...s.d, [hold, last], [back, first]], dur: back + 0.3 };
 }
+/** Leaves out a far arm or leg only if the near one covers it during the whole scene. */
+export function settled(v, s) {
+  const hide = { arm: true, leg: true }, frames = Math.ceil(Math.max(s.dur, v.walks ? 4 : 0) * 20);
+  for (let k = 0; k <= frames; k++) {
+    const u = k / 20, { gaps } = posed(v.name, () => s.view({ d: track(s.d, Math.min(u, s.dur)), e: track(s.e, Math.min(u, s.dur)), w: (v.walks ?? 0) * u, err: s.err }));
+    for (const limb of ["arm", "leg"]) if (!(gaps[limb] < COVERED)) hide[limb] = false;
+  }
+  return { ...s, hide };
+}
 /** All endless scenes of an exercise: { whole, cues } on top of its timeline. */
 export function repeats(name) {
   const v = timeline(name);
-  return { ...v, whole: endless(v, null), cues: focus[name].map((_, i) => endless(v, i)) };
+  return { ...v, whole: settled(v, endless(v, null)), cues: focus[name].map((_, i) => settled(v, endless(v, i))) };
 }
-
-// Light, then dark: the video files use the light half only.
-const LIGHT = `.cue{fill:none;stroke-linecap:round;stroke-linejoin:round}.good{stroke:#15914a}.bad{stroke:#dc2626}.under{stroke:#f3f1ec}`
-  + `.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}text.scale{fill:#15803d}.span{fill:none;stroke:#15914a;stroke-width:2.5;stroke-linecap:round}.print{fill:#1d2128}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}`;
-const DARK = `.good,.span,.guide{stroke:#4ade80}.bad{stroke:#f87171}.under{stroke:#2b2f35}.inset{fill:#1f2226;stroke:#434951}text.scale{fill:#4ade80}.print{fill:#eceef1}`;
-export const FIGURE_LIGHT = STYLE.split("@media")[0] + LIGHT;
-export const FIGURE_STYLE = `${STYLE}${LIGHT}@media(prefers-color-scheme:dark){${DARK}}`;

@@ -13,6 +13,8 @@ export const warnings = [];
 let current = "";
 /** Joints of the pose drawn last; the focus overlay attaches its markers to them. */
 let joints = {};
+/** Side view: how far the far limbs are from the near ones, and which of them a moving figure leaves out ({ arm, leg }, null for a still one). */
+let gaps = {}, covered = null;
 
 /** Middle joint of a two-part limb; `bend` says which way the joint points, "none" = straight limb (slightly foreshortened if the target is near). */
 export function joint(from, to, a, b, bend) {
@@ -101,12 +103,14 @@ export function leg(cls, hip, o, pre) {
 }
 
 /**
- * Side view. hip + torso angle place the body; near limbs are dark, far limbs grey.
+ * Side view. hip + torso angle place the body; near limbs are dark, far limbs paler.
  * bar = centre of the load: has to hang or rest in a vertical line over the middle of the feet, otherwise the figure would tip over.
+ * disc = a barbell plate on the back or the hip, drawn behind the body so that head and hands stay visible.
+ * A far limb that almost coincides with the near one is left out: it would only be a grey sliver. work: a far leg that carries the weight is as dark as the near one.
  * between = drawn behind the near arm, in front of the body (e.g. a barbell the hand holds).
  * curve bends the back upwards on the canvas (a trunk that leans or lies), bow towards the front of the body (a trunk that stands).
  */
-export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", face = 1, bar }) {
+export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", disc = "", face = 1, bar }) {
   const shoulder = at(hip, torso, LEN.torso);
   const headAt = at(shoulder, head ?? torso, LEN.neck);
   const centre = [(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], bent = (k) => at(at(centre, 90, curve * k), torso - 90 * face, bow * k);
@@ -117,7 +121,11 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
     : shape("ink", capsule(hip, shoulder, 10, 11.5));
   const headSvg = `<circle class="ink${headOverArm ? " halo" : ""}" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>`;
   const near = nearArm ? arm("ink halo", shoulder, nearArm, "") : "";
-  const svgOut = (farArm ? arm("far", shoulder, farArm, "far ") : "") + (farLeg ? leg("far", hip, farLeg, "far ") : "") + (nearLeg ? leg("ink halo", hip, nearLeg, "") : "")
+  const nearLimb = nearLeg ? leg("ink halo", hip, nearLeg, "") : "", farLimb = farLeg ? leg(farLeg.work ? "ink halo" : "far", hip, farLeg, "far ") : "", farther = farArm ? arm("far", shoulder, farArm, "far ") : "";
+  const gap = (one, two, ...names) => (one && two && !one.toViewer === !two.toViewer ? Math.max(...names.map((k) => dist(joints[k], joints["far " + k]))) : Infinity);
+  gaps = { arm: gap(nearArm, farArm, "elbow", "hand"), leg: gap(nearLeg, farLeg, "knee", "ankle") };
+  const hidden = covered ?? { arm: gaps.arm < COVERED, leg: gaps.leg < COVERED };
+  const svgOut = disc + (hidden.arm ? "" : farther) + (hidden.leg ? "" : farLimb) + nearLimb
     + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
   for (const pre of ["", "far "]) {
     const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
@@ -180,12 +188,12 @@ export const rackBack = {
 export const kettlebell = ([x, y], angle = -90) =>
   `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-angle - 90)})"><path class="handle" d="M-8 12L-7 3Q-6 0 -3 0H3Q6 0 7 3L8 12"/><circle class="load" cx="0" cy="20" r="13"/></g>`;
 /** Resistance band through the given points. */
-export const band = (...points) => `<path class="handle" d="M${points.map(P).join("L")}"/>`;
+export const band = (...points) => { const d = `M${points.map(P).join("L")}`; return `<path class="handle rubber" d="${d}"/><path class="rubber in" d="${d}"/>`; };
 /** Limb of the front view that lies in front of the body: shoulder, elbow, hand. */
 export const inFront = (...points) => `<path class="safety cased" style="stroke-width:17;stroke-linejoin:round" d="M${points.map(P).join("L")}"/><path class="spine" style="stroke-width:12;stroke-linejoin:round" d="M${points.map(P).join("L")}"/>`;
-/** Weight plate. The hands grip the bar between the plates, so draw it after the figure; the hand shows through. */
+/** Weight plate: `disc` of the side view, or drawn after the figure when it hangs from the hands. */
 export const plate = ([x, y], r = 26) =>
-  `<circle class="plate through" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
+  `<circle class="plate" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
 
 // ---------- motion ----------
 const tip = ([x, y], angle) => { const a = at([x, y], angle + 142, 11), b = at([x, y], angle - 142, 11); return `M${P(a)}L${P([x, y])}L${P(b)}`; };
@@ -201,17 +209,27 @@ export function swing(from, ctrl, to, { both = false, dashed = false } = {}) {
 export const word = ([x, y], s, size = 24) => `<text x="${x}" y="${y}" font-size="${size}">${s}</text>`;
 export const tick = (d) => `<path class="move thin" d="${d}"/>`;
 
-// Colours live in the file, tile included, so a pictogram stays readable even where an <img> ignores dark mode.
-export const STYLE = `.t{fill:#f3f1ec}.ink,.round,.spine{fill:#1d2128}.halo{stroke:#f3f1ec;stroke-width:5;paint-order:stroke}.round{stroke:#1d2128;stroke-width:16;stroke-linejoin:round}`
-  + `.spine{fill:none;stroke:#1d2128;stroke-width:21;stroke-linecap:round}.far{fill:#a9aba9}.line,.wall,.leg{fill:none;stroke:#bdbab2;stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:#8f8c84;stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}.cased{stroke:#f3f1ec;stroke-width:12}.beyond{opacity:.6}.arms{fill:#8f8c84}.top{fill:#a8a59c}`
-  + `.gear{fill:#d9d6ce;stroke:#bdbab2;stroke-width:2.5}.load{fill:#c2410c}.handle{fill:none;stroke:#c2410c;stroke-width:5}.plate{fill:#fbe3d6;stroke:#c2410c;stroke-width:5}.through{fill-opacity:.7}`
-  + `.move{fill:none;stroke:#c2410c;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:#c2410c;font-family:system-ui,sans-serif;font-weight:700;text-anchor:middle}`
-  + `@media(prefers-color-scheme:dark){.t{fill:#2b2f35}.ink,.round{fill:#eceef1}.round,.spine{stroke:#eceef1}.halo{stroke:#2b2f35}.far{fill:#808893}.line,.wall,.leg,.gear{stroke:#5d646e}.gear{fill:#434951}.safety{stroke:#9aa1ab}.cased{stroke:#2b2f35}.arms{fill:#9aa1ab}.top{fill:#7d848e}`
-  + `.load,text{fill:#f08a4b}.handle,.plate,.move{stroke:#f08a4b}.plate{fill:#59402f}}`;
+// ---------- colours ----------
+const INK = "#0e0e10", WHITE = "#ffffff", RED = "#c8102e";
+/** `share` of colour b in colour a, both "#rrggbb". */
+const mix = (a, b, share) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - share) + parseInt(b.slice(i, i + 2), 16) * share).toString(16).padStart(2, "0")).join("");
+/** Colours of a figure in `ink` with equipment in `load` on a plain ground. */
+const palette = (ground, ink = INK, load = WHITE) => ({ ground, ink, load, far: mix(ground, ink, 0.42), line: mix(ground, ink, 0.7), gear: mix(ground, ink, 0.14), steel: mix(ground, ink, 0.55) });
+/** Every unit has its colour; silver is for what belongs to none. The app paints its fields with the same ones. */
+export const FIELDS = { A: "#4bb1f5", B: "#5fc873", C: "#ffc21a", C_home: "#c9ced6", none: "#c9ced6" };
+export const onField = (unit) => palette(FIELDS[unit] ?? FIELDS.none);
+export const PAPER = palette("#ffffff"), NIGHT = palette("#0e0e10", "#f4f4f6", "#0e0e10");
 
-const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:#15914a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.edge{stroke:#f3f1ec;stroke-width:8}.plumb{stroke-width:4;stroke-linecap:butt;stroke-dasharray:7 4}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}.badge{fill:#15803d;stroke:#f3f1ec;stroke-width:3}`
-  + `text.num{display:inline;fill:#fff}.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}text.scale{display:inline;fill:#15803d}.span{fill:none;stroke:#15914a;stroke-width:2.5;stroke-linecap:round}.print{fill:#1d2128}`
-  + `@media(prefers-color-scheme:dark){.mark,.guide,.span{stroke:#4ade80}text.scale{fill:#4ade80}.edge{stroke:#2b2f35}.badge{fill:#4ade80;stroke:#2b2f35}text.num{fill:#0c2415}.inset{fill:#1f2226;stroke:#434951}.print{fill:#eceef1}}`;
+/** The variables are for what scenes.js strokes itself. */
+const figure = ({ ground, ink, load, far, line, gear, steel }) => `svg{--f-ground:${ground};--f-ink:${ink};--f-far:${far}}.ink,.round,.spine{fill:${ink}}.halo{stroke:${ground};stroke-width:5;paint-order:stroke}.round{stroke:${ink};stroke-width:16;stroke-linejoin:round}`
+  + `.spine{fill:none;stroke:${ink};stroke-width:21;stroke-linecap:round}.far{fill:${far}}.line,.wall,.leg{fill:none;stroke:${line};stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:${steel};stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}.cased{stroke:${ground};stroke-width:12}.beyond{opacity:.6}.arms{fill:${steel}}.top{fill:${line}}`
+  + `.gear{fill:${gear};stroke:${line};stroke-width:3}.load{fill:${load};stroke:${ink};stroke-width:4;stroke-linejoin:round}.handle{fill:none;stroke:${ink};stroke-width:5}.rubber{stroke-width:8;stroke-linejoin:round}.in{fill:none;stroke:${load};stroke-width:3.5}.plate{fill:${load};stroke:${ink};stroke-width:5}`
+  + `.move{fill:none;stroke:${ink};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:${ink};font-family:"Schibsted Grotesk",system-ui,sans-serif;font-weight:700;text-anchor:middle}`
+  + `.inset{fill:${WHITE};stroke:${INK};stroke-width:2}text.scale{fill:${INK}}.span{fill:none;stroke:${INK};stroke-width:2.5;stroke-linecap:round}.guide{fill:none;stroke:${INK};stroke-width:2;stroke-dasharray:4 4}.print{fill:${INK}}`;
+/** Technique points are white with a dark edge, mistakes red with a white one: both show on the body and on every field. */
+export const figureStyle = (colours) => `${figure(colours)}.cue{fill:none;stroke-linecap:round;stroke-linejoin:round}.good{stroke:${WHITE}}.good .under{stroke:${INK}}.bad{stroke:${RED}}.bad .under{stroke:${WHITE}}`;
+const FOCUS_STYLE = `.move,text{display:none}.mark{fill:none;stroke:${WHITE};stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}.lead{stroke-width:3}.edge{stroke:${INK};stroke-width:8.5}.lead.edge{stroke-width:7}.plumb{stroke-width:4;stroke-linecap:butt;stroke-dasharray:7 4}.badge{fill:${INK}}`
+  + `text.num{display:inline;fill:${WHITE}}text.scale{display:inline}`;
 
 const badge = ([x, y], i) => `<circle class="badge" cx="${n(x)}" cy="${n(y)}" r="13"/><text class="num" x="${n(x)}" y="${n(y + 5.8)}" font-size="16">${i}</text>`;
 
@@ -225,12 +243,17 @@ export function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
     + `<path class="guide" d="M${cx - 21} 36V84M${cx + 21} 36V84"/><path class="span" d="M${cx - 21} 31H${cx + 21}M${cx - 21} 27V35M${cx + 21} 27V35"/>${print(-1)}${print(1)}</g>`;
 }
 
-/** A pose with the joints it was drawn from, for the moving figure. */
-export function posed(name, draw) {
+/** A far limb closer than this to the near one is covered by it. */
+export const COVERED = 15;
+/** A pose with the joints it was drawn from, for the moving figure. hide: far limbs to leave out, decided for a whole scene, so that none blinks. */
+export function posed(name, draw, hide = null) {
   current = name;
   joints = {};
-  const art = draw();
-  return { art, joints };
+  gaps = {};
+  covered = hide;
+  let art;
+  try { art = draw(); } finally { covered = null; }
+  return { art, joints, gaps };
 }
 
 /** One numbered marker: a ring on a joint, a line through joints, or an inset seen from above. */
@@ -245,11 +268,13 @@ function mark(m, i, pt, placed) {
     const anchor = m.line ? (m.on ? pt(m.on) : pts[Math.floor(pts.length / 2)]) : pts[0];
     const r = m.line ? 0 : (m.r ?? 13);
     spot = away(anchor, m.dir, m.far ?? 40);
-    svgOut = `<path class="mark lead" d="M${P(at(anchor, m.dir, r))}L${P(spot)}"/>`
-      + (m.line ? (m.dashed ? `<path class="mark edge" d="M${pts.map(P).join("L")}"/>` : "") + `<path class="mark${m.dashed ? " plumb" : ""}" d="M${pts.map(P).join("L")}"/>` : `<circle class="mark" cx="${n(anchor[0])}" cy="${n(anchor[1])}" r="${r}"/>`);
+    const twice = (d, cls = "") => `<path class="mark edge${cls}" d="${d}"/><path class="mark${cls}" d="${d}"/>`; // with its edge
+    const ring = `M${P([anchor[0] - r, anchor[1]])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+    svgOut = twice(`M${P(at(anchor, m.dir, r))}L${P(spot)}`, " lead")
+      + (m.dashed ? `<path class="mark edge" d="M${pts.map(P).join("L")}"/><path class="mark plumb" d="M${pts.map(P).join("L")}"/>` : twice(m.line ? `M${pts.map(P).join("L")}` : ring));
     if (m.push !== undefined) { // direction in which the marked part should work
       const a = at(anchor, m.push, r + 5), b = at(anchor, m.push, r + 27);
-      svgOut += `<path class="mark" d="M${P(a)}L${P(b)}${tip(b, m.push)}"/>`;
+      svgOut += twice(`M${P(a)}L${P(b)}${tip(b, m.push)}`);
     }
   }
   for (const q of placed) if (dist(q, spot) < 27) warnings.push(`${current}: markers ${i} and ${placed.indexOf(q) + 1} overlap`);
@@ -257,8 +282,11 @@ function mark(m, i, pt, placed) {
   return [svgOut, badge(spot, i)];
 }
 
-/** scale / dx / dy fit a pose into the tile; scaling keeps the floor line in place. With focus: the technique view; draw gets true then. */
-export function svg(name, draw, focus) {
+/**
+ * scale / dx / dy fit a pose into the picture; scaling keeps the floor line in place. With focus: all technique points at a glance; draw gets true then.
+ * Without colours it is a file for an <img> on the page itself, which follows dark mode.
+ */
+export function svg(name, draw, { focus, colours } = {}) {
   current = name;
   joints = {};
   const { art, scale = 1, dx = 0, dy = 0 } = draw(Boolean(focus));
@@ -274,5 +302,7 @@ export function svg(name, draw, focus) {
     const placed = [], parts = focus.map((m, i) => mark(m, i + 1, pt, placed));
     overlay = parts.map((p) => p[0]).join("") + parts.map((p) => p[1]).join("");
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><style>${STYLE}${focus ? FOCUS_STYLE : ""}</style><rect class="t" width="240" height="240"/>${g}${overlay}</svg>\n`;
+  const look = colours ? figure(colours) : `${figure(PAPER)}@media(prefers-color-scheme:dark){${figure(NIGHT)}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><style>${look}${focus ? FOCUS_STYLE : ""}</style>${g}${overlay}</svg>
+`;
 }

@@ -5,6 +5,8 @@ import muscles, { groups, shortGroups } from "./muscles.js";
 import { PHASE_NAMES, weekHint } from "./rules.js";
 import { add, current, forget, pastSession, realId, sync, waiting } from "./store.js";
 import { createPlayer } from "./player.js";
+import poses from "./poses.js";
+import { FIELDS, onField, svg } from "./rig.js";
 import scenes from "./scenes.js";
 
 const $app = document.getElementById("app"), $status = document.getElementById("status"), $net = document.getElementById("net"), $return = document.getElementById("return");
@@ -135,25 +137,35 @@ function apply(data) {
 const img = (it, cls) => (it.image ? `<img class="${cls}" src="/img/${esc(it.image)}" alt="" loading="lazy" width="144" height="144">` : `<span class="${cls} noimg">${icon("dumbbell")}</span>`);
 /** Name of the pictogram: the key of everything that is written or generated per exercise (focus, scenes, advice, muscles). */
 const key = (it) => String(it.image ?? "").replace(/\.svg$/, "");
+/** The unit whose colour is on screen; none on the pages that belong to no unit. */
+const unitOnScreen = () => (ui.page === "plan" ? planAt().unit : ui.page === "exercises" ? "none" : (ui.past ?? state.active_session ?? (ui.finished && { unit: counts(ui.finished).open ? "none" : ui.finished.unit }))?.unit ?? ui.unit); // a unit left early ends without its colour
+/** A generated figure, drawn for the colour it stands on, as the address of an <img>; with all its technique points if asked for. */
+const figureUrl = (name, unit, all) => `data:image/svg+xml,${encodeURIComponent(svg(name, poses[name], { colours: onField(unit), focus: all && focus[name] }))}`;
+/** The large figure in the coloured head of a page. */
+/** Large and in the colour of the unit. Whoever hangs from a bar reaches below the floor line, where the picture is cut otherwise. */
+const hero = (it, unit) => (poses[key(it)] ? `<img class="hero ${/^(klimmzug|dead-hang)/.test(key(it)) ? "hangs" : ""}" src="${figureUrl(key(it), unit)}" alt="" width="240" height="240">` : img(it, "hero"));
 /** Numbered technique points for the item's pictogram, if there are any. */
 const points = (it) => focus[key(it)];
 /** Attributes of a button that opens the technique view. */
 const opens = (it) => `data-technique="${esc(key(it))}" data-title="${esc(it.name)}"`;
-/** Pictogram that opens the technique view. */
-const picto = (it, cls) => (points(it) ? `<button type="button" class="picto" ${opens(it)} aria-label="${esc(it.name)}: worauf achten">${img(it, cls)}</button>` : img(it, cls));
 const dose = (it, sets = it.sets) => (sets ? `${sets} × ${esc(it.reps)}` : esc(it.reps ?? ""));
+/** The same, large: "/ Seite" is not a number and stays small. */
+const bigDose = (it, sets) => { const text = dose(it, sets); return `<b class="${text.replace(" / Seite", "").length > 7 ? "long" : ""}">${text.replace(" / Seite", " <small>/ Seite</small>")}</b>`; };
+const repsList = (reps) => esc(reps).replace(/\s*,\s*/g, " / ");
 const weightText = (it, w) => (w === null || w === undefined ? null : `${it.per_hand ? "2 × " : ""}${kg(w)} kg`);
 /** "0" is the card's number for what comes before the main exercises. */
 const number = (it) => (it.label === "0" ? "Vorab" : `Übung ${esc(it.label)}`);
-const label = (it) => `<span class="label">${it.label === "0" ? "" : esc(it.label)}</span>`;
+/** The card's number in front of the name: 3a and 3b are done in turns. */
+const label = (it) => (it.label === "0" ? "" : `<span class="label">${esc(it.label)}</span> `);
+const before = (it) => (it.label === "0" ? "Vorab, " : "");
 const ABBR = { LH: "Langhantel", KH: "Kurzhantel", KB: "Kettlebell", BWS: "Brustwirbelsäule", RDL: "Rumänisches Kreuzheben" };
 /** Abbreviations used in a text, written out. */
 const abbr = (text) => Object.entries(ABBR).filter(([a]) => new RegExp(`(^|[^A-Za-zÄÖÜäöü])${a}(?![A-Za-zÄÖÜäöü])`).test(text)).map(([a, full]) => `${a} = ${full}`).join(", ");
 const unitShort = (unit) => esc(unit.replace("_home", " zuhause"));
 
 /** List row of a plan item that opens the technique view as a whole. Without a known pictogram that view still has what the plan says. */
-const techRow = (it, inner) => `<li><button type="button" class="rowbtn" data-item="${it.id}" aria-haspopup="dialog">${inner}<span class="sr-only">, worauf achten</span>${icon("right")}</button></li>`;
-const rowText = (it, meta) => `<span class="grow"><span class="name">${esc(it.name)}</span><br><span class="meta">${meta}</span></span>`;
+const techRow = (it, inner) => `<li><button type="button" class="rowbtn" data-item="${it.id}" aria-haspopup="dialog">${inner}<span class="sr-only">, worauf achten</span></button></li>`;
+const rowText = (it, meta) => `<span class="grow"><span class="name">${it.label ? label(it) : ""}${esc(it.name)}</span><br><span class="meta">${meta}</span></span>`;
 /** "Körpergewicht" with the note "ab W3 2 × 6 kg": the target changes within the phase. Without a week both are named. */
 function targetText(it, week) {
   const [, from, later] = /^ab W(\d+) (.+)$/.exec(it.note ?? "") ?? [];
@@ -162,13 +174,12 @@ function targetText(it, week) {
 }
 /** At home the note is what makes an exercise harder from phase to phase ("3 s ab"); "normal" says nothing. */
 const variant = (it) => (it.note && it.note !== "normal" ? it.note : "");
-/** What to do in ink, everything about the weight below it. */
+/** Left what to do and the target, right the last weight. */
 function itemRow(it, sets, week) {
   const target = targetText(it, week), amount = [dose(it, sets), it.unit === "C_home" && esc(variant(it))].filter(Boolean).join(", ");
-  const parts = [it.label === "0" && "Vorab", target !== "Körpergewicht" && esc(/^\d/.test(target) ? `Ziel ${target}` : target),
-    it.current_weight !== null && it.phase === state.phase && `zuletzt ${weightText(it, it.current_weight)}`].filter(Boolean);
-  return techRow(it, `${label(it)}${img(it, "thumb")}<span class="grow"><span class="name">${esc(it.name)}</span> <span class="amount">${amount}</span>
-    ${parts.length ? `<span class="meta parts"><span>${parts.map((t) => `<span>${t}</span>`).join(" ")}</span></span>` : ""}</span>`);
+  const aim = target === "Körpergewicht" ? "" : esc(/^\d/.test(target) ? `Ziel ${target}` : target), last = it.current_weight !== null && it.phase === state.phase;
+  return techRow(it, `${img(it, "thumb")}<span class="grow"><span class="name">${label(it)}${esc(it.name)}</span> <span class="amount">${before(it)}${amount}</span>
+    ${aim ? `<span class="meta">${aim}</span>` : ""}</span>${last ? `<span class="right"><b>${weightText(it, it.current_weight)}</b> <span class="meta">zuletzt</span></span>` : ""}`);
 }
 /** Part that can be unfolded and stays that way. */
 const fold = (id, title, body) => `<details data-fold="${id}" ${ui.open.has(id) ? "open" : ""}><summary>${title}</summary>${body}</details>`;
@@ -181,12 +192,12 @@ function checklist(unit, on, session) {
   const fits = (it) => { const [, from, day] = /^ab Phase (\d)(?:, nur an Tag (\w))?/.exec(it.note ?? "") ?? []; return !from || (on.phase >= Number(from) && (!day || day === on.unit)); };
   const rows = plan.items.filter((p) => p.phase === 0 && p.unit === unit && !own(p) && fits(p));
   return fold(unit, `<h2>${CHECKLISTS[unit]}</h2>`, `<ul class="list">${rows.map((it) =>
-    techRow(it, `${img(it, "thumb")}${rowText(it, `<b>${esc(it.reps)}</b> · ${esc(it.cue)}`)}`)).join("")}</ul>
+    techRow(it, `${img(it, "thumb")}${rowText(it, `<b>${esc(it.reps)}</b> ${esc(it.cue)}`)}`)).join("")}</ul>
     ${unit !== "warmup" ? "" : session ? `<p class="small muted">Die Aufwärmsätze mit Gewicht stehen bei der ersten Hauptübung.</p>`
       : `<p class="small muted">Dann Aufwärmsätze vor der ersten Hauptübung: leer × 8 → 50 % × 6 → 70 % × 4 → 85 % × 2. Vor der zweiten reichen 1–2.</p>`}`);
 }
 const demoNote = () => (state.account.demo ? `<p class="hint"><b>Demo mit Beispieldaten.</b> Alles ausprobieren ist erlaubt: Einträge sehen alle Besucher, und jede Nacht wird zurückgesetzt.</p>` : "");
-const accountLine = () => (state.account.email ? `<p class="muted small account">Angemeldet als ${esc(state.account.email)} · <a href="/cdn-cgi/access/logout" data-logout>Abmelden</a></p>` : "");
+const accountLine = () => (state.account.email ? `<p class="muted small account">Angemeldet als ${esc(state.account.email)}. <a href="/cdn-cgi/access/logout" data-logout>Abmelden</a></p>` : "");
 /** Installing: Android and desktop browsers offer it to the page, on the iPhone it is in the share menu. */
 const installLine = () => (installed ? "" : ui.install ? `<button type="button" class="btn install" data-install>App installieren</button>`
   : navigator.standalone === false ? `<p class="muted small install">Als App installieren: im Browser auf Teilen, dann „Zum Home-Bildschirm“.</p>` : "");
@@ -227,7 +238,7 @@ const repsText = (reps) => (Array.isArray(reps) ? reps.filter((n) => n !== null)
 /** Reserve that can be counted; "explosiv" is none and belongs to the notes. */
 const hasRir = (it) => /\d/.test(it.rir ?? "");
 const RIR_TEXT = "RIR heißt „Reps in Reserve“: So viele saubere Wiederholungen wären am Ende des Satzes noch gegangen.";
-const rirButton = () => `<button type="button" class="explain" data-toggle="rir" aria-expanded="${ui.open.has("rir")}">Reserve (RIR) ${icon("info")}</button>`;
+const rirButton = (text = "Reserve (RIR)") => `<button type="button" class="explain" data-toggle="rir" aria-label="Reserve (RIR) erklären" aria-expanded="${ui.open.has("rir")}">${text} ${icon("info")}</button>`;
 const isMain = (it) => it.label !== "0" && it.target_min !== null;
 /** Warm-up sets before the first main exercise, rounded to weights that exist. */
 function rampSets(it, working) {
@@ -255,9 +266,11 @@ function goUp(s, it) {
 function lastLine(s, it) {
   if (!it.last) return `<p class="last muted">Noch kein Eintrag.${it.target_min ? " Vorgeschlagen ist das untere Ende des Ziels: lieber leicht beginnen." : ""}</p>`;
   const { date, weight_kg, reps, rir } = it.last;
-  const what = [weightText(it, weight_kg), reps && esc(reps), rir && `RIR ${esc(rir)}`].filter(Boolean).map((x) => `<span class="nowrap">${x}</span>`).join(" · ");
-  return `<p class="last"><span class="muted">Zuletzt am ${esc(dateDe(date).replace(/^\S+ /, ""))}:</span> <b>${what || "erledigt"}</b></p>
-    ${goUp(s, it) ? `<p class="hint">Alle Sätze am oberen Ende geschafft. Heute ${kg(it.step_kg)} kg mehr?</p>` : ""}`;
+  const what = [weightText(it, weight_kg), reps && repsList(reps), rir && `RIR ${esc(rir)}`].filter(Boolean).map((x, i) => `<${i ? "span" : "b"} class="nowrap">${x}</${i ? "span" : "b"}>`).join(", ");
+  const more = goUp(s, it) && !it.log ? weight_kg + it.step_kg : null, on = more !== null && entry(s, it).weight === kg(more);
+  return `<p class="last"><span class="muted">Zuletzt am ${esc(dateDe(date).replace(/^\S+ /, ""))}</span> ${what || "erledigt"}</p>
+    ${more ? `<div class="row up"><p class="grow">Alle Sätze am oberen Ende geschafft. Heute ${kg(it.step_kg)} kg mehr?</p>
+      <button type="button" class="btn small ${on ? "on" : ""}" data-up="${kg(on ? weight_kg : more)}" data-focus="up" aria-pressed="${on}">${on ? icon("check") : ""}+${kg(it.step_kg)} kg</button></div>` : ""}`;
 }
 
 // ---------- rest between sets ----------
@@ -270,36 +283,39 @@ function startRest(it) {
 }
 function stopRest() { rest = null; store.set("rest", null); }
 function restHtml() {
-  return `<div class="rest" data-rest hidden><span role="timer"><b data-clock></b> <span data-rest-text></span></span>
+  return `<div class="rest" data-rest hidden><i data-rest-fill></i><span role="timer"><b data-clock></b> <span data-rest-text></span></span>
     <button type="button" class="iconbtn" data-rest-stop aria-label="Pausenuhr ausblenden">${icon("close")}</button></div>`;
 }
+const clockText = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+/** Counts down to the shortest rest the plan gives, then says that it is over and for how long. */
 function tick() {
   const sec = rest ? Math.max(0, Math.floor((Date.now() - rest.since) / 1000)) : 0;
   if (rest && sec > rest.max + 600) stopRest(); // forgotten
-  const box = $app.querySelector("[data-rest]"), clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`, ready = rest && sec >= rest.min;
+  const box = $app.querySelector("[data-rest]"), ready = rest && sec >= rest.min;
   if (rest && !rest.told && ready) {
     rest.told = true;
     store.set("rest", rest);
     if (sec < rest.min + 5) { navigator.vibrate?.(200); say("Pause vorbei."); }
   }
   const back = $return.querySelector("[data-back-rest]");
-  if (back) { back.textContent = rest ? `· Pause ${clock}${ready ? ", bereit" : ""}` : ""; back.classList.toggle("ready", !!ready); }
+  if (back) { back.textContent = !rest ? "" : ready ? "bereit" : `Pause ${clockText(rest.min - sec)}`; back.classList.toggle("ready", !!ready); }
   if (!box) return;
   box.hidden = !rest;
   if (!rest) return;
   box.classList.toggle("ready", ready);
-  box.querySelector("[data-clock]").textContent = clock;
-  box.querySelector("[data-rest-text]").textContent = ready ? `bereit (Pause ${rest.text})` : `von ${rest.text} Pause`;
+  box.querySelector("[data-clock]").textContent = ready ? "Bereit" : clockText(rest.min - sec);
+  box.querySelector("[data-rest-fill]").style.transform = `scaleX(${Math.min(1, sec / rest.min)})`;
+  box.querySelector("[data-rest-text]").textContent = ready ? `nach ${clockText(sec)}` : `Pause, ${rest.text}`;
 }
 setInterval(tick, 1000);
 
 // ---------- Heute ----------
 /** The way to the plan and to all exercises: at hand, but below what is done today. */
-const lookUp = () => `<nav aria-label="Nachschlagen"><h2>Nachschlagen</h2><div class="card"><ul class="list">${[["plan", "12-Wochen-Plan", "Alle Phasen und Einheiten"], ["exercises", `Alle Übungen (${exercises.length})`, "Nach Muskelgruppe, mit Bewegung und Technik"]]
-  .map(([page, title, meta]) => `<li><button type="button" class="rowbtn" data-page="${page}"><span class="grow"><span class="name">${title}</span><br><span class="meta">${meta}</span></span>${icon("right")}</button></li>`).join("")}</ul></div></nav>`;
+const lookUp = () => `<nav aria-label="Nachschlagen"><h2>Nachschlagen</h2><ul class="list">${[["plan", "12-Wochen-Plan", "Alle Phasen und Einheiten"], ["exercises", `Alle Übungen (${exercises.length})`, "Nach Muskelgruppe, mit Bewegung und Technik"]]
+  .map(([page, title, meta]) => `<li><button type="button" class="rowbtn" data-page="${page}"><span class="grow"><span class="name">${title}</span><br><span class="meta">${meta}</span></span>${icon("right")}</button></li>`).join("")}</ul></nav>`;
 function sessionRow(s) {
-  return `<li><button type="button" class="rowbtn" data-past="${s.id}"><span class="grow"><span class="name">${esc(dateDe(s.date))} · ${unitShort(s.unit)}</span><br>
-    <span class="meta">${String(ui.asked?.id) === String(s.id) ? "Lädt …" : `Woche ${s.week} · ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? " · läuft" : ""}`}</span></span>${icon("right")}</button></li>`;
+  return `<li><button type="button" class="rowbtn" data-past="${s.id}"><span class="grow"><span class="name">Einheit ${unitShort(s.unit)}, ${esc(dateDe(s.date))}</span><br>
+    <span class="meta">${String(ui.asked?.id) === String(s.id) ? "Lädt …" : `Woche ${s.week}, ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? ", läuft" : ""}`}</span></span>${icon("right")}</button></li>`;
 }
 /** Both variants of C count as the same unit. */
 const doneBase = () => new Set(state.done_units.map((u) => u.replace("_home", "")));
@@ -310,12 +326,15 @@ function weekControl() {
       <button class="iconbtn" data-pick="${w - 1}" data-focus="week-" aria-label="Eine Woche zurück" ${w <= 1 ? "disabled" : ""}>${icon("minus")}</button><button class="iconbtn" data-pick="${w + 1}" data-focus="week+" aria-label="Eine Woche vor" ${w >= 12 ? "disabled" : ""}>${icon("plus")}</button></div>
     <button class="btn slim" data-week="${w}" data-focus="week" ${same ? "disabled" : ""}>${same ? "Aktuelle Woche" : `Woche ${w} übernehmen`}</button></div>`;
 }
-/** The four units, each with its first loaded exercise, so that the letter means something. */
-function unitTile(u, done, suggested) {
-  const lead = plan.items.find((p) => p.phase === state.phase && p.unit === u.id && isMain(p)), finished = done.has(u.id.replace("_home", ""));
-  return `<button class="unitbtn ${u.id === ui.unit ? "on" : ""}" data-unit="${u.id}" aria-pressed="${u.id === ui.unit}"><span class="row"><b class="grow">${esc(u.name.replace("Einheit ", ""))}</b>${finished
-    ? `<span class="tick">${icon("check")}<span class="sr-only">diese Woche erledigt</span></span>` : u.id === suggested ? '<span class="due">dran</span>' : ""}</span>
-    <span class="small">${lead ? esc(lead.name) : "Körpergewicht"}</span></button>`;
+/** The one way to pick a unit, on Heute and in the plan. */
+const seg = (name, cls, buttons) => `<div class="seg ${cls}" role="group" aria-label="${name}">${buttons.join("")}</div>`;
+const segButton = (data, on, title, mark) => `<button type="button" ${data} class="${on ? "on" : ""}" aria-pressed="${on}"><span>${title}</span> <small>${mark}</small></button>`;
+const unitSeg = (data, unit, running, cls = "") => seg("Einheit", `units-seg ${cls}`, state.units.map((u) => segButton(`data-${data}="${u.id}"`, u.id === unit, esc(u.name.replace("Einheit ", "")), unitMark(u.id, running))));
+/** Second line of a unit's button: done and next only in the running phase, else the day. */
+function unitMark(u, running) {
+  if (running && doneBase().has(u.replace("_home", ""))) return `${icon("check")}<span class="sr-only">diese Woche erledigt</span>`;
+  if (running && u === state.suggested_unit) return "<b>dran</b>";
+  return u === "C_home" ? "statt C" : UNIT_DAY[u].slice(0, 2);
 }
 function unitLine(done, today) {
   const u = ui.unit, day = (new Date(state.today + "T12:00:00").getDay() + 6) % 7;
@@ -330,24 +349,26 @@ function viewToday() {
   const again = done.has(ui.unit.replace("_home", "")), name = esc(state.units.find((u) => u.id === ui.unit).name);
   const cut = items.some((it) => it.sets_today !== it.sets) ? " Die Sätze unten sind schon gekürzt." : "";
   const hint = over ? "Weiter geht es mit einem neuen Block und leicht höheren Startgewichten. Dafür „Woche ändern“ antippen und Woche 1 übernehmen." : state.hint;
-  const short = abbr(items.map((it) => it.name).join(" "));
-  return `${demoNote()}
-    <div class="row weekhead"><h1 tabindex="-1">${over ? "12 Wochen geschafft" : `Woche ${state.week} <span class="muted">/ 12</span>`}</h1>
-      <button class="link" data-weekctl aria-expanded="${ui.week !== null}">${ui.week !== null ? "Abbrechen" : "Woche ändern"}</button></div>
-    <p class="muted">Phase ${state.phase}: ${esc(state.phase_name)} · ${dateDe(state.today)}</p>
+  const short = abbr(items.map((it) => it.name).join(" ")), lead = items.find(isMain) ?? items[0];
+  return `<header class="field lead">
+      <div class="row top"><p class="grow"><b>Woche ${state.week} / 12</b> <span class="nowrap">${esc(state.phase_name)}</span></p>
+        <button class="link" data-weekctl aria-expanded="${ui.week !== null}">${ui.week !== null ? "Abbrechen" : "Woche ändern"}</button></div>
+      <h1 class="${over || name.length > 9 ? "" : "giant"}" tabindex="-1">${over ? "12 Wochen geschafft" : name}</h1>
+      <p class="sub">${items.length} Übungen. ${unitLine(done, today)}</p>
+      ${lead ? `<div class="pose">${hero(lead, ui.unit)}</div>` : ""}
+    </header>
     ${ui.week !== null ? weekControl() : ""}
+    ${unitSeg("unit", ui.unit, true)}
+    ${complete ? `<p class="hint"><b>Alle 3 Einheiten dieser Woche erledigt.</b> ${over ? "" : state.week === 12 ? "Das war die letzte Woche des Plans." : `Weiter am ${UNIT_DAY[next]} mit Einheit ${next}.`}</p>`
+      : `<p class="muted small">${today ? `Heute schon trainiert: Einheit ${unitShort(today.unit)}. ` : ""}${done.size} von 3 Einheiten diese Woche erledigt.</p>`}
     ${hint ? `<p class="hint">${esc(hint)}${cut}</p>` : ""}
     ${state.recent_sessions.length ? "" : `<p class="hint">Drei Einheiten pro Woche: A am Dienstag, B am Donnerstag, C am Sonntag. Jede beginnt mit dem Aufwärmen. Eine Übung antippen zeigt, worauf du achten sollst. Der ganze Plan und alle Übungen stehen weiter unten.</p>`}
-    ${complete ? `<p class="hint ok"><b>Alle 3 Einheiten dieser Woche erledigt.</b> ${over ? "" : state.week === 12 ? "Das war die letzte Woche des Plans." : `Weiter am ${UNIT_DAY[next]} mit Einheit ${next}.`}</p>`
-      : today ? `<p class="hint ok">Heute schon trainiert: Einheit ${unitShort(today.unit)}.</p>` : ""}
-    <h2>Einheit <span class="muted">· ${done.size} von 3 diese Woche erledigt</span></h2>
-    <div class="units" role="group" aria-label="Einheit">${state.units.map((u) => unitTile(u, done, next)).join("")}</div>
-    <p class="muted small">${unitLine(done, today)}</p>
-    <h2>${items.length} Übungen</h2>
-    <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.sets_today, state.week)).join("")}</ul></div>
+    ${demoNote()}
+    <h2 class="sr-only">Übungen</h2>
+    <ul class="list">${items.map((it) => itemRow(it, it.sets_today, state.week)).join("")}</ul>
     ${short ? `<p class="muted small">${short}</p>` : ""}
     ${lookUp()}
-    ${state.recent_sessions.length ? `<h2>Letzte Einheiten</h2><div class="card"><ul class="list">${state.recent_sessions.map(sessionRow).join("")}</ul></div>` : ""}
+    ${state.recent_sessions.length ? `<h2>Letzte Einheiten</h2><ul class="list">${state.recent_sessions.map(sessionRow).join("")}</ul>` : ""}
     ${installLine()}${accountLine()}
     <div class="bar startbar"><div data-error></div>
       <button class="btn ${today || again ? "" : "primary"}" data-start>${again ? `${name} nochmal starten` : today ? `Trotzdem ${name} starten` : `${name} starten`}</button></div>`;
@@ -355,11 +376,11 @@ function viewToday() {
 
 /** What was logged in a session; under the name it was logged for, even if the plan has changed since. */
 function loggedList(s) {
-  return `<div class="card"><ul class="list">${s.items.map((it) => {
+  return `<ul class="list">${s.items.map((it) => {
     const { log } = it, name = log && log.exercise_id !== it.exercise_id ? log.exercise_name : it.name;
-    const meta = !log ? "offen" : log.status === "skipped" ? "übersprungen" : [log.reps && esc(log.reps), log.rir && `RIR ${esc(log.rir)}`].filter(Boolean).join(" · ") || "erledigt";
-    return `<li>${label(it)}${rowText({ name }, meta)}<span class="right"><b>${(log?.status === "done" && weightText(it, log.weight_kg)) || ""}</b></span></li>`;
-  }).join("")}</ul></div>`;
+    const meta = !log ? "offen" : log.status === "skipped" ? "übersprungen" : [log.reps && repsList(log.reps), log.rir && `RIR ${esc(log.rir)}`].filter(Boolean).join(", ") || "erledigt";
+    return `<li class="${log?.status === "done" ? "" : "not"}">${rowText({ name, label: it.label }, `${before(it)}${meta}`)}<span class="right"><b>${(log?.status === "done" && weightText(it, log.weight_kg)) || ""}</b></span></li>`;
+  }).join("")}</ul>`;
 }
 const canReopen = (s) => s.status === "done" && !state.active_session && state.recent_sessions[0]?.id === realId(s.id);
 const counts = (s) => {
@@ -369,29 +390,30 @@ const counts = (s) => {
 const countText = ({ done, skipped, open }) => `${done} erledigt${skipped ? `, ${skipped} übersprungen` : ""}${open ? `, ${open} offen` : ""}`;
 
 function viewPast(s) {
-  return `<h1 tabindex="-1">${esc(s.unit_name)}</h1>
-    <p class="muted">${esc(dateDe(s.date))} · Woche ${s.week} · ${countText(counts(s))}</p>
+  return `<header class="field"><h1 tabindex="-1">${esc(s.unit_name)}</h1>
+      <p class="sub">${esc(dateDe(s.date))}, Woche ${s.week}. ${countText(counts(s))}.</p></header>
     ${s.note ? `<p>${esc(s.note)}</p>` : ""}
     ${loggedList(s)}
     <div data-error></div>
-    ${canReopen(s) ? `<button class="btn" data-reopen>Wieder öffnen und ändern</button>` : ""}`;
+    ${canReopen(s) ? `<div class="actions"><button class="btn" data-reopen>Wieder öffnen und ändern</button></div>` : ""}`;
 }
 
 /** Right after finishing: what was achieved and when it goes on. */
 function viewFinished(s) {
-  const minutes = Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000);
+  const minutes = Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000), c = counts(s);
   const up = s.items.filter((it) => it.log?.weight_kg && it.last?.weight_kg && it.log.weight_kg > it.last.weight_kg);
   const week = doneBase().size, next = state.suggested_unit;
   const due = UNIT_DUE[next], day = (new Date(state.today + "T12:00:00").getDay() + 6) % 7;
   const when = week >= 3 ? ` nächste Woche am ${UNIT_DAY[next]}` : due > day ? ` am ${UNIT_DAY[next]}` : "";
-  return `<h1 class="big" tabindex="-1">${esc(s.unit_name)} ${counts(s).open ? "abgeschlossen" : "geschafft"}</h1>
-    <p>${countText(counts(s))}${minutes >= 5 && minutes <= 240 ? ` in ${minutes} Minuten` : ""}.</p>
-    ${up.length ? `<h2>Mehr Gewicht als letztes Mal</h2><div class="card"><ul class="list">${up.map((it) =>
-      `<li>${rowText(it, `vorher ${weightText(it, it.last.weight_kg)}`)}<span class="right"><b>${weightText(it, it.log.weight_kg)}</b></span></li>`).join("")}</ul></div>` : ""}
-    <p class="hint">${week >= 3 ? "<b>Alle 3 Einheiten dieser Woche sind erledigt.</b>" : `<b>${week} von 3 Einheiten</b> diese Woche.`} Weiter geht es mit Einheit ${next}${when}.</p>
-    <div data-error></div>
-    <div class="actions"><button class="btn primary" data-back>Fertig</button>
-    ${canReopen(s) ? `<button class="btn" data-reopen>Wieder öffnen und ändern</button>` : ""}</div>`;
+  const facts = [[`${c.done} / ${s.items.length}`, "Übungen erledigt"], minutes >= 5 && minutes <= 240 && [minutes, "Minuten"], [`${week} / 3`, "Einheiten diese Woche"]].filter(Boolean);
+  return `<header class="field lead end"><h1 tabindex="-1">${esc(s.unit_name).replace(" ", "&nbsp;")} ${c.open ? "abgeschlossen" : "geschafft"}</h1>
+      <dl class="tally">${facts.map(([n, what]) => `<div><dt>${what}</dt><dd>${n}</dd></div>`).join("")}</dl></header>
+    ${c.done < s.items.length ? `<p>${countText(c)}.</p>` : ""}
+    ${up.length ? `<h2>Mehr Gewicht als letztes Mal</h2><ul class="list">${up.map((it) =>
+      `<li>${img(it, "thumb")}${rowText(it, `vorher ${weightText(it, it.last.weight_kg)}`)}<span class="right"><b>${weightText(it, it.log.weight_kg)}</b></span></li>`).join("")}</ul>` : ""}
+    <p class="hint">${week >= 3 ? "<b>Alle 3 Einheiten dieser Woche sind erledigt.</b> " : ""}Weiter geht es mit Einheit ${next}${when}.</p>
+    ${canReopen(s) ? `<div class="actions"><button class="btn" data-reopen>Wieder öffnen und ändern</button></div>` : ""}
+    <div class="bar startbar"><div data-error></div><button class="btn primary" data-back>Fertig</button></div>`;
 }
 
 // ---------- Training ----------
@@ -407,31 +429,38 @@ function viewOverview(s) {
   const c = counts(s), n = s.items.length;
   const earlier = state.recent_sessions.filter((x) => x.id !== s.id);
   const right = ({ log, ...it }) => (!log ? '<span class="muted">offen</span>' : log.status === "skipped" ? '<span class="muted">übersprungen</span>' : `<b>${weightText(it, log.weight_kg) ?? "erledigt"}</b>`);
-  return `${undoHtml()}<h1 tabindex="-1">${!c.open ? "Geschafft" : c.open === n ? "Übersicht" : `Noch ${c.open} offen`}</h1>
-    <p class="muted">${countText(c)}. Antippen, um einen Eintrag zu öffnen.</p>
-    <div class="card"><ul class="list">${s.items.map((it, i) =>
-      `<li><button type="button" class="rowbtn" data-go="${i}">${label(it)}${img(it, "thumb")}${rowText(it, dose(it, it.sets_today))}<span class="right">${right(it)}</span></button></li>`).join("")}</ul></div>
+  return `<header class="field">${sessionTop(s)}<h1 tabindex="-1">${!c.open ? "Geschafft" : c.open === n ? "Übersicht" : `Noch ${c.open} offen`}</h1>
+      <p class="sub">${countText(c)}. Antippen, um einen Eintrag zu öffnen.</p></header>
+    ${undoHtml()}
+    <ul class="list">${s.items.map((it, i) =>
+      `<li><button type="button" class="rowbtn" data-go="${i}">${img(it, "thumb")}${rowText(it, `${before(it)}${dose(it, it.sets_today)}`)}<span class="right">${right(it)}</span></button></li>`).join("")}</ul>
     ${checklist("cooldown", s, true)}
     ${AFTERWARDS}
     ${fold("progress", "<h2>Wann steigern?</h2>", PROGRESS)}
-    <div data-error></div>
-    <div class="actions">${c.open ? `<button class="btn primary" data-go="${firstOpen(s)}" data-focus="next-open">Zur nächsten offenen Übung</button>
-      <button class="btn" data-finish>Trotzdem abschließen</button>` : `<button class="btn primary" data-finish>Training abschließen</button>`}
-      ${c.open === n ? OTHER_UNIT : `<button class="link" data-abort>Training abbrechen und Einträge löschen</button>`}</div>
     ${lookUp()}
     ${earlier.length ? fold("recent", "<h2>Letzte Einheiten</h2>", `<ul class="list">${earlier.map(sessionRow).join("")}</ul>`) : ""}
-    <div class="restbar">${restHtml()}</div>`;
+    <div class="actions">${c.open ? `<button class="btn" data-finish>Trotzdem abschließen</button>` : ""}
+      ${c.open === n ? OTHER_UNIT : `<button class="link" data-abort>Training abbrechen und Einträge löschen</button>`}</div>
+    <div class="bar startbar">${restHtml()}<div data-error></div>
+      ${c.open ? `<button class="btn primary" data-go="${firstOpen(s)}" data-focus="next-open">Zur nächsten offenen Übung</button>` : `<button class="btn primary" data-finish>Training abschließen</button>`}</div>`;
 }
 
+/** One button per set, next to the weight. Reps that can't be counted get a text field instead, see repsField. */
 function setsHtml(s, it) {
-  const sets = setsOf(s, it), range = repRange(it), { reps } = entry(s, it);
-  if (!sets) return `<label class="field-label">Wiederholungen (optional)<input name="reps" autocomplete="off" value="${esc(repsText(reps))}"></label>`;
-  const what = range.unit === "s" ? "Sekunden" : range.unit === "m" ? "Meter" : "Wiederholungen";
-  return `<fieldset class="sets"><legend>Sätze abhaken (optional)</legend><div class="setrow">${sets.map((n, i) =>
-    `<button type="button" class="set ${n === null ? "" : "on"}" data-set="${i}" aria-label="Satz ${i + 1}: ${n === null ? "offen" : `${n} ${what}`}">${n === null ? i + 1 : `${n}${range.unit ? `<small>${range.unit}</small>` : ""}`}</button>`).join("")}</div>
-    <p class="small muted">Nach dem Satz antippen, nochmal: −${range.step} ${range.unit || "Wdh."}</p></fieldset>`;
+  const sets = setsOf(s, it), range = repRange(it);
+  if (!sets) return "";
+  const what = range.unit === "s" ? "Sekunden" : range.unit === "m" ? "Meter" : "Wiederholungen", next = sets.indexOf(null);
+  return `<fieldset class="sets"><legend>Satz geschafft? Antippen, nochmal: −${range.step} ${range.unit || "Wdh."}</legend><div class="setrow">${sets.map((n, i) =>
+    `<button type="button" class="set ${n === null ? (i === next ? "next" : "") : "on"}" data-set="${i}" aria-label="Satz ${i + 1}: ${n === null ? "offen" : `${n} ${what}`}">${n === null ? i + 1 : `${n}${range.unit ? `<small>${range.unit}</small>` : ""}`}</button>`).join("")}</div></fieldset>`;
 }
+const repsField = (s, it) => (setsOf(s, it) ? "" : `<label class="field-label">Wiederholungen (optional)<input name="reps" autocomplete="off" value="${esc(repsText(entry(s, it).reps))}"></label>`);
 
+/** Unit, position and progress: the first line of the coloured head during a training. */
+function sessionTop(s) {
+  const n = s.items.length, c = counts(s), it = s.items[ui.index];
+  return `<div class="row top"><p class="grow"><b>${esc(s.unit_name)}</b> <span class="nowrap">Woche ${s.week}</span></p><p>${it ? `${number(it)}, ${ui.index + 1} von ${n}` : `${n - c.open} von ${n}`}</p></div>
+    <div class="steps" role="img" aria-label="${countText(c)}">${s.items.map((x, i) => `<i class="${x.log?.status ?? ""} ${i === ui.index ? "cur" : ""}"></i>`).join("")}</div>`;
+}
 function viewExercise(s) {
   const n = s.items.length, it = s.items[ui.index], { log } = it, e = entry(s, it);
   const showWeight = usualWeight(it) !== null || (log?.weight_kg ?? null) !== null;
@@ -439,49 +468,44 @@ function viewExercise(s) {
   const input = `<span class="kg">${it.per_hand ? "<span>2 ×</span>" : ""}<input name="weight" id="weight" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="Gewicht heute in kg${perHand}" value="${esc(e.weight)}"><span>kg</span></span>`;
   const stepper = `<div class="weight ${it.per_hand ? "hand" : ""}"><button type="button" class="iconbtn" data-step="${-it.step_kg}" aria-label="${kg(it.step_kg)} kg weniger">${icon("minus")}</button>${input}
     <button type="button" class="iconbtn" data-step="${it.step_kg}" aria-label="${kg(it.step_kg)} kg mehr">${icon("plus")}</button></div>`;
-  const counted = hasRir(it), notes = [it.note, counted ? null : it.rir].filter(Boolean).join(" · ");
+  const counted = hasRir(it), notes = [it.note, counted ? null : it.rir].filter(Boolean).join(", ");
   const facts = [[it.target && it.target !== "Körpergewicht" ? "Ziel" : "", esc(it.target)], [counted ? "RIR" : "", esc(it.rir)], [it.rest ? "Pause" : "", esc(it.rest)]].filter(([t]) => t);
   const short = abbr([it.name, it.cue, it.note].join(" "));
   const nextUp = s.items.slice(ui.index + 1).find((x) => !x.log);
-  return `${ui.index === 0 && !log ? checklist("warmup", s, true) : ""}
-    <form class="exercise" data-log="${it.id}" novalidate>
-      <article class="card">
-        <div class="about">
-          <div class="ex-head">${img(it, "ex-img")}<div class="grow"><p class="muted small">${number(it)}</p><h1 tabindex="-1">${esc(it.name)}</h1>
-            ${points(it) ? `<button type="button" class="btn small" ${opens(it)}>Worauf achten</button>` : ""}</div></div>
-          <p class="cue">${esc(it.cue)}</p>
-          ${short ? `<p class="small muted">${short}</p>` : ""}
-        </div>
-        <div class="do">
-          <p class="dose"><b>${dose(it, it.sets_today)}</b>${notes ? `<span class="muted">${esc(notes)}</span>` : ""}</p>
-          ${it.sets_today !== it.sets ? `<p class="small muted">Entlastung, sonst ${it.sets} Sätze.</p>` : ""}
-          ${facts.length ? `<dl class="facts">${facts.map(([t, v]) => `<div><dt>${t === "RIR" ? rirButton() : t}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
-          ${counted && ui.open.has("rir") ? `<p class="small explained">${RIR_TEXT}</p>` : ""}
-          ${lastLine(s, it)}
-          ${isMain(it) && s.items.find(isMain) === it && !log ? fold("ramp", "Aufwärmsätze", `<div data-ramp>${rampHtml(s, it)}</div>`) : ""}
-          ${setsHtml(s, it)}
-          ${showWeight ? "" : fold("extra", `Zusatzgewicht${perHand}`, stepper)}
-          <div class="second"><label class="field-label">RIR heute (optional)<input name="rir" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${esc(e.rir)}"></label>
-            ${log ? `<button class="btn" type="button" data-reset="${it.id}">Zurücksetzen</button>` : `<button class="btn" type="button" data-skip="${it.id}">Überspringen</button>`}</div>
-        </div>
-      </article>
-      <div class="exnav"><button type="button" class="iconbtn" data-go="${ui.index - 1}" data-focus="prev" aria-label="Vorige Übung" ${ui.index ? "" : "disabled"}>${icon("left")}</button>
-        <button type="button" class="btn small" data-go="${n}" data-focus="overview">${icon("list")} Übersicht</button>
-        <button type="button" class="iconbtn" data-go="${ui.index + 1}" data-focus="next" aria-label="${ui.index + 1 < n ? "Nächste Übung" : "Zum Abschluss"}">${icon("right")}</button></div>
-      <p class="small muted nextup">${nextUp ? `Danach: ${esc(nextUp.name)}${nextUp.note ? ` (${esc(nextUp.note)})` : ""}` : "Danach: Abschluss und Cool-down"}</p>
-      ${ui.index === 0 && s.items.every((x) => !x.log) ? `<div class="other">${OTHER_UNIT}</div>` : ""}
+  return `<form class="exercise" data-log="${it.id}" novalidate>
+      <header class="field lead">${sessionTop(s)}
+        <h1 tabindex="-1">${esc(it.name)}</h1>
+        ${points(it) ? `<button type="button" class="pose" ${opens(it)} aria-haspopup="dialog">${hero(it, s.unit)}<span class="tech">${icon("play")} Worauf achten</span></button>` : `<div class="pose">${hero(it, s.unit)}</div>`}
+      </header>
+      <div class="do">
+        ${undoHtml()}
+        <div class="dosage"><p class="dose">${bigDose(it, it.sets_today)}</p>
+          ${facts.length ? `<dl class="facts">${facts.map(([t, v]) => `<div><dt>${t === "RIR" ? rirButton("RIR") : t}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}</div>
+        ${counted && ui.open.has("rir") ? `<p class="small hint">${RIR_TEXT}</p>` : ""}
+        ${ui.index === 0 && !log ? checklist("warmup", s, true) : ""}
+        ${notes || it.sets_today !== it.sets ? `<p class="notes">${[notes && `<b>${esc(notes)}</b>`, it.sets_today !== it.sets && `Entlastung, sonst ${it.sets} Sätze.`].filter(Boolean).join(" ")}</p>` : ""}
+        <p class="cue">${esc(it.cue)}</p>
+        ${short ? `<p class="small muted">${short}</p>` : ""}
+        ${lastLine(s, it)}
+        ${isMain(it) && s.items.find(isMain) === it && !log ? fold("ramp", "Aufwärmsätze", `<div data-ramp>${rampHtml(s, it)}</div>`) : ""}
+        ${showWeight ? "" : fold("extra", `Zusatzgewicht${perHand}`, stepper)}
+        <div class="second">${repsField(s, it)}<label class="field-label">RIR heute (optional)<input name="rir" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${esc(e.rir)}"></label></div>
+        <div class="row nextup"><p class="grow">${nextUp ? `Danach: ${esc(nextUp.name)}${nextUp.note ? ` (${esc(nextUp.note)})` : ""}` : "Danach: Abschluss und Cool-down"}</p>
+          ${log ? `<button class="link" type="button" data-reset="${it.id}">Zurücksetzen</button>` : `<button class="link" type="button" data-skip="${it.id}">Überspringen</button>`}</div>
+        <div class="exnav"><button type="button" class="iconbtn" data-go="${ui.index - 1}" data-focus="prev" aria-label="Vorige Übung" ${ui.index ? "" : "disabled"}>${icon("left")}</button>
+          <button type="button" class="btn small" data-go="${n}" data-focus="overview">${icon("list")} Übersicht</button>
+          <button type="button" class="iconbtn" data-go="${ui.index + 1}" data-focus="next" aria-label="${ui.index + 1 < n ? "Nächste Übung" : "Zum Abschluss"}">${icon("right")}</button></div>
+        ${ui.index === 0 && s.items.every((x) => !x.log) ? `<div class="other">${OTHER_UNIT}</div>` : ""}
+      </div>
       <div class="bar">${restHtml()}<div data-error></div>
-        ${log ? `<p class="state ${log.status}">${log.status === "done" ? "Erledigt. Änderungen hier speichern:" : "Übersprungen"}</p>` : ""}
+        ${log ? `<p class="state">${log.status === "done" ? `${icon("check")} Erledigt. Änderungen hier speichern:` : "Übersprungen"}</p>` : ""}
+        ${setsHtml(s, it)}
         <div class="bar-row">${showWeight ? stepper : ""}<button class="btn primary" type="submit">${log?.status === "done" ? "Speichern" : "Erledigt"}</button></div></div>
     </form>`;
 }
 function viewSession(s) {
   if (ui.index === null || ui.index > s.items.length) ui.index = firstOpen(s);
-  const n = s.items.length, c = counts(s);
-  const bar = s.items.map((it, i) => `<i class="${it.log?.status ?? ""} ${i === ui.index ? "cur" : ""}"></i>`).join("");
-  return `<div class="row top"><p class="grow"><b>${esc(s.unit_name)}</b> · Woche ${s.week}</p><span class="muted small">${ui.index < n ? `${ui.index + 1} von ${n}` : `${n - c.open} von ${n}`}</span></div>
-    <div class="steps" role="img" aria-label="${countText(c)}">${bar}</div>
-    ${ui.index >= n ? viewOverview(s) : undoHtml() + viewExercise(s)}`;
+  return ui.index >= s.items.length ? viewOverview(s) : viewExercise(s);
 }
 
 // ---------- Plan ----------
@@ -491,13 +515,7 @@ const planAt = () => ({ phase: ui.planPhase ?? planNow().phase, unit: ui.planUni
 const planItems = ({ phase, unit }) => plan.items.filter((it) => it.phase === phase && it.unit === unit);
 function phaseLine(p, cut) {
   const now = state.block_finished ? "Plan abgeschlossen" : `aktuell ist Woche ${state.week}`, last = weekHint(p * 4, false).replace(/(\d)–(\d)/g, "$1\u2060–\u2060$2"); // a range stays in one line
-  return `<p class="muted small"><b>${esc(PHASE_NAMES[p])}</b> · Wochen ${p * 4 - 3}–${p * 4} · ${now}<br>${esc(last)}${cut ? " Die Sätze unten sind schon gekürzt." : ""}</p>`;
-}
-/** Second line of a unit's button: done and next only in the running phase, else the day. */
-function unitMark(u, running) {
-  if (running && doneBase().has(u.replace("_home", ""))) return `<span class="tick">${icon("check")}<span class="sr-only">diese Woche erledigt</span></span>`;
-  if (running && u === state.suggested_unit) return '<span class="due">dran</span>';
-  return u === "C_home" ? "statt C" : UNIT_DAY[u].slice(0, 2);
+  return `<p class="small"><b>${esc(PHASE_NAMES[p])}</b>, Wochen ${p * 4 - 3}–${p * 4}, ${now}.<br>${esc(last)}${cut ? " Die Sätze unten sind schon gekürzt." : ""}</p>`;
 }
 const PROGRESS = `<ul class="rules"><li>Alle Sätze am oberen Ende der Wiederholungen geschafft: Beine <span class="nowrap">2,5–5 kg</span> mehr, Oberkörper <span class="nowrap">1–2,5 kg</span> mehr.</li>
   <li>Ziel zweimal verfehlt: <span class="nowrap">10 %</span> weniger.</li>
@@ -505,20 +523,18 @@ const PROGRESS = `<ul class="rules"><li>Alle Sätze am oberen Ende der Wiederhol
   <li>Maßgeblich ist die Reserve (RIR), nicht die Zahl. ${RIR_TEXT}</li></ul>`;
 function viewPlan() {
   const at = planAt(), { phase: p, unit } = at, items = planItems(at), running = p === state.phase && !state.block_finished;
-  const seg = (name, buttons) => `<div class="seg two ${name === "Einheit" ? "units-seg" : ""}" role="group" aria-label="${name}">${buttons.join("")}</div>`;
-  const button = (data, on, title, mark) => `<button ${data} class="${on ? "on" : ""}" aria-pressed="${on}"><span>${title}</span> <small>${mark}</small></button>`;
   const cut = items.some((it) => it.sets_today !== undefined && it.sets_today !== it.sets);
   const short = [abbr(items.map((it) => it.name).join(" ")), items.some((it) => it.per_hand && it.target_min !== null) && "2\u00a0× vor dem Gewicht = pro Hantel"].filter(Boolean).join(", ");
-  return `<h1 tabindex="-1">12-Wochen-Plan</h1>
-    ${seg("Phase", [1, 2, 3].map((n) => button(`data-phase="${n}"`, n === p, `Phase ${n}`, n === state.phase && !state.block_finished ? '<span class="due">jetzt</span>' : `Wochen ${n * 4 - 3}–${n * 4}`)))}
-    ${phaseLine(p, cut)}
-    ${seg("Einheit", state.units.map((u) => button(`data-plan-unit="${u.id}"`, u.id === unit, esc(u.name.replace("Einheit ", "")), unitMark(u.id, running))))}
-    <h2 class="unit-title" id="unit">${esc(state.units.find((u) => u.id === unit).name)} <span class="muted">· ${unit === "C_home" ? "statt Einheit C" : UNIT_DAY[unit]}</span></h2>
+  return `<header class="field"><h1 tabindex="-1">12-Wochen-Plan</h1>
+      ${seg("Phase", "", [1, 2, 3].map((n) => segButton(`data-phase="${n}"`, n === p, `Phase ${n}`, n === state.phase && !state.block_finished ? "<b>jetzt</b>" : `Wochen ${n * 4 - 3}–${n * 4}`)))}
+      ${phaseLine(p, cut)}</header>
+    ${unitSeg("plan-unit", unit, running, "stay")}
+    <h2 class="unit-title" id="unit">${esc(state.units.find((u) => u.id === unit).name)} <span class="muted">${unit === "C_home" ? "statt Einheit C" : UNIT_DAY[unit]}</span></h2>
     ${items.length ? `<p class="muted small">${unit === "C_home" ? "Nur mit Körpergewicht. " : ""}Antippen: Bewegung, worauf achten, Reserve, Pause.</p>
     ${checklist("warmup", { ...at, items })}
-    <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.sets_today)).join("")}</ul></div>
+    <ul class="list">${items.map((it) => itemRow(it, it.sets_today)).join("")}</ul>
     ${short ? `<p class="muted small">${short}</p>` : ""}
-    ${checklist("cooldown", { ...at, items })}${AFTERWARDS}` : `<p class="card">Keine Übungen in dieser Einheit.</p>`}
+    ${checklist("cooldown", { ...at, items })}${AFTERWARDS}` : `<p>Keine Übungen in dieser Einheit.</p>`}
     ${fold("progress", "<h2>Wann steigern?</h2>", PROGRESS)}`;
 }
 
@@ -526,7 +542,7 @@ function viewPlan() {
 function exerciseEntry(it) {
   const summary = scenes[key(it)]?.lead, trains = muscles[key(it)]?.[1];
   const inner = `${img(it, "thumb")}<span class="grow"><span class="name">${esc(it.name)}</span>${trains ? `<br><span class="meta">${esc(trains)}</span>` : ""}${summary ? `<span class="small about-ex">${esc(summary)}</span>` : ""}</span>`;
-  return `<li>${points(it) ? `<button type="button" class="rowbtn" ${opens(it)} aria-haspopup="dialog">${inner}<span class="sr-only">, Bewegung und Technik</span>${icon("right")}</button>` : inner}</li>`;
+  return `<li>${points(it) ? `<button type="button" class="rowbtn" ${opens(it)} aria-haspopup="dialog">${inner}<span class="sr-only">, Bewegung und Technik</span></button>` : inner}</li>`;
 }
 /** All exercises by muscle group; one without a known pictogram (added through MCP) comes last. */
 function viewExercises() {
@@ -534,10 +550,11 @@ function viewExercises() {
     .map(([id, title]) => ({ id, title, list: exercises.filter((it) => (muscles[key(it)]?.[0] ?? "other") === id) })).filter((g) => g.list.length);
   const chosen = byGroup.some((g) => g.id === ui.group) ? ui.group : null;
   const chip = (id, title) => `<button class="chip ${id === chosen ? "on" : ""}" data-group="${id ?? ""}" aria-pressed="${id === chosen}">${esc(title)}</button>`;
-  return `<h1 tabindex="-1">Übungen</h1>
-    <p class="muted small">${exercises.length} Übungen nach Muskelgruppe, mit Bewegung und Technik. ${abbr(exercises.map((it) => it.name).join(" "))}.</p>
-    <div class="chips tight" role="group" aria-label="Muskelgruppe">${chip(null, "Alle")}${byGroup.map((g) => chip(g.id, shortGroups[g.id] ?? "Weitere")).join("")}</div>
-    ${byGroup.filter((g) => !chosen || g.id === chosen).map((g) => `<h2>${esc(g.title)} · ${g.list.length}</h2><div class="card"><ul class="list exercises">${g.list.map(exerciseEntry).join("")}</ul></div>`).join("")}`;
+  return `<header class="field"><h1 tabindex="-1">Übungen</h1>
+      <p class="sub">${exercises.length} Übungen. Antippen zeigt Bewegung und Technik.</p>
+      <div class="chips" role="group" aria-label="Muskelgruppe">${chip(null, "Alle")}${byGroup.map((g) => chip(g.id, shortGroups[g.id] ?? "Weitere")).join("")}</div></header>
+    ${byGroup.filter((g) => !chosen || g.id === chosen).map((g) => `<h2>${esc(g.title)} <span class="muted">${g.list.length}</span></h2><ul class="list exercises">${g.list.map(exerciseEntry).join("")}</ul>`).join("")}
+    <p class="muted small">${abbr(exercises.map((it) => it.name).join(" "))}.</p>`;
 }
 
 // ---------- Worauf achten ----------
@@ -547,13 +564,13 @@ const adviceList = (a) => (a ? `<dl class="advice"><div><dt>Häufiger Fehler</dt
 /** What the plan says about this exercise: the cue of the card, the amount and how hard. */
 function inPlan(it) {
   const sets = it.sets_today ?? it.sets, target = targetText(it), later = target !== (it.target ?? ""); // the note is part of the target
-  const notes = [!later && variant(it), !hasRir(it) && it.rir].filter(Boolean).join(" · ");
+  const notes = [!later && variant(it), !hasRir(it) && it.rir].filter(Boolean).join(", ");
   const facts = [["Ziel", target], ["RIR", hasRir(it) && it.rir], ["Pause", it.rest]].filter(([, v]) => v);
   const explained = [/^max\. − 2$/.test(it.reps ?? "") && "max. − 2: zwei Wiederholungen weniger, als du maximal schaffst.", /^0 →/.test(target) && "0 →: ohne Gewicht beginnen, dann steigern.",
     it.per_hand && /2 ×/.test(target) && "2\u00a0× vor dem Gewicht: pro Hantel.", abbr([it.name, it.cue, notes].join(" "))].filter(Boolean);
-  return `<section class="inplan"><h2>In deinem Plan <span class="muted">· Phase ${it.phase}, ${esc(state.units.find((u) => u.id === it.unit)?.name)}</span></h2>
+  return `<section class="inplan"><h2>In deinem Plan <span class="muted">Phase ${it.phase}, ${esc(state.units.find((u) => u.id === it.unit)?.name)}</span></h2>
     ${it.cue ? `<p>${esc(it.cue)}</p>` : ""}
-    <p class="dose"><b>${dose(it, sets)}</b>${notes ? `<span class="muted">${esc(notes)}</span>` : ""}</p>
+    <p class="dose">${bigDose(it, sets)}${notes ? ` <span class="muted">${esc(notes)}</span>` : ""}</p>
     ${sets !== it.sets ? `<p class="small muted">Entlastung, sonst ${it.sets} Sätze.</p>` : ""}
     <dl class="facts">${facts.map(([t, v]) => `<div><dt>${t === "RIR" ? rirButton() : t}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     ${hasRir(it) ? `<p class="small" data-rir ${ui.open.has("rir") ? "" : "hidden"}>${RIR_TEXT}</p>` : ""}
@@ -567,7 +584,7 @@ let player = null, still = false; // the moving figure; still: nothing moves unt
 function moving(name) {
   const { lead, cues } = scenes[name];
   const row = (id, dot, what, how, wrong) => `<button type="button" class="point" data-point="${id}" aria-pressed="false"><span class="dot">${dot}</span><span class="grow"><b>${esc(what)}</b><span>${esc(how)}</span>${wrong ? `<span class="sr-only">Nicht so: ${esc(wrong)}</span>` : ""}</span></button>`;
-  return `<div class="tech"><div class="stage"><div class="screen"><img src="/img/${esc(name)}-fokus.svg" alt=""><div class="figure" aria-hidden="true"></div><span class="view" aria-hidden="true"></span></div>
+  return `<div class="tech"><div class="stage"><div class="screen"><img src="${figureUrl(name, unitOnScreen(), true)}" alt=""><div class="figure" aria-hidden="true"></div><span class="view" aria-hidden="true"></span></div>
       <div class="stage-foot"><p aria-hidden="true"></p><button type="button" class="iconbtn" data-motion></button></div></div>
     <div class="points" role="group" aria-label="Was die Figur zeigt">${row("", icon("play"), "Ganze Bewegung", lead)}
       <ol>${focus[name].map(({ say: [what, how] }, i) => `<li>${row(i, i + 1, what, how, cues[i].wrong?.[2])}</li>`).join("")}</ol></div></div>`;
@@ -583,6 +600,7 @@ function showMotion() {
   button.innerHTML = icon(player.playing ? "pause" : "play");
   button.setAttribute("aria-label", player.playing ? "Bewegung anhalten" : "Bewegung abspielen");
   $body.querySelector(".stage").classList.toggle("overview", overview);
+  if (player.cue === null) $body.querySelector('[data-point=""]').setAttribute("aria-pressed", !overview); // all points at once: none is chosen
   if (player.cue === null) $body.querySelector(".stage-foot p").textContent = overview ? "Alle Punkte auf einen Blick" : "Tippe auf einen Punkt, die Figur zeigt ihn.";
 }
 function startPlayer(name) {
@@ -591,7 +609,7 @@ function startPlayer(name) {
   const host = $body.querySelector(".figure");
   if (!host) return;
   $technique.style.setProperty("--head", `${$body.querySelector(".dialog-head").offsetHeight}px`); // a long name takes two lines
-  player = createPlayer(host, name, ({ label, bad, text }) => {
+  player = createPlayer(host, name, onField(unitOnScreen()), ({ label, bad, text }) => {
     const p = $body.querySelector(".stage-foot p");
     $body.querySelector(".stage .view").textContent = label;
     p.className = text ? (bad ? "wrong" : "right") : "";
@@ -602,12 +620,12 @@ function startPlayer(name) {
 function fillTechnique(name, title, it) {
   const trains = muscles[name]?.[1], known = focus[name], at = shownItem ? shownItem.ids.indexOf(shownItem.id) : -1;
   const step = (to, text, inner) => { const x = plan.items.find((p) => p.id === shownItem.ids[to]); return `<button type="button" class="btn small" data-step-to="${to}" ${x ? `aria-label="${text}: ${esc(x.name)}"` : "disabled"}>${inner}</button>`; };
-  $body.innerHTML = `<div class="row dialog-head"><h1 class="grow" id="technique-title">${esc(title)}</h1>
+  $body.innerHTML = `<div class="row field dialog-head"><h1 class="grow" id="technique-title">${esc(title)}</h1>
       <button type="button" class="iconbtn" data-close aria-label="Schließen">${icon("close")}</button></div>
-    ${it?.phase ? inPlan(it) : ""}
-    ${trains ? `<p class="muted small">Trainiert: ${esc(trains)}</p>` : ""}
     ${known ? moving(name) : `${it?.image ? img(it, "tech-img") : ""}<p class="muted small">Für diese Übung gibt es noch keine Technikpunkte und keine Bewegung.</p>`}
+    ${it?.phase ? inPlan(it) : ""}
     ${adviceList(advice[name])}
+    ${trains ? `<p class="muted small">Trainiert: ${esc(trains)}</p>` : ""}
     <div class="dialog-foot">${shownItem?.ids.length > 1 ? `${step(at - 1, "Vorige", `${icon("left")} Vorige`)}<span class="muted small">${at + 1} von ${shownItem.ids.length}</span>${step(at + 1, "Nächste", `Nächste ${icon("right")}`)}` : ""}</div>`;
   $technique.scrollTop = 0;
 }
@@ -687,9 +705,12 @@ function render(quiet) {
     : ui.past ? [ui.past.unit_name, viewPast(ui.past)] : s ? [s.items[ui.index ?? firstOpen(s)]?.name ?? "Übersicht", viewSession(s)] : ui.finished ? ["Geschafft", viewFinished(ui.finished)] : ["Heute", viewToday()];
   store.set("place", s && { session: s.id, index: ui.index, from: ui.from });
   if (quiet && body === shown) return;
+  const colour = FIELDS[unitOnScreen()];
+  document.documentElement.style.setProperty("--field", colour);
+  document.querySelector("meta[name=theme-color]").content = colour;
   $app.innerHTML = shown = body;
   covered.disconnect();
-  const bottom = $app.querySelector(".bar, .restbar");
+  const bottom = $app.querySelector(".bar");
   if (bottom) covered.observe(bottom);
   document.title = `${title} – Trainingsplan`;
   tick();
@@ -726,7 +747,7 @@ function checkWeight(it, w) {
   const usual = Math.max(it.current_weight ?? 0, it.target_max ?? 0), id = `${it.id}:${w}`;
   if (!w || !usual || w <= usual * 1.5 || w <= usual + 10 || confirmed === id) return;
   confirmed = id;
-  throw Object.assign(new Error(`${kg(w)} kg? ${it.current_weight ? `Zuletzt waren es ${kg(it.current_weight)} kg` : `Das Ziel ist ${it.target}`}. Wenn es stimmt, nochmal speichern.`), { field: "weight" });
+  throw Object.assign(new Error(`${kg(w)} kg? ${it.current_weight ? `Zuletzt waren es ${kg(it.current_weight)} kg` : `Das Ziel ist ${it.target}`}. Wenn es stimmt, einfach nochmal tippen.`), { field: "weight" });
 }
 const goto = (i) => { ui.index = i; ui.toHeading = true; scrollTo(0, 0); };
 /** Is this still the running session? It may have been ended elsewhere while its form was open. */
@@ -905,6 +926,7 @@ $app.addEventListener("click", (e) => {
   }
   else if (d.page) openPage(d.page);
   else if (d.set !== undefined) tapSet(Number(d.set));
+  else if (d.up) { clearError(); changeWeight(d.up); render(); }
   else if ("restStop" in d) { stopRest(); tick(); $app.querySelector("h1")?.focus({ preventScroll: true }); }
   else if (d.step) {
     const field = t.closest(".weight").querySelector("input");

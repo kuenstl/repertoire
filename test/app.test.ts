@@ -5,7 +5,8 @@ import focus from "../public/focus.js";
 import muscles, { groups } from "../public/muscles.js";
 import { combine } from "../public/store.js";
 import { repeats, stage } from "../public/figure.js";
-import { warnings } from "../public/rig.js";
+import poses from "../public/poses.js";
+import { onField, svg, warnings } from "../public/rig.js";
 import scenes from "../public/scenes.js";
 import worker from "../src/index";
 
@@ -45,12 +46,14 @@ describe("pictograms", () => {
     expect(images).toHaveLength(63);
     for (const image of images) {
       const name = image.replace(/\.svg$/, "");
-      for (const file of [`${name}.svg`, `${name}-fokus.svg`]) {
-        const res = await SELF.fetch(`https://app.test/img/${file}`);
-        expect([file, res.status, res.headers.get("content-type")]).toEqual([file, 200, "image/svg+xml"]);
-        const markers = (await res.text()).split('class="num"').length - 1;
-        expect([file, markers]).toEqual([file, file === image ? 0 : (focus as Record<string, unknown[]>)[name].length]);
-      }
+      const res = await SELF.fetch(`https://app.test/img/${image}`);
+      expect([image, res.status, res.headers.get("content-type")]).toEqual([image, 200, "image/svg+xml"]);
+      const markers = (art: string) => art.split('class="num"').length - 1;
+      expect([name, markers(await res.text())]).toEqual([name, 0]);
+      // The app draws the large figure itself, with the numbered points in the technique view.
+      const points = (focus as Record<string, unknown[]>)[name];
+      const large = svg(name, (poses as Record<string, unknown>)[name], { focus: points, colours: onField("A") });
+      expect([name, markers(large), /NaN|undefined/.test(large)]).toEqual([name, points.length, false]);
     }
   });
 });
@@ -81,6 +84,9 @@ describe("moving figure", () => {
         warnings.length = 0;
         for (let k = 0; k <= 24; k++) expect(stage(v, s, (s.dur * k) / 24, 1)).not.toMatch(/NaN|undefined/);
         expect([name, i, warnings]).toEqual([name, i, []]);
+        // A far arm or leg is there during the whole scene or not at all: nothing blinks.
+        const limbs = new Set(Array.from({ length: 61 }, (_, k) => stage(v, { ...s, cue: null }, (s.dur * k) / 60, (s.dur * k) / 60).split('class="far"').length));
+        expect([name, i, limbs.size]).toEqual([name, i, 1]);
         const bare = { ...s, cue: null }; // without the marker, which may change from wrong to right
         if (!s.cut) expect([name, i, stage(v, bare, s.dur, 1) === stage(v, bare, 0, 1)]).toEqual([name, i, true]);
       });

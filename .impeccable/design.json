@@ -1,0 +1,596 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T12:33:12Z",
+  "title": "Design System: Trainingsplan",
+  "extensions": {
+    "colorMeta": {
+      "unit-a-blue": {
+        "role": "primary",
+        "displayName": "Unit A Blue",
+        "canonical": "#4bb1f5",
+        "tonalRamp": [
+          "#000d19",
+          "#012840",
+          "#01466c",
+          "#00679c",
+          "#178acc",
+          "#56aeeb",
+          "#99d0fa",
+          "#e0f1ff"
+        ]
+      },
+      "unit-b-green": {
+        "role": "primary",
+        "displayName": "Unit B Green",
+        "canonical": "#5fc873",
+        "tonalRamp": [
+          "#001002",
+          "#012e0d",
+          "#00511c",
+          "#0e752f",
+          "#2c9a48",
+          "#61bd71",
+          "#a0daa7",
+          "#daf8dd"
+        ]
+      },
+      "unit-c-yellow": {
+        "role": "primary",
+        "displayName": "Unit C Yellow",
+        "canonical": "#ffc21a",
+        "tonalRamp": [
+          "#110a00",
+          "#312200",
+          "#543e02",
+          "#7b5c04",
+          "#a47b0a",
+          "#cf9c09",
+          "#e8c47a",
+          "#feedc8"
+        ]
+      },
+      "no-unit-silver": {
+        "role": "primary",
+        "displayName": "No Unit Silver",
+        "canonical": "#c9ced6",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#232529",
+          "#3f4248",
+          "#5d6168",
+          "#7e838a",
+          "#a1a5ac",
+          "#c6c9ce",
+          "#edeef1"
+        ]
+      },
+      "on-field-ink": {
+        "role": "neutral",
+        "displayName": "On Field Ink",
+        "canonical": "#0e0e10",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616163",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "equipment-white": {
+        "role": "neutral",
+        "displayName": "Equipment White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "signal-red": {
+        "role": "signal",
+        "displayName": "Signal Red",
+        "canonical": "#c8102e",
+        "tonalRamp": [
+          "#1e0002",
+          "#4c010b",
+          "#800118",
+          "#b51029",
+          "#e43845",
+          "#fe7272",
+          "#ffb2af",
+          "#ffe9e7"
+        ]
+      },
+      "signal-red-text-night": {
+        "role": "signal",
+        "displayName": "Signal Red Text Night",
+        "canonical": "#ff8591",
+        "tonalRamp": [
+          "#1f0004",
+          "#4b0114",
+          "#79152a",
+          "#a43345",
+          "#cb5765",
+          "#ec808a",
+          "#feb2b6",
+          "#fee8e9"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "paper-night": {
+        "role": "neutral",
+        "displayName": "Paper Night",
+        "canonical": "#0e0e10",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616163",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0e0e10",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616163",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Ink Night",
+        "canonical": "#f4f4f6",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#a5a5a6",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#5b5b62",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252529",
+          "#414147",
+          "#606067",
+          "#818189",
+          "#a4a4ab",
+          "#c8c8cd",
+          "#eeeef1"
+        ]
+      },
+      "muted-night": {
+        "role": "neutral",
+        "displayName": "Muted Night",
+        "canonical": "#a9a9b2",
+        "tonalRamp": [
+          "#0b0b0e",
+          "#242429",
+          "#414148",
+          "#606068",
+          "#81818a",
+          "#a4a4ac",
+          "#c8c8ce",
+          "#eeeef1"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft",
+        "canonical": "#f0f0f3",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616163",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "soft-night": {
+        "role": "neutral",
+        "displayName": "Soft Night",
+        "canonical": "#202024",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252528",
+          "#414146",
+          "#616165",
+          "#828287",
+          "#a4a4a9",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "press": {
+        "role": "neutral",
+        "displayName": "Press",
+        "canonical": "#e3e3e8",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424245",
+          "#616165",
+          "#828286",
+          "#a4a4a9",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "press-night": {
+        "role": "neutral",
+        "displayName": "Press Night",
+        "canonical": "#2e2e33",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252528",
+          "#414146",
+          "#616166",
+          "#828288",
+          "#a4a4aa",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#dcdce1",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424245",
+          "#616165",
+          "#828286",
+          "#a4a4a9",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "line-night": {
+        "role": "neutral",
+        "displayName": "Line Night",
+        "canonical": "#2e2e33",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252528",
+          "#414146",
+          "#616166",
+          "#828288",
+          "#a4a4aa",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#83838b",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252429",
+          "#414148",
+          "#606068",
+          "#818189",
+          "#a4a4ac",
+          "#c8c8ce",
+          "#eeeef1"
+        ]
+      },
+      "edge-night": {
+        "role": "neutral",
+        "displayName": "Edge Night",
+        "canonical": "#7d7d87",
+        "tonalRamp": [
+          "#0b0b0e",
+          "#24242a",
+          "#414149",
+          "#60606a",
+          "#81818b",
+          "#a4a4ad",
+          "#c8c8cf",
+          "#eeeef1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Short unit name on Heute."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Every other page title."
+      },
+      "dose": {
+        "displayName": "Dose",
+        "purpose": "Sets and repetitions, the largest text on paper."
+      },
+      "weight": {
+        "displayName": "Weight",
+        "purpose": "Today's weight in the bar."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Cues and explanations."
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "The main button."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Secondary facts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "next-set-ring",
+        "value": "inset 0 0 0 2px var(--ink)",
+        "purpose": "Marks the next set; a ring, not a shadow."
+      },
+      {
+        "name": "invalid-weight-ring",
+        "value": "inset 0 0 0 2px var(--error)",
+        "purpose": "Marks a weight that cannot be saved."
+      },
+      {
+        "name": "sticky-cover",
+        "value": "0 0 0 .5rem var(--bg)",
+        "purpose": "Hides content that scrolls behind the sticky unit switch."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-colour",
+        "value": ".15s",
+        "purpose": "Background, text and opacity of controls."
+      },
+      {
+        "name": "set-done",
+        "value": ".3s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The colour wipes up through a finished set."
+      },
+      {
+        "name": "rest-ready",
+        "value": ".35s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The rest strip fills with the unit colour."
+      },
+      {
+        "name": "rest-line",
+        "value": "1s linear",
+        "purpose": "The rest line grows once a second."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "large-type-phone",
+        "value": "max-width: 16rem"
+      },
+      {
+        "name": "narrow-phone",
+        "value": "max-width: 22.4rem"
+      },
+      {
+        "name": "technique-window",
+        "value": "min-width: 40rem and min-height: 34rem"
+      },
+      {
+        "name": "technique-side-by-side",
+        "value": "min-width: 40rem and max-height: 33.99rem"
+      },
+      {
+        "name": "split",
+        "value": "min-width: 44rem"
+      },
+      {
+        "name": "low-phone",
+        "value": "max-height: 42rem, min-width: 18rem, portrait"
+      },
+      {
+        "name": "sticky-bar",
+        "value": "min-height: 33rem, or landscape and min-height: 21rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Main button",
+      "kind": "button",
+      "description": "The next step, at most one per page.",
+      "html": "<button class=\"ds-primary\">Erledigt</button>",
+      "css": ".ds-primary{font-family:'Schibsted Grotesk',system-ui,sans-serif;border:0;border-radius:var(--radius);cursor:pointer;min-height:max(3.25rem,48px);padding:.5rem 1rem;width:100%;background:var(--ink);color:var(--bg);font-size:1.125rem;font-weight:800}.ds-primary:hover{opacity:.88}.ds-primary:active{opacity:.8}.ds-primary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}",
+      "refersTo": "button-primary"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "description": "Any other action.",
+      "html": "<button class=\"ds-btn\">Übersicht</button>",
+      "css": ".ds-btn{font-family:'Schibsted Grotesk',system-ui,sans-serif;border:0;border-radius:var(--radius);cursor:pointer;min-height:max(3.25rem,48px);padding:.5rem 1rem;background:var(--soft);color:var(--ink);font-size:1rem;font-weight:700}.ds-btn:hover,.ds-btn:active{background:var(--press)}.ds-btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}",
+      "refersTo": "button"
+    },
+    {
+      "name": "Worauf achten",
+      "kind": "button",
+      "description": "Opens the technique view; stands on a field, the same by day and night.",
+      "html": "<div class=\"ds-field\"><button class=\"ds-tech\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 5.5v13l10.5-6.5z\"/></svg>Worauf achten</button></div>",
+      "css": ".ds-field{background:var(--field);padding:1.25rem}.ds-tech{font-family:'Schibsted Grotesk',system-ui,sans-serif;border:0;border-radius:var(--radius);cursor:pointer;display:flex;align-items:center;gap:.35rem;min-height:44px;padding:0 .8rem 0 .6rem;background:var(--on);color:#fff;font-size:.95rem;font-weight:700}.ds-tech:active{opacity:.8}.ds-tech:focus-visible{outline:3px solid var(--on);outline-offset:2px}",
+      "refersTo": "button-technique"
+    },
+    {
+      "name": "Unit switch",
+      "kind": "nav",
+      "description": "One of several; the selected one is ink.",
+      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Einheit\"><button aria-pressed=\"true\">A</button><button aria-pressed=\"false\">B</button><button aria-pressed=\"false\">C</button><button aria-pressed=\"false\">C zuhause</button></div>",
+      "css": ".ds-seg{display:flex;flex-wrap:wrap;gap:.4rem}.ds-seg button{font-family:'Schibsted Grotesk',system-ui,sans-serif;border:0;border-radius:var(--radius);cursor:pointer;flex:1 1 auto;min-height:48px;padding:.35rem .4rem;background:var(--soft);color:var(--ink);font-size:1rem;font-weight:700}.ds-seg button:hover,.ds-seg button:active{background:var(--press)}.ds-seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.ds-seg button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}",
+      "refersTo": "segment"
+    },
+    {
+      "name": "Sets",
+      "kind": "custom",
+      "description": "Done in the unit colour, next with a ring, open muted.",
+      "html": "<div class=\"ds-sets\"><button class=\"ds-done\" aria-label=\"Satz 1: 8 Wiederholungen\">8</button><button class=\"ds-next\" aria-label=\"Satz 2: offen\">2</button><button aria-label=\"Satz 3: offen\">3</button></div>",
+      "css": ".ds-sets{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}.ds-sets button{font-family:'Schibsted Grotesk',system-ui,sans-serif;border:0;border-radius:var(--radius);cursor:pointer;min-height:48px;background:var(--soft);color:var(--muted);font-size:1.125rem;font-weight:700}.ds-sets button:hover,.ds-sets button:active{background:var(--press)}.ds-sets .ds-next{color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.ds-sets .ds-done,.ds-sets .ds-done:hover{background:var(--field);color:var(--on);font-size:1.5rem;font-weight:800}.ds-sets button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}",
+      "refersTo": "set"
+    },
+    {
+      "name": "Weight stepper",
+      "kind": "input",
+      "description": "Minus, a number that can be typed, plus.",
+      "html": "<div class=\"ds-weight\"><button aria-label=\"2 kg weniger\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/></svg></button><label class=\"ds-kg\"><input value=\"12\" inputmode=\"decimal\" aria-label=\"Gewicht heute in kg\">kg</label><button aria-label=\"2 kg mehr\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg></button></div>",
+      "css": ".ds-weight{font-family:'Schibsted Grotesk',system-ui,sans-serif;display:flex;gap:.25rem;color:var(--ink)}.ds-weight button{font-family:'Schibsted Grotesk',system-ui,sans-serif;border:0;border-radius:var(--radius);cursor:pointer;width:44px;min-height:48px;display:grid;place-items:center;background:var(--soft);color:var(--ink)}.ds-weight button:hover,.ds-weight button:active{background:var(--press)}.ds-kg{flex:1;display:flex;align-items:center;justify-content:center;gap:.2rem;font-weight:700;border-radius:var(--radius)}.ds-kg:focus-within{outline:3px solid var(--ink);outline-offset:-1px}.ds-kg input{width:3.1ch;min-height:48px;border:0;background:none;text-align:center;color:inherit;font:800 2rem 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:-.04em}.ds-kg input:focus-visible{outline:none}.ds-weight button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}",
+      "refersTo": "icon-button"
+    },
+    {
+      "name": "Text input",
+      "kind": "input",
+      "description": "Label above; the only control with a border.",
+      "html": "<label class=\"ds-label\">RIR heute (optional)<input class=\"ds-input\" inputmode=\"numeric\"></label>",
+      "css": ".ds-label{font-family:'Schibsted Grotesk',system-ui,sans-serif;display:block;font-size:.875rem;color:var(--muted)}.ds-input{box-sizing:border-box;display:block;width:100%;height:max(3rem,48px);margin-top:.25rem;padding:0 .75rem;border:1.5px solid var(--edge);border-radius:var(--radius);background:var(--bg);color:var(--ink);font:700 1.125rem 'Schibsted Grotesk',system-ui,sans-serif}.ds-input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}",
+      "refersTo": "input"
+    },
+    {
+      "name": "Rest clock",
+      "kind": "custom",
+      "description": "Runs on top of the bar; at the end the whole strip takes the unit colour.",
+      "html": "<div class=\"ds-rest\"><b>0:59</b> Pause, 60 s<i></i></div>",
+      "css": ".ds-rest{font-family:'Schibsted Grotesk',system-ui,sans-serif;position:relative;display:flex;align-items:center;gap:.6rem;min-height:3.25rem;padding:0 1.25rem;background:#0e0e10;color:#fff}.ds-rest b{font-size:1.75rem;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.ds-rest i{position:absolute;left:0;bottom:0;width:40%;height:5px;background:var(--field)}@media (prefers-color-scheme:dark){.ds-rest{background:#2e2e33}}"
+    },
+    {
+      "name": "Error message",
+      "kind": "custom",
+      "description": "Interrupts; the only red surface.",
+      "html": "<div class=\"ds-error\" role=\"alert\"><span>Das hat nicht geklappt.</span><button>Nochmal versuchen</button></div>",
+      "css": ".ds-error{font-family:'Schibsted Grotesk',system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;padding:.6rem .9rem;border-radius:var(--radius);background:var(--error);color:#fff;font-weight:600}.ds-error span{flex:1 1 12rem}.ds-error button{font-family:'Schibsted Grotesk',system-ui,sans-serif;min-height:44px;border:0;background:none;color:inherit;font-size:1rem;font-weight:800;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}.ds-error button:active{opacity:.8}.ds-error button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}",
+      "refersTo": "error"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Olympic Sports Sign",
+    "overview": "Every page with content opens with one flat field of colour that says which unit this is. On it stands a black figure doing the exercise, drawn large, with white equipment. The figure is the interface: it says what to do before any word is read.\n\nBelow the field the page is plain paper, white by day and near-black at night. Hierarchy comes from type size, weight and a few hairlines, never from boxes. What is filled there is something to press; what matters most is black by day and near-white at night.\n\nThe look rejects pastel cards and the black-plus-neon fitness app.",
+    "keyCharacteristics": [
+      "One flat field colour per unit, the same by day and night, always with near-black ink on it.",
+      "Large black figures with solid white equipment.",
+      "One self-hosted typeface, very heavy for names and numbers.",
+      "One corner radius for controls; no shadows, no outlines around content.",
+      "Sets, weight and main button within reach of the thumb."
+    ],
+    "rules": [
+      {
+        "name": "The One Field Rule",
+        "body": "A page shows one field colour, and it means the unit. Never use a unit colour as decoration or for another unit.",
+        "section": "colors"
+      },
+      {
+        "name": "The Same Day and Night Rule",
+        "body": "Fields and what stands on them do not change in dark mode. Use `--on` on a field, never `--ink`, which turns near-white at night.",
+        "section": "colors"
+      },
+      {
+        "name": "The Size Is Importance Rule",
+        "body": "The amount beats everything else on paper. Do not make a second element compete with it; make it smaller or muted.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rem Rule",
+        "body": "Type is in rem, so it follows the size set on the phone. Touch targets keep a minimum in px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Thumb Rule",
+        "body": "Sets, weight and the main button stay together in the bar at the bottom. Nothing that is optional joins them.",
+        "section": "layout"
+      },
+      {
+        "name": "The 44 Pixel Rule",
+        "body": "Every button and input is at least 44 px in each direction; sets, segments and list rows are at least 48 px high, the main button max(3.25rem, 48px). A smaller mark, such as the info icon beside \"RIR\", gets an invisible larger target.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Rule",
+        "body": "No shadows, gradients or tinted boxes. If two things need separating, use space first and a 1px hairline second.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Pressable Rule",
+        "body": "On paper, only what can be pressed is filled. Text, hints and facts have no box; the three status surfaces above are the only exceptions.",
+        "section": "components"
+      },
+      {
+        "name": "The One Body Rule",
+        "body": "A figure comes from the drawing kit or it is not shown. No photos, no other illustration style.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do take field colours from `FIELDS` in `public/rig.js`, and use `var(--field)` with `var(--on)` in CSS.",
+      "Do keep near-black (#0e0e10) on every field, by day and night.",
+      "Do leave out a far limb that coincides with the near one, and draw a far leg that carries the weight in solid ink.",
+      "Do keep sets, weight and \"Erledigt\" in the bar at the bottom.",
+      "Do use `var(--radius)` (6px) for every new control, and at least 44 px in each direction.",
+      "Do check each change at 320 px, 200 % type, landscape, desktop and in dark mode.",
+      "Do separate content with space and 1px lines."
+    ],
+    "donts": [
+      "Don't put white text on a field; it reaches at most 2.4:1.",
+      "Don't give silver to unit A, B or C while it is in progress or complete, or a unit colour to \"C zuhause\" or a page without a unit.",
+      "Don't draw the plate in front of the body in the squat or hip thrust, or behind it in the deadlift or Romanian deadlift.",
+      "Don't fill or outline a hint, a fact or a list row.",
+      "Don't add shadows, gradients, pastel cards or neon on black.",
+      "Don't add a second typeface, or load a font from another server.",
+      "Don't make the bar stick on screens lower than 33rem in portrait or 21rem in landscape, unless it holds a single button."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "772bd4480a9216cc310da10dedee6a56c83cb672a0d06b7b4b004be2fe51d19a"
+  }
+}

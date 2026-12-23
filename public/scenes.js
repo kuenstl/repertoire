@@ -42,7 +42,7 @@ const gobletFront = ({ e }) => {
   return front({ neck: [120, 101], hip: [120, 160], leftArm: { hand: [113, 122], elbow: [93, 131] }, rightArm: { hand: [127, 122], elbow: [147, 131] },
     leftLeg: { ankle: [94, 198], knee: [120 - w, y], front: 1 }, rightLeg: { ankle: [146, 198], knee: [120 + w, y], front: 1 } })
     + kettlebell([120, 116]) // the arms again, in front of the kettlebell
-    + `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${arms}" stroke="#f3f1ec" stroke-width="17"/><path d="${arms}" stroke="#1d2128" stroke-width="12"/></g>`;
+    + `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${arms}" stroke="var(--f-ground)" stroke-width="17"/><path d="${arms}" stroke="var(--f-ink)" stroke-width="12"/></g>`;
 };
 /** The dumbbells travel in a vertical line over the middle of the feet. err "far": they drift away from the legs. */
 const rdl = (barbell, beside = "") => ({ d, e, err }) => {
@@ -58,7 +58,7 @@ const splitSquat = ({ d }) => {
 };
 const weightEnd = ([x, y]) => `<rect class="load" x="${x - 9}" y="${y - 7}" width="18" height="18" rx="4"/>`; // dumbbell seen from its end
 /** From the front, low: the thigh of the rear leg points down, its shin is hidden behind it. */
-const lungeFront = ({ e }) => `<path d="M111 146V186" fill="none" stroke="#a9aba9" stroke-width="17" stroke-linecap="round"/>`
+const lungeFront = ({ e }) => `<path d="M111 146V186" fill="none" stroke="var(--f-far)" stroke-width="17" stroke-linecap="round"/>`
   + front({ neck: [120, 85], hip: [120, 146], leftArm: { hand: [92, 150], bend: "l" }, rightArm: { hand: [148, 150], bend: "r" }, rightLeg: { ankle: [131, 198], knee: [mix(133, 117, e), 155], front: 1 } })
   + weightEnd([92, 152]) + weightEnd([148, 152]);
 const splitFront = (p) => bench(82, 158, 160) + lungeFront(p);
@@ -141,7 +141,7 @@ const hipThrust = ({ d, e, err }) => {
   const shoulder = [68, 140], arch = err === "arch" ? e : 0, feet = err === "feet" ? 24 * e : 0, a = mix(-37, -7.5, d) + 9 * arch;
   const hip = at(shoulder, a, 60), bar = plus(hip, 0, -26);
   return wall(2, 90) + bench(14, 82, 152) + side({ hip, torso: 180 + a, head: mix(136, 160, d) + 12 * arch, curve: 24 * arch, farLeg: { ankle: [176 + feet, 198], bend: "u" }, nearLeg: { ankle: [170 + feet, 198], bend: "u" },
-    nearArm: { hand: plus(bar, -2, 3), bend: "d" } }) + plate(bar, 25);
+    nearArm: { hand: plus(bar, -2, 3), bend: "d" }, disc: plate(bar, 25) });
 };
 const seatedCalf = ({ d, e }) => {
   const near = onToes([130.5, 187], mix(14, -45, d)), hip = [78, 142], knee = joint(hip, near.ankle, 46, 44, "u"), weight = plus(knee, mix(-18, 3, e), mix(-15, -14, e));
@@ -204,16 +204,16 @@ const benchStart = ({ d }) => {
 /** Standing leg grey, free leg dark. err "round": the back gives way and the free leg stays low. */
 const singleHinge = (loaded) => ({ d, e }) => {
   const hip = mixP([114, 109], [94, 117], d), torso = mix(88, 6, d) - 10 * e, shoulder = at(hip, torso, 60), hand = hang(shoulder, mix(118.5, loaded ? 144 : 154, d), 63), a = mix(263, 177, d) + 32 * e;
-  return side({ hip, torso, head: torso - 34 * e, curve: 34 * e, farLeg: { ankle: [118, 198] }, farArm: straight(plus(hand, -7, -1)), nearLeg: { ankle: at(hip, a, 88), bend: "none", foot: mix(0, -90, d) }, nearArm: straight(hand) })
+  return side({ hip, torso, head: torso - 34 * e, curve: 34 * e, farLeg: { ankle: [118, 198], work: true }, farArm: straight(plus(hand, -7, -1)), nearLeg: { ankle: at(hip, a, 88), bend: "none", foot: mix(0, -90, d) }, nearArm: straight(hand) })
     + (loaded ? dumbbell(plus(hand, 0, 4)) : "");
 };
 /** From behind, bent forward: the pelvis is what you see, the free foot points at you, the dumbbell is on its side. err: the free side opens. */
 const hingeBehind = (loaded) => ({ e }) => {
   const turn = 24 * e, stand = [108, 118], free = at(stand, turn, 27);
   const arms = [-1, 1].map((s) => [120 + s * 25, 176]);
-  return arms.map(([x]) => `<path d="M${x} 126V174" fill="none" stroke="#a9aba9" stroke-width="12" stroke-linecap="round"/>`).join("") + `<circle cx="120" cy="100" r="13" class="far"/>` + leg("ink", stand, { ankle: [110, 198], bend: "none", flip: true }, "far ")
-    + `<path d="M${stand}L${free}" stroke="#f3f1ec" stroke-width="37" stroke-linecap="round"/><path d="M${stand}L${free}" stroke="#1d2128" stroke-width="31" stroke-linecap="round"/>`
-    + `<g transform="translate(${free[0]} ${free[1]}) rotate(${-turn * 2.6})"><rect x="-10" y="-9" width="20" height="38" rx="10" fill="#a9aba9" stroke="#f3f1ec" stroke-width="4"/></g>`
+  return arms.map(([x]) => `<path d="M${x} 126V174" fill="none" stroke="var(--f-far)" stroke-width="12" stroke-linecap="round"/>`).join("") + `<circle cx="120" cy="100" r="13" class="far"/>` + leg("ink", stand, { ankle: [110, 198], bend: "none", flip: true }, "far ")
+    + `<path d="M${stand}L${free}" stroke="var(--f-ground)" stroke-width="37" stroke-linecap="round"/><path d="M${stand}L${free}" stroke="var(--f-ink)" stroke-width="31" stroke-linecap="round"/>`
+    + `<g transform="translate(${free[0]} ${free[1]}) rotate(${-turn * 2.6})"><rect x="-10" y="-9" width="20" height="38" rx="10" fill="var(--f-far)" stroke="var(--f-ground)" stroke-width="4"/></g>`
     + (loaded ? weightEnd(arms[1]) : "");
 };
 const pelvisLine = (j, { e }) => { const a = [108, 90], b = at(a, 24 * e, 27); return [{ line: [at(a, 24 * e, -14), at(b, 24 * e, 14)] }]; };
@@ -249,19 +249,19 @@ const backSquat = ({ d, e }) => {
   const torso = mix(80, 53, d) - 8 * e, rad = (torso * Math.PI) / 180, x = 125 - (64.8 * Math.cos(rad) - 11.9 * Math.sin(rad)), hip = [x, mix(110.5, 161, d)], shoulder = at(hip, torso, 60);
   const bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(at(shoulder, torso, -28), torso + 90, 4);
   return stand.behind
-    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true } }) + stand.front + plate(bar, 28);
+    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true }, disc: plate(bar, 28) }) + stand.front;
 };
 /** Taking the bar out of the cups: 0 under the bar, 1 lifted, 2–5 three small steps back and feet together. */
 const walkOut = ({ d }) => {
   const [hip, near, far, low] = keyed([[63, 63, 63, 4], [63, 63, 63, 0], [53, 42, 63, 0], [32, 42, 21, 0], [11, 0, 21, 0], [0, 0, 0, 0]], d), step = d > 1 ? 6 * Math.sin(Math.PI * (d % 1)) : 0, k = Math.floor(d), torso = 80;
   const at0 = [125.4 + hip, 110.5 + low], shoulder = at(at0, torso, 60), bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(at(shoulder, torso, -28), torso + 90, 4);
-  return stand.behind + side({ hip: at0, torso, head: 84, farLeg: { ankle: [124 + far, 198 - (k === 2 || k === 4 ? step : 0)] }, nearLeg: { ankle: [118 + near, 198 - (k === 1 || k === 3 ? step : 0)] }, nearArm: { hand: bar, elbow, forearm: true } })
-    + stand.front + plate(bar, 28);
+  return stand.behind + side({ hip: at0, torso, head: 84, farLeg: { ankle: [124 + far, 198 - (k === 2 || k === 4 ? step : 0)] }, nearLeg: { ankle: [118 + near, 198 - (k === 1 || k === 3 ? step : 0)] }, nearArm: { hand: bar, elbow, forearm: true }, disc: plate(bar, 28) })
+    + stand.front;
 };
 /** From the front or from behind, d = 1 at the bottom, where the bar almost reaches the safety arms. e: the knees fall in. */
 const squatFacing = (rear) => ({ d, e }) => {
   const w = mix(mix(17, 33, d), 15, e), y = mix(mix(154, 157, d), 160, e), bar = mix(52, 102, d), disc = (x) => `<rect class="load" x="${x}" y="${bar - 30}" width="11" height="60" rx="4"/>`;
-  const barbell = `<path d="M20 ${bar}H220" stroke="#c2410c" stroke-width="5" stroke-linecap="round"/>` + disc(26) + disc(203);
+  const barbell = `<path d="M20 ${bar}H220" stroke="var(--f-ink)" stroke-width="5" stroke-linecap="round"/>` + disc(26) + disc(203);
   const lifter = front({ neck: [120, bar - 1], hip: [120, mix(110, 160, d)], leftArm: { hand: [76, bar], elbow: [85, bar + 29] }, rightArm: { hand: [164, bar], elbow: [155, bar + 29] },
       leftLeg: { ankle: [94, 198], knee: [120 - w, y], front: 1 }, rightLeg: { ankle: [146, 198], knee: [120 + w, y], front: 1 } });
   return rear ? rackBack.stands + lifter + rackBack.arms + barbell : barbell + lifter + rackFront;
@@ -341,7 +341,7 @@ const letters = ({ d }) => {
 /** Shoulders on the floor, d = 0: hips down. one: the other leg stays long in the air. */
 const bridge = (one) => ({ d, e }) => {
   const shoulder = [63, 194], a = mix(1, 28, d) + 6 * e, hip = at(shoulder, a, 60);
-  return side({ hip, torso: 180 + a, head: 180, curve: 26 * e, farLeg: { ankle: [one ? 160 : 168, 198], bend: "u" }, nearLeg: one ? { ankle: at(hip, mix(40, 30, d), 89), bend: "none", foot: 90 } : { ankle: [160, 198], bend: "u" }, nearArm: straight([126, 201]) });
+  return side({ hip, torso: 180 + a, head: 180, curve: 26 * e, farLeg: { ankle: [one ? 160 : 168, 198], bend: "u", work: one }, nearLeg: one ? { ankle: at(hip, mix(40, 30, d), 89), bend: "none", foot: 90 } : { ankle: [160, 198], bend: "u" }, nearArm: straight([126, 201]) });
 };
 /** Flat on the floor (0) to shoulders and legs lifted (1). err: the lower back lifts. */
 const hollow = ({ d, e }) => {
@@ -356,10 +356,10 @@ const plankReach = ({ d }) => {
 /** From the front, looking along the body: one hand on the floor, the other arm reaches towards you, hips and feet behind. err: the hips turn open. */
 const plankFront = ({ e }) => {
   const turn = 24 * e, tilt = 12 * e, hip = [120, 140], hips = [-1, 1].map((s) => at(hip, turn, s * 13)), feet = [[96, 198], [144, 198]];
-  const legs = hips.map((h, i) => `<path d="M${h}L${feet[i]}" stroke="#a9aba9" stroke-width="13" stroke-linecap="round"/><path d="M${feet[i]}v6" stroke="#a9aba9" stroke-width="11" stroke-linecap="round"/>`).join("");
+  const legs = hips.map((h, i) => `<path d="M${h}L${feet[i]}" stroke="var(--f-far)" stroke-width="13" stroke-linecap="round"/><path d="M${feet[i]}v6" stroke="var(--f-far)" stroke-width="11" stroke-linecap="round"/>`).join("");
   const l = at([120, 122], tilt, -19), r = at([120, 122], tilt, 19);
-  return legs + `<path d="M${hips[0]}L${hips[1]}" stroke="#a9aba9" stroke-width="24" stroke-linecap="round"/><path d="M${l}L${r}" stroke="#1d2128" stroke-width="25" stroke-linecap="round"/>`
-    + `<path d="M${l}L100 200" stroke="#f3f1ec" stroke-width="19" stroke-linecap="round"/><path d="M${l}L100 200" stroke="#1d2128" stroke-width="13" stroke-linecap="round"/>`
+  return legs + `<path d="M${hips[0]}L${hips[1]}" stroke="var(--f-far)" stroke-width="24" stroke-linecap="round"/><path d="M${l}L${r}" stroke="var(--f-ink)" stroke-width="25" stroke-linecap="round"/>`
+    + `<path d="M${l}L100 200" stroke="var(--f-ground)" stroke-width="19" stroke-linecap="round"/><path d="M${l}L100 200" stroke="var(--f-ink)" stroke-width="13" stroke-linecap="round"/>`
     + `<circle cx="120" cy="108" r="15" class="ink halo"/><circle cx="${r[0] + 3}" cy="${r[1] - 3}" r="10" class="ink halo"/>`;
 };
 const plankHips = (j, { e }) => [{ line: [at([120, 140], 24 * e, -44), at([120, 140], 24 * e, 44)] }];
@@ -452,7 +452,7 @@ const pallofPoints = ({ d, e }) => {
   return { p, hands: p(0, mix(30, 80, d)), elbow: (s) => p(s * mix(36, 15, d), mix(16, 42, d)), shoulder: (s) => p(s * 25, 2) };
 };
 const pallofAbove = (state) => {
-  const { p, hands, elbow, shoulder } = pallofPoints(state), foot = (s) => `<path class="spine" style="stroke:#a9aba9;stroke-width:15" d="M${132 + s * 22} 156V128"/>`;
+  const { p, hands, elbow, shoulder } = pallofPoints(state), foot = (s) => `<path class="spine" style="stroke:var(--f-far);stroke-width:15" d="M${132 + s * 22} 156V128"/>`;
   return `<rect class="gear" x="8" y="84" width="20" height="20" rx="4"/>` + foot(-1) + foot(1) + band([28, 94], hands)
     + `<path class="spine" style="stroke-width:28" d="M${shoulder(-1)}L${shoulder(1)}"/>` + inFront(shoulder(-1), elbow(-1), hands) + inFront(shoulder(1), elbow(1), hands) + `<circle class="ink halo" cx="${p(0, 4)[0]}" cy="${p(0, 4)[1]}" r="16"/>`;
 };
@@ -516,10 +516,10 @@ const farmerFront = ({ e }) => {
 /** On all fours, the near leg long to the side, so it looks short from here. d = 1: hips back. e: the back rounds. */
 const rockBack = ({ d, e }) => {
   const knee = [88, 199], hip = at(knee, mix(88, 131, d), 46), foot = [104, 198], torso = mix(11.5, 15, d);
-  return side({ hip, torso, head: mix(4, 0, d) - 36 * e, curve: 40 * e, farLeg: { ankle: [44, 199], knee, foot: 200 }, farArm: straight([150, 201]), nearLeg: { ankle: foot, knee: mixP(hip, foot, 0.51) }, nearArm: straight([143, 201]) });
+  return side({ hip, torso, head: mix(4, 0, d) - 36 * e, curve: 40 * e, farLeg: { ankle: [44, 199], knee, foot: 200, work: true }, farArm: straight([150, 201]), nearLeg: { ankle: foot, knee: mixP(hip, foot, 0.51) }, nearArm: straight([143, 201]) });
 };
 /** From behind: one knee under the hip, the other leg long to the side. */
-const rockBehind = () => `<path d="M124 146V197" fill="none" stroke="#a9aba9" stroke-width="12" stroke-linecap="round"/><circle class="far" cx="107" cy="122" r="13"/>` + leg("ink halo", [128, 152], { ankle: [202, 198], bend: "none", front: 1 }, "")
+const rockBehind = () => `<path d="M124 146V197" fill="none" stroke="var(--f-far)" stroke-width="12" stroke-linecap="round"/><circle class="far" cx="107" cy="122" r="13"/>` + leg("ink halo", [128, 152], { ankle: [202, 198], bend: "none", front: 1 }, "")
   + `<path class="spine" style="stroke-width:32" d="M92 148H122"/><path class="spine" style="stroke-width:19" d="M88 152V197"/>`;
 /** Kneeling with the feet held, d = 0 upright, 1 caught with the hands. e: the hips bend. */
 const nordic = ({ d, e }) => {

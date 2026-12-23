@@ -67,11 +67,12 @@ Weights are in kg with a decimal comma; "2 ×" means per dumbbell.
 - **Generated figures.** Pictograms and moving figures come from the project's own drawing scripts
   (`public/rig.js` and what uses it). No stock photos, no external videos.
 
-The name "Trainingsplan" and the orange barbell icon are in use but were not confirmed as fixed.
+The name "Trainingsplan" stays. The look (black figures on one flat colour per unit, and an icon to match) was chosen by the owner in
+December 2026.
 
 ## Evidence on Hand
 
-- 63 exercises, 14 of them not in the initial plan, each with a pictogram and technique still (`public/img/`), a movement (`public/scenes.js`), technique points
+- 63 exercises, 14 of them not in the initial plan, each with a pictogram (`public/poses.js`), a movement (`public/scenes.js`), technique points
   (`public/focus.js`), advice (`public/advice.js`) and trained muscles (`public/muscles.js`).
 - The technique points follow a literature check from December 2026. Most are coaching consensus; the few backed by
   studies, and the disputed ones, are listed at the top of `public/focus.js`. Do not present consensus as proven.
