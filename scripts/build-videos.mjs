@@ -125,7 +125,7 @@ footer{position:absolute;left:84px;right:84px;top:1462px;height:370px}footer>*{p
 .lead{font-size:54px;line-height:1.28;font-weight:600;text-wrap:balance}.cap{display:flex;gap:34px}.num{flex:none;width:92px;height:92px;border-radius:50%;background:#15803d;color:#fff;font-size:52px;font-weight:700;display:grid;place-items:center}
 h2{font-size:66px;line-height:1.12;font-weight:750;letter-spacing:-.015em;padding-top:9px;text-wrap:balance}.cap p{font-size:46px;line-height:1.3;color:#4d525c;margin-top:14px;text-wrap:pretty}.bad .num{background:#b91c1c}.bad h2{color:#b91c1c}
 ul{list-style:none}li{display:flex;align-items:center;gap:30px;font-size:52px;line-height:1.2;font-weight:650;margin-bottom:22px}li svg{width:62px;flex:none}.many li{font-size:48px;margin-bottom:9px}
-.inset rect.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}.body{fill:#c9cbc8}.print{fill:#1d2128}.guide{fill:none;stroke:${GREEN};stroke-width:2;stroke-dasharray:4 4}${STYLE.split("@media")[0]}`;
+.inset rect.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}text.scale{fill:#15803d}.span{fill:none;stroke:${GREEN};stroke-width:2.5;stroke-linecap:round}.print{fill:#1d2128}.guide{fill:none;stroke:${GREEN};stroke-width:2;stroke-dasharray:4 4}${STYLE.split("@media")[0]}`;
 
 // ---------- output ----------
 const args = process.argv.slice(2), sheet = args[0] === "--sheet" ? args.splice(0, 2)[1] : null;

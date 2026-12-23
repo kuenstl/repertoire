@@ -2,7 +2,7 @@
 // captions for the technique view (public/focus.js). Poses are here, technique points in icon-focus.mjs. Run `npm run icons`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import focus from "./icon-focus.mjs";
-import { arrow, at, bench, box, dumbbell, floor, front, kettlebell, plate, side, svg, swing, tick, wall, warnings, word } from "./icon-rig.mjs";
+import { arrow, at, bench, box, dumbbell, floor, front, kettlebell, plate, rack, side, svg, swing, tick, wall, warnings, word } from "./icon-rig.mjs";
 
 const f = floor();
 const up = (x, y1 = 130, y2 = 86) => arrow([x, y1], [x, y2]);
@@ -34,10 +34,10 @@ const icons = {
   },
   "lh-kniebeuge": (technique) => {
     const bar = [125, 102];
-    const lifter = side({ hip: [95.5, 161], torso: 53, head: 66, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow: [111, 133], forearm: true } }) + plate(bar, 30);
-    if (!technique) return { art: f + lifter + up(196) };
-    // The rack appears only here, where a caption explains it: posts, base and the safety bar just under the barbell.
-    return { scale: 0.85, dx: -44, art: floor(44, 294) + `<path class="wall" d="M50 16V203H188V16"/><path class="safety" d="M50 114H188"/>` + lifter };
+    const lifter = side({ hip: [95.5, 161], torso: 53, head: 66, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow: [111, 133], forearm: true } }), disc = plate(bar, 30);
+    if (!technique) return { art: f + lifter + disc + up(196) };
+    // The rack appears only here, where a caption explains it: posts, base and the two safety arms just under the barbell.
+    return { scale: 0.85, dx: -44, art: floor(44, 294) + rack.behind + lifter + rack.front + disc };
   },
   "rdl-kh": () => ({
     art: f + side({ ...hinge, bar: [137, 168], farArm: straight([142, 164]), nearArm: straight([136, 163]) }) + dumbbell([137, 168]) + arrow([66, 118], [28, 118]),
@@ -114,7 +114,7 @@ const icons = {
   }),
   "schulterdruecken": () => ({
     scale: 0.8,
-    art: f + front({ neck: [120, 47], hip: [120, 109], leftArm: { hand: [84, 0], bend: "l" }, rightArm: { hand: [156, 0], bend: "r" }, leftLeg: { ankle: [106, 198], bend: "l" }, rightLeg: { ankle: [134, 198] } })
+    art: f + front({ neck: [120, 47], hip: [120, 109], leftArm: { hand: [84, 0], bend: "l" }, rightArm: { hand: [156, 0], bend: "r" }, leftLeg: { ankle: [109, 198], bend: "none", front: 1 }, rightLeg: { ankle: [131, 198], bend: "none", front: 1 } })
       + dumbbell([84, -4]) + dumbbell([156, -4]) + up(38, 60, 12) + up(202, 60, 12),
   }),
   "schulterdruecken-kniend": () => ({
