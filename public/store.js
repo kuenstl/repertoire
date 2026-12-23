@@ -92,7 +92,7 @@ export function add(change) {
 /** After logging out nothing stays on the phone. */
 export function forget() {
   const key = `training:${user()}`;
-  for (const k of [key, "training:user", "drafts", "rest"]) { delete memory[k]; try { localStorage.removeItem(k); } catch { /* was never stored */ } }
+  for (const k of [key, "training:user", "drafts", "rest", "place"]) { delete memory[k]; try { localStorage.removeItem(k); } catch { /* was never stored */ } }
 }
 
 // ---------- server ----------

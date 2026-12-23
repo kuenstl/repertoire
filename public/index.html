@@ -14,13 +14,9 @@
 </head>
 <body>
   <p id="net" role="status" hidden></p>
+  <nav id="return" aria-label="Zurück" hidden><button type="button"></button></nav>
   <main id="app"><p class="muted pad">Lädt …</p></main>
   <p id="status" class="sr-only" role="status"></p>
-  <nav class="tabs" aria-label="Ansicht">
-    <button data-tab="today" class="on" aria-current="page">Heute</button>
-    <button data-tab="plan">Plan</button>
-    <button data-tab="exercises">Übungen</button>
-  </nav>
   <dialog id="technique" aria-labelledby="technique-title"><div id="technique-body"></div><p id="technique-status" class="sr-only" role="status"></p></dialog>
   <script src="/app.js" type="module"></script>
 </body>
