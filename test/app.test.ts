@@ -84,6 +84,9 @@ describe("moving figure", () => {
         warnings.length = 0;
         for (let k = 0; k <= 24; k++) expect(stage(v, s, (s.dur * k) / 24, 1)).not.toMatch(/NaN|undefined/);
         expect([name, i, warnings]).toEqual([name, i, []]);
+        // A far arm or leg is there during the whole scene or not at all: nothing blinks.
+        const limbs = new Set(Array.from({ length: 61 }, (_, k) => stage(v, { ...s, cue: null }, (s.dur * k) / 60, (s.dur * k) / 60).split('class="far"').length));
+        expect([name, i, limbs.size]).toEqual([name, i, 1]);
         const bare = { ...s, cue: null }; // without the marker, which may change from wrong to right
         if (!s.cut) expect([name, i, stage(v, bare, s.dur, 1) === stage(v, bare, 0, 1)]).toEqual([name, i, true]);
       });

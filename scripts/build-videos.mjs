@@ -7,7 +7,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { clamp, group, n, out, stage, timeline, vis } from "../public/figure.js";
+import { clamp, group, n, out, settled, stage, timeline, vis } from "../public/figure.js";
 import focus from "../public/focus.js";
 import { figureStyle, inset, onField, warnings } from "../public/rig.js";
 import scenes from "../public/scenes.js";
@@ -43,6 +43,8 @@ function frame(v, t) {
 <svg class="stage" viewBox="0 0 240 240">${art}</svg>${small}<div class="view" style="opacity:${n(labelO)}">${s.label ?? before?.label ?? ""}</div><footer>${caps}</footer>`;
 }
 
+/** The timeline with the far limbs settled for each scene, so that none blinks. */
+const film = (name) => { const v = timeline(name); return { ...v, list: v.list.map((s) => settled(v, s)) }; };
 const CSS = `*{box-sizing:border-box;margin:0;padding:0}body{width:${W}px;height:${H}px;background:${BG};color:#0e0e10;font-family:"Schibsted Grotesk",system-ui,sans-serif;overflow:hidden;position:relative}
 header{position:absolute;left:84px;right:84px;top:150px}small{display:block;color:#0e0e10;font-size:40px;font-weight:700}h1{font-size:112px;line-height:1.1;font-weight:800;letter-spacing:-.025em;white-space:nowrap}h1.long{font-size:74px;line-height:1.6}
 .steps{position:absolute;left:84px;right:84px;top:358px;display:flex;gap:14px}.steps i{flex:1;height:12px;border-radius:9px;background:#aeb3bc;overflow:hidden}.steps b{display:block;height:100%;background:#0e0e10}
@@ -74,7 +76,7 @@ const tooLong = new Set();
 if (sheet) {
   const page = await newPage(0.2), shots = [];
   for (const name of names) {
-    const v = timeline(name);
+    const v = film(name);
     for (let t = 0.25; t < v.end; t += 0.5) {
       (await show(page, frame(v, t))).forEach((x) => tooLong.add(`${name}: ${x}`));
       shots.push(`<img src="data:image/png;base64,${(await page.screenshot()).toString("base64")}">`);
@@ -88,7 +90,7 @@ if (sheet) {
   mkdirSync(dir, { recursive: true });
   const pages = await Promise.all([1, 2, 3, 4].map(() => newPage(OUT_W / W)));
   for (const name of names) {
-    const v = timeline(name), total = Math.round(v.end * FPS);
+    const v = film(name), total = Math.round(v.end * FPS);
     const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "png", "-i", "-", "-c:v", "libx264", "-crf", "20", "-preset", "slow",
       "-vf", "scale=in_range=pc:out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
       "-movflags", "+faststart", new URL(`${name}.mp4`, dir).pathname], { stdio: ["pipe", "inherit", "inherit"] });

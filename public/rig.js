@@ -13,6 +13,8 @@ export const warnings = [];
 let current = "";
 /** Joints of the pose drawn last; the focus overlay attaches its markers to them. */
 let joints = {};
+/** Side view: how far the far limbs are from the near ones, and which of them a moving figure leaves out ({ arm, leg }, null for a still one). */
+let gaps = {}, covered = null;
 
 /** Middle joint of a two-part limb; `bend` says which way the joint points, "none" = straight limb (slightly foreshortened if the target is near). */
 export function joint(from, to, a, b, bend) {
@@ -120,8 +122,10 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
   const headSvg = `<circle class="ink${headOverArm ? " halo" : ""}" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>`;
   const near = nearArm ? arm("ink halo", shoulder, nearArm, "") : "";
   const nearLimb = nearLeg ? leg("ink halo", hip, nearLeg, "") : "", farLimb = farLeg ? leg(farLeg.work ? "ink halo" : "far", hip, farLeg, "far ") : "", farther = farArm ? arm("far", shoulder, farArm, "far ") : "";
-  const apart = (one, two, ...names) => (one && two && !one.toViewer === !two.toViewer && names.every((k) => dist(joints[k], joints["far " + k]) < 15) ? "" : null);
-  const svgOut = disc + (apart(nearArm, farArm, "elbow", "hand") ?? farther) + (apart(nearLeg, farLeg, "knee", "ankle") ?? farLimb) + nearLimb
+  const gap = (one, two, ...names) => (one && two && !one.toViewer === !two.toViewer ? Math.max(...names.map((k) => dist(joints[k], joints["far " + k]))) : Infinity);
+  gaps = { arm: gap(nearArm, farArm, "elbow", "hand"), leg: gap(nearLeg, farLeg, "knee", "ankle") };
+  const hidden = covered ?? { arm: gaps.arm < COVERED, leg: gaps.leg < COVERED };
+  const svgOut = disc + (hidden.arm ? "" : farther) + (hidden.leg ? "" : farLimb) + nearLimb
     + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
   for (const pre of ["", "far "]) {
     const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
@@ -239,12 +243,17 @@ export function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
     + `<path class="guide" d="M${cx - 21} 36V84M${cx + 21} 36V84"/><path class="span" d="M${cx - 21} 31H${cx + 21}M${cx - 21} 27V35M${cx + 21} 27V35"/>${print(-1)}${print(1)}</g>`;
 }
 
-/** A pose with the joints it was drawn from, for the moving figure. */
-export function posed(name, draw) {
+/** A far limb closer than this to the near one is covered by it. */
+export const COVERED = 15;
+/** A pose with the joints it was drawn from, for the moving figure. hide: far limbs to leave out, decided for a whole scene, so that none blinks. */
+export function posed(name, draw, hide = null) {
   current = name;
   joints = {};
-  const art = draw();
-  return { art, joints };
+  gaps = {};
+  covered = hide;
+  let art;
+  try { art = draw(); } finally { covered = null; }
+  return { art, joints, gaps };
 }
 
 /** One numbered marker: a ring on a joint, a line through joints, or an inset seen from above. */
