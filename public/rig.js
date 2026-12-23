@@ -101,12 +101,14 @@ export function leg(cls, hip, o, pre) {
 }
 
 /**
- * Side view. hip + torso angle place the body; near limbs are dark, far limbs grey.
+ * Side view. hip + torso angle place the body; near limbs are dark, far limbs paler.
  * bar = centre of the load: has to hang or rest in a vertical line over the middle of the feet, otherwise the figure would tip over.
+ * disc = a barbell plate on the back or the hip, drawn behind the body so that head and hands stay visible.
+ * A far limb that almost coincides with the near one is left out: it would only be a grey sliver. work: a far leg that carries the weight is as dark as the near one.
  * between = drawn behind the near arm, in front of the body (e.g. a barbell the hand holds).
  * curve bends the back upwards on the canvas (a trunk that leans or lies), bow towards the front of the body (a trunk that stands).
  */
-export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", face = 1, bar }) {
+export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, nearLeg, farLeg, headOverArm = false, between = "", disc = "", face = 1, bar }) {
   const shoulder = at(hip, torso, LEN.torso);
   const headAt = at(shoulder, head ?? torso, LEN.neck);
   const centre = [(hip[0] + shoulder[0]) / 2, (hip[1] + shoulder[1]) / 2], bent = (k) => at(at(centre, 90, curve * k), torso - 90 * face, bow * k);
@@ -117,7 +119,9 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
     : shape("ink", capsule(hip, shoulder, 10, 11.5));
   const headSvg = `<circle class="ink${headOverArm ? " halo" : ""}" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>`;
   const near = nearArm ? arm("ink halo", shoulder, nearArm, "") : "";
-  const svgOut = (farArm ? arm("far", shoulder, farArm, "far ") : "") + (farLeg ? leg("far", hip, farLeg, "far ") : "") + (nearLeg ? leg("ink halo", hip, nearLeg, "") : "")
+  const nearLimb = nearLeg ? leg("ink halo", hip, nearLeg, "") : "", farLimb = farLeg ? leg(farLeg.work ? "ink halo" : "far", hip, farLeg, "far ") : "", farther = farArm ? arm("far", shoulder, farArm, "far ") : "";
+  const apart = (one, two, ...names) => (one && two && !one.toViewer === !two.toViewer && names.every((k) => dist(joints[k], joints["far " + k]) < 15) ? "" : null);
+  const svgOut = disc + (apart(nearArm, farArm, "elbow", "hand") ?? farther) + (apart(nearLeg, farLeg, "knee", "ankle") ?? farLimb) + nearLimb
     + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
   for (const pre of ["", "far "]) {
     const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
@@ -183,9 +187,9 @@ export const kettlebell = ([x, y], angle = -90) =>
 export const band = (...points) => { const d = `M${points.map(P).join("L")}`; return `<path class="handle rubber" d="${d}"/><path class="rubber in" d="${d}"/>`; };
 /** Limb of the front view that lies in front of the body: shoulder, elbow, hand. */
 export const inFront = (...points) => `<path class="safety cased" style="stroke-width:17;stroke-linejoin:round" d="M${points.map(P).join("L")}"/><path class="spine" style="stroke-width:12;stroke-linejoin:round" d="M${points.map(P).join("L")}"/>`;
-/** Weight plate. The hands grip the bar between the plates, so draw it after the figure; the hand shows through. */
+/** Weight plate: `disc` of the side view, or drawn after the figure when it hangs from the hands. */
 export const plate = ([x, y], r = 26) =>
-  `<circle class="plate through" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
+  `<circle class="plate" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;
 
 // ---------- motion ----------
 const tip = ([x, y], angle) => { const a = at([x, y], angle + 142, 11), b = at([x, y], angle - 142, 11); return `M${P(a)}L${P([x, y])}L${P(b)}`; };
@@ -212,9 +216,10 @@ export const FIELDS = { A: "#4bb1f5", B: "#5fc873", C: "#ffc21a", C_home: "#c9ce
 export const onField = (unit) => palette(FIELDS[unit] ?? FIELDS.none);
 export const PAPER = palette("#ffffff"), NIGHT = palette("#0e0e10", "#f4f4f6", "#0e0e10");
 
-const figure = ({ ground, ink, load, far, line, gear, steel }) => `.ink,.round,.spine{fill:${ink}}.halo{stroke:${ground};stroke-width:5;paint-order:stroke}.round{stroke:${ink};stroke-width:16;stroke-linejoin:round}`
+/** The variables are for what scenes.js strokes itself. */
+const figure = ({ ground, ink, load, far, line, gear, steel }) => `svg{--f-ground:${ground};--f-ink:${ink};--f-far:${far}}.ink,.round,.spine{fill:${ink}}.halo{stroke:${ground};stroke-width:5;paint-order:stroke}.round{stroke:${ink};stroke-width:16;stroke-linejoin:round}`
   + `.spine{fill:none;stroke:${ink};stroke-width:21;stroke-linecap:round}.far{fill:${far}}.line,.wall,.leg{fill:none;stroke:${line};stroke-width:3;stroke-linecap:round}.wall{stroke-width:8}.safety{fill:none;stroke:${steel};stroke-width:7;stroke-linecap:round}.leg{stroke-width:5}.cased{stroke:${ground};stroke-width:12}.beyond{opacity:.6}.arms{fill:${steel}}.top{fill:${line}}`
-  + `.gear{fill:${gear};stroke:${line};stroke-width:3}.load{fill:${load};stroke:${ink};stroke-width:4;stroke-linejoin:round}.handle{fill:none;stroke:${ink};stroke-width:5}.rubber{stroke-width:8;stroke-linejoin:round}.in{fill:none;stroke:${load};stroke-width:3.5}.plate{fill:${load};stroke:${ink};stroke-width:5}.through{fill-opacity:.8}`
+  + `.gear{fill:${gear};stroke:${line};stroke-width:3}.load{fill:${load};stroke:${ink};stroke-width:4;stroke-linejoin:round}.handle{fill:none;stroke:${ink};stroke-width:5}.rubber{stroke-width:8;stroke-linejoin:round}.in{fill:none;stroke:${load};stroke-width:3.5}.plate{fill:${load};stroke:${ink};stroke-width:5}`
   + `.move{fill:none;stroke:${ink};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.dash{stroke-dasharray:1 10}.thin{stroke-width:4}text{fill:${ink};font-family:"Schibsted Grotesk",system-ui,sans-serif;font-weight:700;text-anchor:middle}`
   + `.inset{fill:${WHITE};stroke:${INK};stroke-width:2}text.scale{fill:${INK}}.span{fill:none;stroke:${INK};stroke-width:2.5;stroke-linecap:round}.guide{fill:none;stroke:${INK};stroke-width:2;stroke-dasharray:4 4}.print{fill:${INK}}`;
 /** Technique points are white with a dark edge, mistakes red with a white one: both show on the body and on every field. */

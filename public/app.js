@@ -479,10 +479,10 @@ function viewExercise(s) {
       </header>
       <div class="do">
         ${undoHtml()}
-        ${ui.index === 0 && !log ? checklist("warmup", s, true) : ""}
         <div class="dosage"><p class="dose">${bigDose(it, it.sets_today)}</p>
           ${facts.length ? `<dl class="facts">${facts.map(([t, v]) => `<div><dt>${t === "RIR" ? rirButton("RIR") : t}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}</div>
         ${counted && ui.open.has("rir") ? `<p class="small hint">${RIR_TEXT}</p>` : ""}
+        ${ui.index === 0 && !log ? checklist("warmup", s, true) : ""}
         ${notes || it.sets_today !== it.sets ? `<p class="notes">${[notes && `<b>${esc(notes)}</b>`, it.sets_today !== it.sets && `Entlastung, sonst ${it.sets} Sätze.`].filter(Boolean).join(" ")}</p>` : ""}
         <p class="cue">${esc(it.cue)}</p>
         ${short ? `<p class="small muted">${short}</p>` : ""}
@@ -600,6 +600,7 @@ function showMotion() {
   button.innerHTML = icon(player.playing ? "pause" : "play");
   button.setAttribute("aria-label", player.playing ? "Bewegung anhalten" : "Bewegung abspielen");
   $body.querySelector(".stage").classList.toggle("overview", overview);
+  if (player.cue === null) $body.querySelector('[data-point=""]').setAttribute("aria-pressed", !overview); // all points at once: none is chosen
   if (player.cue === null) $body.querySelector(".stage-foot p").textContent = overview ? "Alle Punkte auf einen Blick" : "Tippe auf einen Punkt, die Figur zeigt ihn.";
 }
 function startPlayer(name) {
@@ -746,7 +747,7 @@ function checkWeight(it, w) {
   const usual = Math.max(it.current_weight ?? 0, it.target_max ?? 0), id = `${it.id}:${w}`;
   if (!w || !usual || w <= usual * 1.5 || w <= usual + 10 || confirmed === id) return;
   confirmed = id;
-  throw Object.assign(new Error(`${kg(w)} kg? ${it.current_weight ? `Zuletzt waren es ${kg(it.current_weight)} kg` : `Das Ziel ist ${it.target}`}. Wenn es stimmt, nochmal speichern.`), { field: "weight" });
+  throw Object.assign(new Error(`${kg(w)} kg? ${it.current_weight ? `Zuletzt waren es ${kg(it.current_weight)} kg` : `Das Ziel ist ${it.target}`}. Wenn es stimmt, einfach nochmal tippen.`), { field: "weight" });
 }
 const goto = (i) => { ui.index = i; ui.toHeading = true; scrollTo(0, 0); };
 /** Is this still the running session? It may have been ended elsewhere while its form was open. */
