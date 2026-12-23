@@ -1,4 +1,4 @@
-// Drawing kit for the exercise pictograms: one body with fixed limb lengths, plus equipment and arrows.
+// Drawing kit for the pictograms and the moving figure: one body with fixed limb lengths, plus equipment and arrows.
 // Units: 240 × 240 canvas, y down, floor at y = 206. Angles in degrees, 0 = right, 90 = up.
 
 export const FLOOR = 206;
@@ -225,7 +225,7 @@ export function inset({ kind = "feet", width = 1, out = 8, corner = "l" }) {
     + `<path class="guide" d="M${cx - 21} 36V84M${cx + 21} 36V84"/><path class="span" d="M${cx - 21} 31H${cx + 21}M${cx - 21} 27V35M${cx + 21} 27V35"/>${print(-1)}${print(1)}</g>`;
 }
 
-/** A pose with the joints it was drawn from, for the technique videos. */
+/** A pose with the joints it was drawn from, for the moving figure. */
 export function posed(name, draw) {
   current = name;
   joints = {};

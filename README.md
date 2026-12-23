@@ -17,16 +17,16 @@ static assets. No framework, no frontend build.
   warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone, unsaved input survives
   switching tabs and closing the app, and everything works without a connection.
 - **Worauf achten** – technique view per exercise (button in the training, or tap an exercise in the lists):
-  the critical body parts marked and numbered, stance / grip width seen from above, short captions,
-  then a common mistake with its fix, an easier variant and when to stop.
-  Every exercise also has a short silent video there (**Kurzvideo ansehen**), generated from the same figures: the movement,
-  each point in turn, and typical mistakes followed by the correct form. It is loaded only when tapped.
+  a figure repeats the whole movement. Tap a technique point and it shows only that one, over and over: the typical mistake in red
+  where there is one, then the correct form, with stance / grip width seen from above. It stays in view while you read on.
+  Paused, it shows all points numbered on the body; with "reduce motion" set on the phone it starts that way.
+  Below: a common mistake with its fix, an easier variant and when to stop.
 - **Plan** – one unit at a time, opening on the next one: phases with their weeks and deload, done units ticked, warm-up, targets
   and (in the current phase) last weights. Tapping an exercise shows what the card says about it (cue, note, reserve, rest) above the
   technique view, and "Vorige" / "Nächste" lead through the unit.
-- **Übungen** – all exercises by muscle group, with what they train, a one-sentence summary, explanation and video.
+- **Übungen** – all exercises by muscle group, with what they train and a one-sentence summary; a tap opens the technique view.
 - **Installable and offline** – add it to the home screen. After the first visit it opens without a connection, and a whole
-  training can be done that way; entries are sent when the phone is online again. Videos are kept once watched.
+  training can be done that way; entries are sent when the phone is online again. The moving figures are drawn on the phone, so they work offline too.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
   set the current week, log past sessions. Works on the owner's plan only.
 - **Users** – everyone Cloudflare Access lets in has their own plan, week and history. Nobody sees anybody else's.
@@ -61,13 +61,15 @@ static assets. No framework, no frontend build.
 | `public/sw.js` | Service worker: the files of the app, offline. `npm run sw` updates its file list and version |
 | `migrations/` | D1 schema and seed |
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
-| `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` and `public/focus.js` |
+| `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` |
 | `public/advice.js` | Common mistake, easier variant and stop sign per exercise, edited by hand |
 | `public/muscles.js` | Muscle group and trained muscles per exercise, edited by hand |
-| `scripts/icon-focus.mjs` | What to watch per exercise: markers and captions of the technique view |
-| `scripts/build-videos.mjs` | The technique videos; `npm run videos` regenerates `public/video/*.mp4` and `public/videos.js` |
-| `scripts/video-scenes.mjs` | How each exercise moves in its video, and what is shown per technique point |
-| `scripts/icon-rig.mjs` | Drawing kit: body with fixed limb lengths, equipment, arrows, markers |
+| `public/focus.js` | What to watch per exercise: technique points and where they are on the body |
+| `public/scenes.js` | How each exercise moves, and what the figure shows per technique point |
+| `public/rig.js` | Drawing kit: body with fixed limb lengths, equipment, arrows, markers |
+| `public/figure.js` | One frame of the moving figure as SVG, and how its scenes repeat |
+| `public/player.js` | Plays the figure in the technique view |
+| `scripts/build-videos.mjs` | The same scenes as captioned films (`public/video/*.mp4`, `npm run videos`). The app no longer uses them |
 
 ## Local development
 
@@ -142,14 +144,14 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 - The plan week follows the calendar: week 1 starts on the Monday stored in `state.start_date`
   (set by **Woche ändern** in the app or `set_week`).
 - `public/icon-*.png` and `apple-touch-icon.png` are rendered from `public/icon.svg`; re-render them when it changes.
-- `npm run videos` needs ffmpeg, the font Inter and a global Playwright with Chromium. To add a video, add the exercise to
-  `video-scenes.mjs`, check the motion with `npm run videos -- --sheet sheet.png <name>`, then run `npm run videos -- <name>`.
-  After changing a pose or caption in `icon-rig.mjs` or `icon-focus.mjs`, render the videos again.
-- A new exercise for everybody needs a pose in `build-icons.mjs`, technique points in `icon-focus.mjs`, a scene in
-  `video-scenes.mjs`, entries in `advice.js` and `muscles.js`, and a new migration that inserts it (see
-  `0005_more_exercises.sql`); then `npm run icons`, the video and `npm run sw`. It is then in the list, but in nobody's plan:
-  that takes `add_plan_item` or `update_plan_item` through MCP.
-- An exercise added through MCP has a technique view, a video and a muscle group only if it uses one of the generated pictograms;
+- To check a motion, open the exercise in the app, or run `npm run videos -- --sheet sheet.png <name>` for a contact sheet (needs
+  the font Inter and a global Playwright with Chromium). The MP4 files are kept for now but not used by the app, so they need no new
+  rendering after a change; `npm run videos -- <name>` does it (needs ffmpeg too).
+- After changing a pose in `rig.js` or `scenes.js`, or a point in `focus.js`, run `npm run icons` and `npm run sw`.
+- A new exercise for everybody needs a pose in `build-icons.mjs`, technique points in `focus.js`, a scene in `scenes.js`, entries in
+  `advice.js` and `muscles.js`, and a new migration that inserts it (see `0005_more_exercises.sql`); then `npm run icons` and
+  `npm run sw`. It is then in the list, but in nobody's plan: that takes `add_plan_item` or `update_plan_item` through MCP.
+- An exercise added through MCP has a technique view, a moving figure and a muscle group only if it uses one of the generated pictograms;
   otherwise it is listed under "Weitere Übungen".
 - `exercises.video_url` is unused since migration 0004: there are no links to external videos any more.
 - Changing the plan after deployment is done through MCP (data lives in D1). `seed-data.mjs`

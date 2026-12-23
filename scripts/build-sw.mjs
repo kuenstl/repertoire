@@ -14,11 +14,10 @@ const hash = (files) => {
 export function build() {
   const all = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith("."))
     .map((e) => `${e.parentPath}/${e.name}`.replaceAll("\\", "/").replace(/\/+/g, "/").slice(dir.length)).sort();
-  // The PNG icons are only needed for installing.
+  // The PNG icons are only needed for installing; the app does not play the video files, it draws the figure itself.
   const app = all.filter((f) => f !== "sw.js" && !f.startsWith("video/") && !f.endsWith(".png"));
   const lines = [
     `const VERSION = "${hash(app)}";`,
-    `const VIDEOS = "${hash(all.filter((f) => f.startsWith("video/")))}";`,
     `const FILES = ${JSON.stringify(app.map((f) => (f === "index.html" ? "/" : "/" + f)))};`,
   ];
   return readFileSync(dir + "sw.js", "utf8").replace(/const VERSION = [\s\S]*?(?=\/\/ end of generated lines)/, lines.join("\n") + "\n");
