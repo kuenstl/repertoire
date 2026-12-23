@@ -11,6 +11,18 @@ export const groups = {
   mobility: "Aufwärmen & Beweglichkeit",
 };
 
+/** Short names for the filter of the exercise list, so that all of them fit on the screen. */
+export const shortGroups = {
+  legs: "Beine vorn",
+  hinge: "Beine hinten",
+  calves: "Waden",
+  chest: "Brust",
+  shoulders: "Schultern",
+  back: "Rücken",
+  core: "Rumpf",
+  mobility: "Mobilität",
+};
+
 export default {
   // ---------- Oberschenkel vorn & Gesäß ----------
   "goblet-squat": ["legs", "Oberschenkel vorn, Gesäß, Rumpf"],

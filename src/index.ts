@@ -21,12 +21,16 @@ async function api(request: Request, env: Env, user: User, path: string): Promis
 
   // Entries kept on a phone belong to whoever made them, and somebody else may have logged in there since.
   const by = request.headers.get("x-user-id");
-  if (by !== null && Number(by) !== me) throw new HttpError(409, "entry of another user");
+  if (by !== null && Number(by) !== me) throw new HttpError(412, "entry of another user");
 
   if (path === "/api/state" && m === "GET") return json({ ...(await core.status(db, me, env)), account: { id: me, email: user.email, demo: env.DEMO === "1" } });
   if (path === "/api/plan" && m === "GET") {
-    const all = await core.getPlan(db, me);
-    return json({ ...(await core.weekOf(db, me, core.today(env))), items: all });
+    const w = await core.weekOf(db, me, core.today(env));
+    // "last" is for starting a session without a connection, see public/store.js.
+    const last = await core.lastTime(db, me);
+    const items = (await core.getPlan(db, me)).map((it) => ({ ...it, last: last.get(it.exercise_id as string) ?? null,
+      ...(it.phase === w.phase && { sets_today: core.setsToday(it.sets as number | null, w.week) }) }));
+    return json({ ...w, items });
   }
   if (path === "/api/exercises" && m === "GET") return json(await core.listExercises(db));
   if (path === "/api/week" && m === "POST") return json(await core.setWeekOn(db, me, env, await body()));
@@ -37,6 +41,7 @@ async function api(request: Request, env: Env, user: User, path: string): Promis
   }
   if ((match = /^\/api\/sessions\/(\d+)\/log$/.exec(path)) && m === "POST") return json(await core.logItem(db, me, Number(match[1]), await body()));
   if ((match = /^\/api\/sessions\/(\d+)\/finish$/.exec(path)) && m === "POST") return json(await core.finishSession(db, me, Number(match[1]), (await body()).at));
+  if ((match = /^\/api\/sessions\/(\d+)\/reopen$/.exec(path)) && m === "POST") return json(await core.reopenSession(db, me, Number(match[1])));
   throw new HttpError(404, "not found");
 }
 

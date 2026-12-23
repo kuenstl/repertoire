@@ -155,6 +155,35 @@ describe("training flow", () => {
     expect((await api("GET", "/api/state")).data.active_session).toBeNull();
   });
 
+  it("shows the reduced sets in the plan of the current phase only", async () => {
+    await api("POST", "/api/week", { week: 8 });
+    const items = (await api("GET", "/api/plan")).data.items;
+    const deadlift = (phase: number) => items.find((i: any) => i.phase === phase && i.exercise_id === "lh-kreuzheben");
+    expect(deadlift(2)).toMatchObject({ sets: 4, sets_today: 3 });
+    expect(deadlift(3)).not.toHaveProperty("sets_today");
+  });
+
+  it("shows what was done last time and reopens only the latest session", async () => {
+    await api("POST", "/api/week", { week: 6 });
+    const start = async () => (await api("POST", "/api/sessions", { unit: "C" })).data;
+    const bench = (s: any) => s.items.find((i: any) => i.exercise_id === "bankdruecken");
+    const a = await start();
+    expect(bench(a).last).toBeNull();
+    const logged = (await api("POST", `/api/sessions/${a.id}/log`, { plan_item_id: bench(a).id, status: "done", weight_kg: 16, reps: "8,8,7", rir: "2" })).data;
+    expect(bench(logged).last).toBeNull(); // today is not "last time"
+    await api("POST", `/api/sessions/${a.id}/finish`);
+
+    const b = await start();
+    expect(bench(b).last).toEqual({ date: a.date, weight_kg: 16, reps: "8,8,7", rir: "2" });
+    expect((await api("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(409); // b is active
+    await api("POST", `/api/sessions/${b.id}/finish`);
+    expect((await api("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(409); // not the latest
+    expect((await api("POST", `/api/sessions/${b.id}/reopen`)).data).toMatchObject({ id: b.id, status: "active", finished_at: null });
+    expect((await api("GET", "/api/state")).data.active_session.id).toBe(b.id);
+    expect((await api("POST", "/api/sessions/999999/reopen")).status).toBe(404);
+    for (const s of [a, b]) await api("DELETE", `/api/sessions/${s.id}`);
+  });
+
   it("rejects bad input", async () => {
     expect((await api("POST", "/api/week", { week: 13 })).status).toBe(400);
     expect((await api("POST", "/api/sessions", { unit: "Z" })).status).toBe(400);
@@ -176,34 +205,47 @@ describe("offline", () => {
   it("shows without a connection what the server will answer later", async () => {
     await env.DB.batch(["logs", "sessions"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
     const queue: any[] = [], base = await server(), date = today();
-    const same = async (session: number) => {
+    const same = async () => {
       const mine = combine(base, queue, date), theirs = await server();
       // Only the server knows these.
       for (const { state } of [mine, theirs]) {
+        state.done_units.sort();
         for (const s of [state.active_session, ...state.recent_sessions].filter(Boolean)) { s.id = 0; delete s.started_at; delete s.finished_at; delete s.note; delete s.user_id; }
-        for (const it of state.active_session?.items ?? []) if (it.log) it.log = { status: it.log.status, weight_kg: it.log.weight_kg, reps: it.log.reps, rir: it.log.rir };
+        for (const it of state.active_session?.items ?? []) if (it.log) for (const k of ["id", "session_id", "plan_item_id", "created_at", "exercise_name"]) delete it.log[k];
       }
       expect(mine.state).toEqual(theirs.state);
       expect(mine.plan.items).toEqual(theirs.plan.items);
-      return session;
     };
     queue.push({ type: "week", week: 8, date });
     await api("POST", "/api/week", { week: 8, date });
-    await same(0);
-    for (const unit of ["A", "C_home"]) {
+    await same();
+    for (const unit of ["A", "C_home", "B"]) {
       queue.push({ type: "start", session: unit, unit, week: 8, date });
       const { id, items } = (await api("POST", "/api/sessions", { unit, week: 8, date })).data;
-      await same(id);
+      await same();
       const entries = [{ status: "done", weight_kg: 41.5, reps: "6,6", rir: "" }, { status: "skipped" }, { status: "done", weight_kg: null, reps: "", rir: "2" }].map((e, i) => ({ plan_item_id: items[i].id, ...e }));
-      for (const entry of [...entries, { ...entries[1], status: "done", weight_kg: 7, reps: "", rir: "" }]) {
+      for (const entry of [...entries, { ...entries[1], status: "done", weight_kg: 7, reps: "", rir: "", note: "x" },
+        { ...entries[1], status: "open" }, { ...entries[0], status: "skipped" }, entries[0]]) {
         queue.push({ type: "log", session: unit, entry });
         await api("POST", `/api/sessions/${id}/log`, entry);
-        await same(id);
+        await same();
       }
-      const end = unit === "A" ? "finish" : "delete";
+      if (unit === "A") { // finished, reopened, corrected
+        await api("POST", `/api/sessions/${id}/finish`);
+        queue.push({ type: "finish", session: unit });
+        await same();
+        queue.push({ type: "reopen", session: unit, detail: combine(base, queue, date).finished[unit] });
+        await api("POST", `/api/sessions/${id}/reopen`);
+        await same();
+        const entry = { ...entries[0], weight_kg: 43 };
+        queue.push({ type: "log", session: unit, entry });
+        await api("POST", `/api/sessions/${id}/log`, entry);
+        await same();
+      }
+      const end = unit === "C_home" ? "delete" : "finish";
       queue.push({ type: end, session: unit });
       await (end === "finish" ? api("POST", `/api/sessions/${id}/finish`) : api("DELETE", `/api/sessions/${id}`));
-      await same(id);
+      await same();
     }
   });
 
@@ -226,7 +268,7 @@ describe("offline", () => {
 
   it("refuses entries that somebody else made on the same phone", async () => {
     const send = (id: string) => SELF.fetch("https://app.test/api/week", { method: "POST", headers: { "x-user-id": id }, body: JSON.stringify({ week: 4 }) });
-    expect([(await send("2")).status, (await send("1")).status]).toEqual([409, 200]);
+    expect([(await send("2")).status, (await send("1")).status]).toEqual([412, 200]);
   });
 });
 
@@ -479,6 +521,7 @@ describe("users", () => {
       expect((await who("GET", `/api/sessions/${a.id}`)).status).toBe(404);
       expect((await who("POST", `/api/sessions/${a.id}/log`, { plan_item_id: a.items[0].id, status: "open" })).status).toBe(404);
       expect((await who("POST", `/api/sessions/${a.id}/finish`)).status).toBe(404);
+      expect((await who("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(404);
       await who("DELETE", `/api/sessions/${a.id}`);
       if (own) expect((await who("POST", `/api/sessions/${own.id}/log`, { plan_item_id: a.items[0].id, status: "done" })).status).toBe(400);
     }

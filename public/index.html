@@ -13,15 +13,14 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main id="app" aria-live="polite"><p class="muted pad">Lädt …</p></main>
-  <div class="bottom">
-    <p id="net" role="status" hidden></p>
-    <nav class="tabs" aria-label="Ansicht">
-      <button data-tab="today" class="on">Heute</button>
-      <button data-tab="plan">Plan</button>
-      <button data-tab="exercises">Übungen</button>
-    </nav>
-  </div>
+  <p id="net" role="status" hidden></p>
+  <main id="app"><p class="muted pad">Lädt …</p></main>
+  <p id="status" class="sr-only" role="status"></p>
+  <nav class="tabs" aria-label="Ansicht">
+    <button data-tab="today" class="on" aria-current="page">Heute</button>
+    <button data-tab="plan">Plan</button>
+    <button data-tab="exercises">Übungen</button>
+  </nav>
   <dialog id="technique" aria-labelledby="technique-title"></dialog>
   <script src="/app.js" type="module"></script>
 </body>
