@@ -1,6 +1,8 @@
 // Minimal stateless MCP server (Streamable HTTP, JSON responses, tools only). Works on the owner's plan and history only.
 import * as core from "./core";
 import { HttpError, type Env } from "./core";
+import * as plans from "./plans";
+import * as training from "./training";
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 type Args = Record<string, unknown>;
@@ -11,7 +13,10 @@ const str = (description: string) => ({ type: "string", description });
 const int = (description: string) => ({ type: "integer", description });
 const numOrNull = (description: string) => ({ type: ["number", "null"], description });
 const strOrNull = (description: string) => ({ type: ["string", "null"], description });
-const UNIT = { type: "string", enum: ["A", "B", "C", "C_home"], description: "Training unit: A (Tuesday), B (Thursday), C (Sunday), C_home (Sunday at home)" };
+const list = (items: object, description: string) => ({ type: "array", items, description });
+const UNIT = str("Unit id of the plan, e.g. A, B or C_home; see units in get_training_context");
+const PLAN_ID = int("Plan id, see plans in get_training_context; default: the active plan");
+const EQUIPMENT = { type: "string", enum: [...training.EQUIPMENT] };
 
 const itemProps = {
   label: str("Row label on the card, e.g. '3a'; unique within the unit"),
@@ -30,36 +35,100 @@ const itemProps = {
   pos: int("Position within the unit (1 = first); the other items shift, labels stay"),
 };
 
+const { pos: _pos, ...draftItemProps } = itemProps; // in a new plan the order of the list counts
+const cardItems = (what: string) => list(obj({ exercise_id: str("Exercise slug"), reps: str("Amount, e.g. '10 / Seite'"), cue: str("Short cue (German)"), note: str("Note") }, ["exercise_id"]), `${what}; left out = taken over from the active plan`);
+/** A whole plan, for create_plan and check_plan. */
+const draftProps = {
+  name: str("Short name shown in the app (German), e.g. 'Kraft Frühling'"),
+  goal: str("What the plan is for, in one sentence"),
+  pace: { type: "string", enum: ["sessions", "calendar"], description: "sessions (default): a week goes on until all its required units are done, so a missed training is not lost. calendar: weeks follow the calendar" },
+  phases: list(obj({ name: str("Name (German)"), weeks: int("Length in weeks") }, ["weeks"]), "1 to 4 phases in order"),
+  units: list(obj({
+    id: str("A to F; '_home' for a variant at home, e.g. C_home"), name: str("Default 'Einheit A'"), day: int("Usual weekday, 0 = Monday to 6 = Sunday; leave out if it has none"),
+    optional: { type: "boolean", description: "Not needed to finish a week" }, instead_of: str("Id of the unit this one can replace"),
+  }, ["id"]), "1 to 6 units of a week in order"),
+  special_weeks: list(obj({ week: int("Plan week"), sets: { type: "number", description: "Share of the usual sets, 0.3 to 1" }, hint: str("Hint shown in that week (German)") }, ["week"]), "Lighter weeks: fewer sets, weight held. Optional"),
+  items: list(obj({ phase: int("Phase, 1 = first"), unit: UNIT, ...draftItemProps, sets: int("Number of sets"), reps: str("Reps per set, e.g. '6–8', '8 / Seite', '20–30 s'") }, ["phase", "unit", "exercise_id", "sets", "reps"]),
+    "All exercises in order, for every unit in every phase. Labels are numbered if left out; the target text follows from target_min / target_max if left out"),
+  warmup: cardItems("Warm-up"),
+  cooldown: cardItems("Cool-down"),
+};
+const DRAFT_REQUIRED = ["name", "phases", "units", "items"];
+const SETS = list(obj({ weight_kg: numOrNull("Weight of this set"), reps: { type: "number", description: "Reps (or seconds / metres)" }, rir: numOrNull("Reps in reserve") }, ["reps"]), "Every set on its own, if known; replaces weight_kg, reps and rir");
+
 const tools: Tool[] = [
   {
+    name: "get_training_context",
+    description: "Start here to judge a training or to make a new plan. In one answer: profile (goal, days, time, equipment, limits) and what is missing in it, the active plan with its planned sets per muscle, all plans, what was really trained (sets per muscle and week, skipped exercises, development and estimated one-repetition maximum of the lifts), the rules a good plan follows with their sources, and all exercises with pattern, equipment and trained muscles.",
+    inputSchema: obj({ weeks: int("How many calendar weeks to look back, default 8, max 26") }),
+    run: (a, env) => training.trainingContext(env.DB, core.OWNER, env, a.weeks === undefined ? 8 : Number(a.weeks)),
+  },
+  {
+    name: "update_profile",
+    description: "Store what a plan has to respect. Only the given fields change, null removes one. Ask the user; never guess limits or pain.",
+    inputSchema: obj({
+      goal: strOrNull("Main goal, e.g. 'Kraft in Kniebeuge und Kreuzheben, ausgewogene Muskulatur'"),
+      days_per_week: { type: ["integer", "null"], description: "Realistic training days a week" },
+      minutes_per_session: { type: ["integer", "null"], description: "Time per session without warm-up" },
+      equipment: { type: ["array", "null"], items: EQUIPMENT, description: "What is available" },
+      limits: strOrNull("Injuries, pain, exercises to avoid"),
+      preferences: strOrNull("Likes, dislikes, anything else"),
+    }),
+    run: (a, env) => training.updateProfile(env.DB, core.OWNER, a),
+  },
+  {
+    name: "check_plan",
+    description: "Check a plan: sets per muscle and week, how often each movement comes up, missing movements, pulling against pushing, time per unit, jumps in reps between phases, and first weights compared with what was logged. Pass a draft to test it without storing it, or a plan_id; without both it checks the active plan. Findings are hints: fix them or explain to the user why not.",
+    inputSchema: obj({ plan_id: PLAN_ID, draft: { ...obj(draftProps, DRAFT_REQUIRED), description: "A plan as for create_plan" } }),
+    run: (a, env) => plans.checkAny(env.DB, core.OWNER, env, a),
+  },
+  {
+    name: "create_plan",
+    description: "Store a complete new plan as a draft and check it. The app and the current plan do not change. Afterwards show the plan and the findings to the user; single rows of the draft can be changed with update_plan_item, add_plan_item (with plan_id) and remove_plan_item.",
+    inputSchema: obj(draftProps, DRAFT_REQUIRED),
+    run: (a, env) => plans.createPlan(env.DB, core.OWNER, env, a),
+  },
+  {
+    name: "activate_plan",
+    description: "Switch the app to a plan. Only after the user has seen it and agreed. The plan before is archived with its history and can be activated again. Not possible while a training is running.",
+    inputSchema: obj({ plan_id: int("Plan id"), week: int("Plan week to start in, default 1"), as_of_date: str("YYYY-MM-DD: a day in that week, e.g. next Monday; default today") }, ["plan_id"]),
+    run: (a, env) => plans.activatePlan(env.DB, core.OWNER, env, a),
+  },
+  {
+    name: "delete_plan",
+    description: "Delete a draft. Active and archived plans cannot be deleted, because the history belongs to them.",
+    inputSchema: obj({ plan_id: int("Plan id of a draft") }, ["plan_id"]),
+    run: (a, env) => plans.deletePlan(env.DB, core.OWNER, a.plan_id),
+  },
+  {
     name: "get_status",
-    description: "Current position in the 12-week strength plan: today's date, week (1–12), phase, units done this week, suggested next unit, the active session with its exercises (if any) and recent sessions.",
+    description: "Current position in the active plan: today's date, week, phase, structure of the plan (phases, units, special weeks), units done this week, suggested next unit, the active session with its exercises (if any) and recent sessions.",
     inputSchema: obj({}),
     run: (_a, env) => core.status(env.DB, core.OWNER, env),
   },
   {
     name: "get_plan",
-    description: "Plan items (exercises with sets, reps, RIR, rest, target weight, current weight = last logged weight) optionally filtered by phase (1–3; 0 = warm-up/cool-down card) and unit. Each item has an id used by update_plan_item / remove_plan_item.",
-    inputSchema: obj({ phase: int("Phase 0–3"), unit: str("A, B, C, C_home, warmup or cooldown") }),
-    run: (a, env) => core.getPlan(env.DB, core.OWNER, a.phase === undefined ? undefined : Number(a.phase), a.unit === undefined ? undefined : String(a.unit)),
+    description: "Plan items (exercises with sets, reps, RIR, rest, target weight, current weight = last logged weight) of the active plan or of plan_id, optionally filtered by phase (1 = first; 0 = warm-up/cool-down card) and unit. Each item has an id used by update_plan_item / remove_plan_item.",
+    inputSchema: obj({ plan_id: PLAN_ID, phase: int("Phase, 0 = warm-up and cool-down"), unit: str("Unit id, warmup or cooldown") }),
+    run: (a, env) => core.getPlan(env.DB, core.OWNER, a.phase === undefined ? undefined : Number(a.phase), a.unit === undefined ? undefined : String(a.unit), a.plan_id === undefined ? undefined : Number(a.plan_id)),
   },
   {
     name: "list_exercises",
-    description: "All exercises with id (slug), name, image file and weight step.",
+    description: "All exercises with id (slug), name, image file, weight step and traits (pattern, equipment, trained muscles: 1 = full, 0.5 = helping).",
     inputSchema: obj({}),
-    run: (_a, env) => core.listExercises(env.DB),
+    run: (_a, env) => training.catalogue(env.DB),
   },
   {
     name: "get_history",
-    description: "Logged exercises, newest first: date, week, unit, weight, reps, RIR, status. Filter by exercise_id to see the progression of one exercise.",
+    description: "Logged exercises, newest first: date, week, unit, weight, reps, RIR, status, and every set on its own where it was logged that way. Filter by exercise_id to see the progression of one exercise.",
     inputSchema: obj({ exercise_id: str("Exercise slug"), limit: int("Max rows, default 20, max 200") }),
     run: (a, env) => core.history(env.DB, core.OWNER, a.exercise_id === undefined ? undefined : String(a.exercise_id), a.limit === undefined ? 20 : Number(a.limit)),
   },
   {
     name: "set_week",
-    description: "Set which plan week (1–12) the current calendar week is. Phases follow from the week: 1–4 phase 1, 5–8 phase 2, 9–12 phase 3. Use as_of_date to say that a past/future date fell in that week.",
-    inputSchema: obj({ week: int("Plan week 1–12"), as_of_date: str("YYYY-MM-DD, defaults to today") }, ["week"]),
-    run: (a, env) => core.setWeek(env.DB, core.OWNER, Number(a.week), a.as_of_date ? String(a.as_of_date) : core.today(env)),
+    description: "Set which week of the active plan the current calendar week is. The phase follows from the week. Use as_of_date to say that a past/future date fell in that week.",
+    inputSchema: obj({ week: int("Plan week, 1 = first"), as_of_date: str("YYYY-MM-DD, defaults to today") }, ["week"]),
+    run: (a, env) => core.setWeek(env.DB, core.OWNER, env, Number(a.week), a.as_of_date ? String(a.as_of_date) : core.today(env)),
   },
   {
     name: "log_session",
@@ -67,7 +136,8 @@ const tools: Tool[] = [
     inputSchema: obj({
       date: str("Training date YYYY-MM-DD"),
       unit: UNIT,
-      week: int("Plan week 1–12; defaults to the week derived from the date; required if the date is outside the current 12-week block or no start date is set"),
+      week: int("Plan week; defaults to the week derived from the date; required if that is not known"),
+      plan_id: PLAN_ID,
       note: str("Optional note for the session"),
       entries: {
         type: "array",
@@ -76,8 +146,9 @@ const tools: Tool[] = [
           exercise_id: str("Alternative to label"),
           status: { type: "string", enum: ["done", "skipped"], description: "Default done" },
           weight_kg: numOrNull("Weight used (per dumbbell where the plan says 2 × …); null for bodyweight"),
-          reps: strOrNull("Reps achieved, e.g. '6,6,5'"),
-          rir: strOrNull("Reps in reserve"),
+          reps: strOrNull("Reps achieved per set, e.g. '6,6,5'"),
+          rir: strOrNull("Reps in reserve after the last set"),
+          sets: SETS,
           note: strOrNull("Note"),
         }),
       },
@@ -99,7 +170,7 @@ const tools: Tool[] = [
   {
     name: "add_plan_item",
     description: "Add an exercise to a unit of a phase. Create the exercise first with upsert_exercise if it does not exist. Without pos it is appended.",
-    inputSchema: obj({ phase: int("Phase 1–3"), unit: UNIT, ...itemProps }, ["phase", "unit", "exercise_id"]),
+    inputSchema: obj({ plan_id: PLAN_ID, phase: int("Phase, 1 = first"), unit: UNIT, ...itemProps }, ["phase", "unit", "exercise_id"]),
     run: (a, env) => core.addPlanItem(env.DB, core.OWNER, a),
   },
   {
@@ -110,21 +181,27 @@ const tools: Tool[] = [
   },
   {
     name: "upsert_exercise",
-    description: "Create an exercise or change its name, image or weight step. The exercise list is shared with the other users of the app. Images are file names under /img (see list_exercises for existing ones); the technique view, the moving figure and the muscle group in the app come with the image.",
+    description: "Create an exercise or change its name, image or weight step. The exercise list is shared with the other users of the app. Images are file names under /img (see list_exercises for existing ones); the technique view, the moving figure and the muscle group in the app come with the image. For an exercise without one of these images also give traits, so that it counts in check_plan.",
     inputSchema: obj({
       id: str("Slug: a-z, 0-9, -"),
       name: str("Display name (German)"),
       image: strOrNull("Image file name, e.g. 'hip-thrust.svg'"),
       step_kg: { type: "number", description: "Step for the +/- buttons in kg" },
+      traits: obj({
+        pattern: { type: "string", enum: [...training.PATTERNS] }, equipment: list(EQUIPMENT, "What it needs"),
+        muscles: { type: "object", description: `1 = trained in full, 0.5 = helping; muscles: ${training.MUSCLES.join(", ")}`, additionalProperties: { type: "number" } },
+      }, ["pattern", "muscles"]),
     }, ["id"]),
-    run: (a, env) => core.upsertExercise(env.DB, a),
+    run: (a, env) => core.upsertExercise(env.DB, a, a.traits ? training.traitsJson(a.traits as Args) : undefined),
   },
 ];
 
 const INSTRUCTIONS =
-  "Personal 12-week strength plan (3 phases × units A/B/C, German). Read with get_status / get_plan / get_history. " +
-  "Adapt the plan with update_plan_item, add_plan_item, remove_plan_item, upsert_exercise. " +
-  "Backfill past sessions with log_session and set the current week with set_week. Weights are kg; for '2 × …' items the weight is per dumbbell.";
+  "Personal strength training (texts in the app are German). Planning and reviewing happens here; the app is for doing the training and logging it. " +
+  "New plan: 1. get_training_context. 2. Ask the user for what is missing in the profile and store it with update_profile. 3. Write the plan by the guide in the context and by what was really trained, and test it with check_plan. " +
+  "4. create_plan stores it as a draft; show it with the findings and what is uncertain. 5. activate_plan only after the user agrees. " +
+  "Review: get_training_context, then say what goes well, what is skipped and what to change. Small changes: update_plan_item, add_plan_item, remove_plan_item. " +
+  "Past sessions: log_session; week: set_week. Weights are kg; for '2 × …' items the weight is per dumbbell.";
 
 interface RpcRequest { jsonrpc?: string; id?: string | number | null; method?: string; params?: Args }
 
@@ -140,7 +217,7 @@ async function dispatch(msg: RpcRequest, env: Env): Promise<object | null> {
       return reply({
         protocolVersion: PROTOCOL_VERSIONS.includes(wanted) ? wanted : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: "repertoire", title: "Trainingsplan", version: "1.0.0" },
+        serverInfo: { name: "repertoire", title: "Trainingsplan", version: "2.0.0" },
         instructions: INSTRUCTIONS,
       });
     }

@@ -18,8 +18,9 @@ The public demo is a copy of the app with sample data. Its visitors are not a de
 
 ## Product Purpose
 
-A phone web app for a 12-week winter strength plan: 3 phases, units A / B / C, plus "C zuhause" and warm-up and
-cool-down. The plan was transcribed from printed training cards.
+A phone web app for doing and logging strength training. Planning and reviewing happens with Claude through MCP; the app is for
+the training itself. The first plan, 12 weeks in 3 phases with units A / B / C, "C zuhause", warm-up and cool-down, was transcribed
+from printed training cards. Further plans can have other phases, units and lengths.
 
 **Success means training with good technique:** exercises are done correctly and safely. Logging serves that goal
 and comes second.
@@ -30,15 +31,16 @@ From the repository, not discussed in the interview:
 
 - Every exercise in the plan has its own technique guidance: numbered points on the body, a common mistake with its
   fix, an easier variant, a sign to stop where one applies, and a moving figure that repeats the movement or a single point.
-- The owner's plan is adapted by talking to Claude, through an MCP endpoint, not in an editor inside the app.
+- The owner's plans are made, checked and adapted by talking to Claude, through an MCP endpoint, not in an editor inside the app.
 
 ## Operating Context
 
-- **Rhythm:** three units a week (Tuesday A, Thursday B, Sunday C). Weeks 4, 8 and 12 are deload weeks.
+- **Rhythm:** set by the plan. The first one has three units a week (Tuesday A, Thursday B, Sunday C) and lighter weeks 8 and 12. In a new
+  plan a week goes on until its required units are done, and units can be optional or without a fixed day.
 - **In a session:** one exercise at a time. Read the cue, check the technique if needed, do the sets, adjust the
-  weight, tap "Erledigt" or "Überspringen".
+  weight, optionally tap each set and how many reps were left, tap "Erledigt" or "Überspringen".
 - **Outside a session:** the plan and all exercises can be looked up.
-- **With Claude:** the owner changes the plan, sets the week and adds past sessions through MCP, so data can change
+- **With Claude:** the owner makes and changes plans, sets the week and adds past sessions through MCP, so data can change
   while the app is open.
 - **Access:** login through Cloudflare Access; the app can be installed to the home screen.
 
@@ -59,7 +61,7 @@ From the repository, not discussed in the interview:
 Reserve (RIR), Pause, Ziel, Aktuell, Entlastung, Worauf achten, Häufiger Fehler, Leichter, Stopp-Zeichen, Ganze Bewegung.
 Weights are in kg with a decimal comma; "2 ×" means per dumbbell.
 
-**Undecided:** what the app does after week 12.
+**After the last week** the app says so and stays usable; the next plan comes from Claude.
 
 ## Brand Commitments
 

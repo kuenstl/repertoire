@@ -2,8 +2,8 @@
 import advice from "./advice.js";
 import focus from "./focus.js";
 import muscles, { groups, shortGroups } from "./muscles.js";
-import { PHASE_NAMES, weekHint } from "./rules.js";
-import { add, current, forget, pastSession, realId, sync, waiting } from "./store.js";
+import { baseUnit, parseReps, phaseOf, phaseWeeks, requiredUnits, specialWeek, summarise, totalWeeks, unitName, weekday, weekHint } from "./rules.js";
+import { add, current, forget, pastSession, realId, structureOf, sync, waiting } from "./store.js";
 import { createPlayer } from "./player.js";
 import poses from "./poses.js";
 import { FIELDS, onField, svg } from "./rig.js";
@@ -13,7 +13,7 @@ const $app = document.getElementById("app"), $status = document.getElementById("
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
-const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonntag" }, UNIT_DUE = { A: 1, B: 3, C: 6, C_home: 6 }; // days after Monday
+const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", pause: "M8.5 6v12M15.5 6v12", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", dumbbell: "M7 7.5v9M4 9.5v5M17 7.5v9M20 9.5v5M7 12h10", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
@@ -31,6 +31,10 @@ const ui = { page: "today", // or "plan", "exercises": opened from Heute or from
   toHeading: false };
 const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 let state = null, plan = null, exercises = null, finished = {};
+/** The shape of the active plan: phases, units, special weeks. */
+const shape = () => structureOf(state);
+const unitOf = (id) => shape().units.find((u) => u.id === id);
+const unitDay = (id) => DAYS[unitOf(id)?.day] ?? null; // a unit may have no fixed day
 
 /** What has not been saved yet. Kept on the phone, because the installed app may be thrown out of memory between two sets. */
 const store = {
@@ -120,6 +124,7 @@ const say = (text) => { $status.textContent = text; };
 function apply(data) {
   if (state && state.today !== data.state.today) { ui.unit = ui.week = ui.finished = ui.planPhase = ui.planUnit = null; ui.scroll = {}; } // new day, new suggestion
   if (state && state.phase !== data.state.phase) ui.planPhase = null;
+  if (state && structureOf(state).id !== structureOf(data.state).id) ui.unit = ui.week = ui.planPhase = ui.planUnit = null; // another plan, with units of its own
   ({ state, plan, exercises, finished } = data);
   const session = state.active_session?.id ?? null;
   if (realId(ui.session) !== session) { ui.index = ui.from = ui.undo = null; }
@@ -161,7 +166,7 @@ const before = (it) => (it.label === "0" ? "Vorab, " : "");
 const ABBR = { LH: "Langhantel", KH: "Kurzhantel", KB: "Kettlebell", BWS: "Brustwirbelsäule", RDL: "Rumänisches Kreuzheben" };
 /** Abbreviations used in a text, written out. */
 const abbr = (text) => Object.entries(ABBR).filter(([a]) => new RegExp(`(^|[^A-Za-zÄÖÜäöü])${a}(?![A-Za-zÄÖÜäöü])`).test(text)).map(([a, full]) => `${a} = ${full}`).join(", ");
-const unitShort = (unit) => esc(unit.replace("_home", " zuhause"));
+const unitShort = (unit) => esc(unitName(shape(), unit).replace("Einheit ", ""));
 
 /** List row of a plan item that opens the technique view as a whole. Without a known pictogram that view still has what the plan says. */
 const techRow = (it, inner) => `<li><button type="button" class="rowbtn" data-item="${it.id}" aria-haspopup="dialog">${inner}<span class="sr-only">, worauf achten</span></button></li>`;
@@ -176,7 +181,7 @@ function targetText(it, week) {
 const variant = (it) => (it.note && it.note !== "normal" ? it.note : "");
 /** Left what to do and the target, right the last weight. */
 function itemRow(it, sets, week) {
-  const target = targetText(it, week), amount = [dose(it, sets), it.unit === "C_home" && esc(variant(it))].filter(Boolean).join(", ");
+  const target = targetText(it, week), amount = [dose(it, sets), unitOf(it.unit)?.instead_of && esc(variant(it))].filter(Boolean).join(", ");
   const aim = target === "Körpergewicht" ? "" : esc(/^\d/.test(target) ? `Ziel ${target}` : target), last = it.current_weight !== null && it.phase === state.phase;
   return techRow(it, `${img(it, "thumb")}<span class="grow"><span class="name">${label(it)}${esc(it.name)}</span> <span class="amount">${before(it)}${amount}</span>
     ${aim ? `<span class="meta">${aim}</span>` : ""}</span>${last ? `<span class="right"><b>${weightText(it, it.current_weight)}</b> <span class="meta">zuletzt</span></span>` : ""}`);
@@ -208,15 +213,18 @@ function repRange(it) {
   const m = /^(\d+)(?:–(\d+))?(?: (s|m))?(?: \/ Seite)?$/.exec(it.reps ?? "");
   return m && it.sets_today ? { top: Number(m[2] ?? m[1]), unit: m[3] ?? "", step: m[3] ? 5 : 1 } : null;
 }
-/** "6,6,5" -> [6, 6, 5]; null for any other text. */
-const parseReps = (s) => (/^\d+(\s*,\s*\d+)*$/.test(s ?? "") ? s.split(",").map(Number) : null);
 const usualWeight = (it) => it.current_weight ?? it.target_min;
 const draftKey = (s, it) => `${s.id}:${it.id}`;
-/** What the form of an exercise holds: the unsaved entry, else the saved one, else the suggestion. */
+/** What the form of an exercise holds: the unsaved entry, else the saved one, else the suggestion. sets: { kg, reps, rir } per set that is done, null = open. */
 function entry(s, it) {
   const { log } = it;
   const w = log?.status === "done" ? log.weight_kg : usualWeight(it); // a set saved without weight stays without
-  return { weight: kg(w), reps: log?.reps ?? "", rir: log?.rir ?? "", ...drafts[draftKey(s, it)] };
+  return { weight: kg(w), reps: log?.reps ?? "", rir: log?.rir ?? "", sets: log?.sets ?? splitSets(log), ...drafts[draftKey(s, it)] };
+}
+/** An entry with one weight for all sets, as sets. null if its reps are a text of their own. */
+function splitSets(log) {
+  const reps = log?.reps ? parseReps(log.reps) : [], rir = parseInt(log?.rir, 10);
+  return reps && reps.map((n, i) => ({ kg: log.weight_kg, reps: n, rir: i === reps.length - 1 && rir >= 0 ? rir : null }));
 }
 function setDraft(s, it, change) {
   drafts[draftKey(s, it)] = { ...entry(s, it), ...change };
@@ -226,14 +234,15 @@ function dropDraft(s, itemId) {
   delete drafts[`${s.id}:${itemId}`];
   store.set("drafts", drafts);
 }
-/** Reps per set, null = not done yet. Falls back to a text field (null) if the reps can't be counted or something else has been written. */
+/** All sets of today, null = not done yet. Nothing (null) if the reps can't be counted or something else has been written: then there is a text field. */
 function setsOf(s, it) {
-  const { reps } = entry(s, it);
-  if (!repRange(it)) return null;
-  const done = Array.isArray(reps) ? reps : reps ? parseReps(reps) : [];
-  return done && [...done, ...Array(Math.max(0, it.sets_today - done.length)).fill(null)];
+  const { sets } = entry(s, it);
+  return repRange(it) && sets && [...sets, ...Array(Math.max(0, it.sets_today - sets.length)).fill(null)];
 }
-const repsText = (reps) => (Array.isArray(reps) ? reps.filter((n) => n !== null).join(",") : reps.trim());
+/** The weight in the field, or null while it is not a number. */
+function shownKg(s, it) { try { return parseKg(entry(s, it).weight); } catch { return null; } }
+/** "10 / 10 / 8", with the weight of each set if they differ. */
+const resultText = ({ reps, sets }) => (sets && new Set(sets.map((x) => x.kg)).size > 1 ? sets.map((x) => `${kg(x.kg) || 0} kg × ${x.reps}`).join(", ") : reps && repsList(reps));
 
 /** Reserve that can be counted; "explosiv" is none and belongs to the notes. */
 const hasRir = (it) => /\d/.test(it.rir ?? "");
@@ -258,15 +267,16 @@ function rampHtml(s, it) {
 /** Time to go up: every set reached the top of the range last time, with enough in reserve. Not in the weeks that hold the weight. */
 function goUp(s, it) {
   const reps = parseReps(it.last?.reps), range = repRange(it);
-  if (!range || !reps || !it.last.weight_kg || [4, 8, 12].includes(s.week)) return false;
+  if (!range || !reps || !it.last.weight_kg || specialWeek(shape(), s.week)) return false;
+  if (it.last.sets?.some((x) => x.kg < it.last.weight_kg)) return false; // not all sets with this weight
   const reserve = parseInt(it.rir, 10), had = parseInt(it.last.rir, 10);
   if (it.target_max !== null && it.last.weight_kg >= it.target_max) return false; // top of this phase's target
   return reps.length >= it.sets && reps.every((n) => n >= range.top) && !(had < reserve);
 }
 function lastLine(s, it) {
   if (!it.last) return `<p class="last muted">Noch kein Eintrag.${it.target_min ? " Vorgeschlagen ist das untere Ende des Ziels: lieber leicht beginnen." : ""}</p>`;
-  const { date, weight_kg, reps, rir } = it.last;
-  const what = [weightText(it, weight_kg), reps && repsList(reps), rir && `RIR ${esc(rir)}`].filter(Boolean).map((x, i) => `<${i ? "span" : "b"} class="nowrap">${x}</${i ? "span" : "b"}>`).join(", ");
+  const { date, weight_kg, rir } = it.last;
+  const what = [weightText(it, weight_kg), resultText(it.last), rir && `RIR ${esc(rir)}`].filter(Boolean).map((x, i) => `<${i ? "span" : "b"} class="nowrap">${x}</${i ? "span" : "b"}>`).join(", ");
   const more = goUp(s, it) && !it.log ? weight_kg + it.step_kg : null, on = more !== null && entry(s, it).weight === kg(more);
   return `<p class="last"><span class="muted">Zuletzt am ${esc(dateDe(date).replace(/^\S+ /, ""))}</span> ${what || "erledigt"}</p>
     ${more ? `<div class="row up"><p class="grow">Alle Sätze am oberen Ende geschafft. Heute ${kg(it.step_kg)} kg mehr?</p>
@@ -311,58 +321,68 @@ setInterval(tick, 1000);
 
 // ---------- Heute ----------
 /** The way to the plan and to all exercises: at hand, but below what is done today. */
-const lookUp = () => `<nav aria-label="Nachschlagen"><h2>Nachschlagen</h2><ul class="list">${[["plan", "12-Wochen-Plan", "Alle Phasen und Einheiten"], ["exercises", `Alle Übungen (${exercises.length})`, "Nach Muskelgruppe, mit Bewegung und Technik"]]
+const lookUp = () => `<nav aria-label="Nachschlagen"><h2>Nachschlagen</h2><ul class="list">${[["plan", esc(shape().name), "Alle Phasen und Einheiten"], ["exercises", `Alle Übungen (${exercises.length})`, "Nach Muskelgruppe, mit Bewegung und Technik"]]
   .map(([page, title, meta]) => `<li><button type="button" class="rowbtn" data-page="${page}"><span class="grow"><span class="name">${title}</span><br><span class="meta">${meta}</span></span>${icon("right")}</button></li>`).join("")}</ul></nav>`;
 function sessionRow(s) {
   return `<li><button type="button" class="rowbtn" data-past="${s.id}"><span class="grow"><span class="name">Einheit ${unitShort(s.unit)}, ${esc(dateDe(s.date))}</span><br>
     <span class="meta">${String(ui.asked?.id) === String(s.id) ? "Lädt …" : `Woche ${s.week}, ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? ", läuft" : ""}`}</span></span>${icon("right")}</button></li>`;
 }
 /** Both variants of C count as the same unit. */
-const doneBase = () => new Set(state.done_units.map((u) => u.replace("_home", "")));
+const doneBase = () => new Set(state.done_units.map((u) => baseUnit(shape(), u)));
+/** How far the week is: units it needs, how many of them are done, and whether that is all. */
+function weekTally() {
+  const done = doneBase(), must = requiredUnits(shape()), n = must.filter((u) => done.has(u)).length;
+  return { n, of: must.length, complete: n >= must.length, all: must.length === 1 ? "Die Einheit dieser Woche ist erledigt." : `Alle ${must.length} Einheiten dieser Woche sind erledigt.` };
+}
+/** "am Dienstag", or nothing if the unit has no fixed day. */
+const onDay = (u) => (unitDay(u) ? ` am ${unitDay(u)}` : "");
 /** Shows a week before it is saved: it moves the whole plan. */
 function weekControl() {
-  const w = ui.week, phase = Math.ceil(w / 4), same = w === state.week && !state.block_finished;
+  const w = ui.week, phase = phaseOf(shape(), w), same = w === state.week && !state.block_finished;
   return `<div class="weekctl"><div class="row" role="group" aria-label="Planwoche"><span class="grow small">Diese Kalenderwoche ist Planwoche <b>${w}</b>${phase !== state.phase ? ` (Phase ${phase})` : ""}. Der Plan verschiebt sich mit.</span>
-      <button class="iconbtn" data-pick="${w - 1}" data-focus="week-" aria-label="Eine Woche zurück" ${w <= 1 ? "disabled" : ""}>${icon("minus")}</button><button class="iconbtn" data-pick="${w + 1}" data-focus="week+" aria-label="Eine Woche vor" ${w >= 12 ? "disabled" : ""}>${icon("plus")}</button></div>
+      <button class="iconbtn" data-pick="${w - 1}" data-focus="week-" aria-label="Eine Woche zurück" ${w <= 1 ? "disabled" : ""}>${icon("minus")}</button><button class="iconbtn" data-pick="${w + 1}" data-focus="week+" aria-label="Eine Woche vor" ${w >= totalWeeks(shape()) ? "disabled" : ""}>${icon("plus")}</button></div>
     <button class="btn slim" data-week="${w}" data-focus="week" ${same ? "disabled" : ""}>${same ? "Aktuelle Woche" : `Woche ${w} übernehmen`}</button></div>`;
 }
 /** The one way to pick a unit, on Heute and in the plan. */
 const seg = (name, cls, buttons) => `<div class="seg ${cls}" role="group" aria-label="${name}">${buttons.join("")}</div>`;
 const segButton = (data, on, title, mark) => `<button type="button" ${data} class="${on ? "on" : ""}" aria-pressed="${on}"><span>${title}</span> <small>${mark}</small></button>`;
-const unitSeg = (data, unit, running, cls = "") => seg("Einheit", `units-seg ${cls}`, state.units.map((u) => segButton(`data-${data}="${u.id}"`, u.id === unit, esc(u.name.replace("Einheit ", "")), unitMark(u.id, running))));
+const unitSeg = (data, unit, running, cls = "") => seg("Einheit", `units-seg ${cls}`, state.units.map((u) => segButton(`data-${data}="${u.id}"`, u.id === unit, unitShort(u.id), unitMark(u.id, running))));
 /** Second line of a unit's button: done and next only in the running phase, else the day. */
 function unitMark(u, running) {
-  if (running && doneBase().has(u.replace("_home", ""))) return `${icon("check")}<span class="sr-only">diese Woche erledigt</span>`;
+  if (running && doneBase().has(baseUnit(shape(), u))) return `${icon("check")}<span class="sr-only">diese Woche erledigt</span>`;
   if (running && u === state.suggested_unit) return "<b>dran</b>";
-  return u === "C_home" ? "statt C" : UNIT_DAY[u].slice(0, 2);
+  const { instead_of, optional } = unitOf(u);
+  return instead_of ? `statt ${unitShort(instead_of)}` : optional ? "freiwillig" : unitDay(u)?.slice(0, 2) ?? "offen";
 }
 function unitLine(done, today) {
-  const u = ui.unit, day = (new Date(state.today + "T12:00:00").getDay() + 6) % 7;
-  if (done.has(u.replace("_home", ""))) return state.done_units.includes(u) ? "Diese Woche schon erledigt." : u === "C" ? "Diese Woche schon zuhause erledigt." : "Einheit C ist diese Woche schon erledigt.";
-  const instead = u === "C_home" ? "Statt Einheit C, nur mit Körpergewicht. " : "";
-  return instead + (UNIT_DUE[u] === day ? "Heute dran." : `Geplant am ${UNIT_DAY[u]}${today ? "" : ", heute geht auch"}.`);
+  const u = ui.unit, { day, instead_of, optional } = unitOf(u), base = instead_of ?? u, name = (id) => esc(unitName(shape(), id));
+  if (done.has(base)) return state.done_units.includes(u) ? "Diese Woche schon erledigt." : `${name(state.done_units.find((x) => baseUnit(shape(), x) === base))} ist diese Woche schon erledigt.`;
+  const instead = instead_of ? `Statt ${name(instead_of)}${bodyweight(state.phase, u) ? ", nur mit Körpergewicht" : ""}. ` : optional ? "Freiwillig. " : "";
+  return instead + (!unitDay(u) ? "" : day === weekday(state.today) ? "Heute dran." : `Geplant am ${unitDay(u)}${today ? "" : ", heute geht auch"}.`);
 }
+/** Nothing in this unit needs a weight. */
+const bodyweight = (phase, unit) => planItems({ phase, unit }).every((it) => it.target_min === null);
 function viewToday() {
   const items = plan.items.filter((p) => p.phase === state.phase && p.unit === ui.unit);
-  const done = doneBase(), complete = done.size >= 3, next = state.suggested_unit, over = state.block_finished;
+  const done = doneBase(), tally = weekTally(), next = state.suggested_unit, over = state.block_finished, weeks = totalWeeks(shape());
   const today = state.recent_sessions.find((s) => s.date === state.today && s.status === "done");
-  const again = done.has(ui.unit.replace("_home", "")), name = esc(state.units.find((u) => u.id === ui.unit).name);
+  const again = done.has(baseUnit(shape(), ui.unit)), name = esc(unitName(shape(), ui.unit));
   const cut = items.some((it) => it.sets_today !== it.sets) ? " Die Sätze unten sind schon gekürzt." : "";
   const hint = over ? "Weiter geht es mit einem neuen Block und leicht höheren Startgewichten. Dafür „Woche ändern“ antippen und Woche 1 übernehmen." : state.hint;
   const short = abbr(items.map((it) => it.name).join(" ")), lead = items.find(isMain) ?? items[0];
   return `<header class="field lead">
-      <div class="row top"><p class="grow"><b>Woche ${state.week} / 12</b> <span class="nowrap">${esc(state.phase_name)}</span></p>
+      <div class="row top"><p class="grow"><b>Woche ${state.week} / ${weeks}</b> <span class="nowrap">${esc(state.phase_name)}</span></p>
         <button class="link" data-weekctl aria-expanded="${ui.week !== null}">${ui.week !== null ? "Abbrechen" : "Woche ändern"}</button></div>
-      <h1 class="${over || name.length > 9 ? "" : "giant"}" tabindex="-1">${over ? "12 Wochen geschafft" : name}</h1>
+      <h1 class="${over || name.length > 9 ? "" : "giant"}" tabindex="-1">${over ? `${weeks} Wochen geschafft` : name}</h1>
       <p class="sub">${items.length} Übungen. ${unitLine(done, today)}</p>
       ${lead ? `<div class="pose">${hero(lead, ui.unit)}</div>` : ""}
     </header>
     ${ui.week !== null ? weekControl() : ""}
     ${unitSeg("unit", ui.unit, true)}
-    ${complete ? `<p class="hint"><b>Alle 3 Einheiten dieser Woche erledigt.</b> ${over ? "" : state.week === 12 ? "Das war die letzte Woche des Plans." : `Weiter am ${UNIT_DAY[next]} mit Einheit ${next}.`}</p>`
-      : `<p class="muted small">${today ? `Heute schon trainiert: Einheit ${unitShort(today.unit)}. ` : ""}${done.size} von 3 Einheiten diese Woche erledigt.</p>`}
+    ${tally.complete ? `<p class="hint"><b>${tally.all}</b> ${over ? "" : state.week === weeks ? "Das war die letzte Woche des Plans." : `Weiter${onDay(next)} mit ${esc(unitName(shape(), next))}.`}</p>`
+      : `<p class="muted small">${today ? `Heute schon trainiert: Einheit ${unitShort(today.unit)}. ` : ""}${tally.n} von ${tally.of} Einheiten ${state.anchor ? `der Woche ${state.week}` : "diese Woche"} erledigt.</p>`}
     ${hint ? `<p class="hint">${esc(hint)}${cut}</p>` : ""}
-    ${state.recent_sessions.length ? "" : `<p class="hint">Drei Einheiten pro Woche: A am Dienstag, B am Donnerstag, C am Sonntag. Jede beginnt mit dem Aufwärmen. Eine Übung antippen zeigt, worauf du achten sollst. Der ganze Plan und alle Übungen stehen weiter unten.</p>`}
+    ${state.recent_sessions.length ? "" : `<p class="hint">${tally.of} ${tally.of === 1 ? "Einheit" : "Einheiten"} pro Woche: ${requiredUnits(shape()).map((u) => unitShort(u) + onDay(u)).join(", ")}. Jede beginnt mit dem Aufwärmen. Eine Übung antippen zeigt, worauf du achten sollst. Der ganze Plan und alle Übungen stehen weiter unten.</p>`}
     ${demoNote()}
     <h2 class="sr-only">Übungen</h2>
     <ul class="list">${items.map((it) => itemRow(it, it.sets_today, state.week)).join("")}</ul>
@@ -378,7 +398,7 @@ function viewToday() {
 function loggedList(s) {
   return `<ul class="list">${s.items.map((it) => {
     const { log } = it, name = log && log.exercise_id !== it.exercise_id ? log.exercise_name : it.name;
-    const meta = !log ? "offen" : log.status === "skipped" ? "übersprungen" : [log.reps && repsList(log.reps), log.rir && `RIR ${esc(log.rir)}`].filter(Boolean).join(", ") || "erledigt";
+    const meta = !log ? "offen" : log.status === "skipped" ? "übersprungen" : [resultText(log), log.rir && `RIR ${esc(log.rir)}`].filter(Boolean).join(", ") || "erledigt";
     return `<li class="${log?.status === "done" ? "" : "not"}">${rowText({ name, label: it.label }, `${before(it)}${meta}`)}<span class="right"><b>${(log?.status === "done" && weightText(it, log.weight_kg)) || ""}</b></span></li>`;
   }).join("")}</ul>`;
 }
@@ -402,16 +422,15 @@ function viewPast(s) {
 function viewFinished(s) {
   const minutes = Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000), c = counts(s);
   const up = s.items.filter((it) => it.log?.weight_kg && it.last?.weight_kg && it.log.weight_kg > it.last.weight_kg);
-  const week = doneBase().size, next = state.suggested_unit;
-  const due = UNIT_DUE[next], day = (new Date(state.today + "T12:00:00").getDay() + 6) % 7;
-  const when = week >= 3 ? ` nächste Woche am ${UNIT_DAY[next]}` : due > day ? ` am ${UNIT_DAY[next]}` : "";
-  const facts = [[`${c.done} / ${s.items.length}`, "Übungen erledigt"], minutes >= 5 && minutes <= 240 && [minutes, "Minuten"], [`${week} / 3`, "Einheiten diese Woche"]].filter(Boolean);
+  const tally = weekTally(), next = state.suggested_unit, due = unitOf(next).day;
+  const when = tally.complete ? ` nächste Woche${onDay(next)}` : due > weekday(state.today) ? onDay(next) : "";
+  const facts = [[`${c.done} / ${s.items.length}`, "Übungen erledigt"], minutes >= 5 && minutes <= 240 && [minutes, "Minuten"], [`${tally.n} / ${tally.of}`, "Einheiten diese Woche"]].filter(Boolean);
   return `<header class="field lead end"><h1 tabindex="-1">${esc(s.unit_name).replace(" ", "&nbsp;")} ${c.open ? "abgeschlossen" : "geschafft"}</h1>
       <dl class="tally">${facts.map(([n, what]) => `<div><dt>${what}</dt><dd>${n}</dd></div>`).join("")}</dl></header>
     ${c.done < s.items.length ? `<p>${countText(c)}.</p>` : ""}
     ${up.length ? `<h2>Mehr Gewicht als letztes Mal</h2><ul class="list">${up.map((it) =>
       `<li>${img(it, "thumb")}${rowText(it, `vorher ${weightText(it, it.last.weight_kg)}`)}<span class="right"><b>${weightText(it, it.log.weight_kg)}</b></span></li>`).join("")}</ul>` : ""}
-    <p class="hint">${week >= 3 ? "<b>Alle 3 Einheiten dieser Woche sind erledigt.</b> " : ""}Weiter geht es mit Einheit ${next}${when}.</p>
+    <p class="hint">${tally.complete ? `<b>${tally.all}</b> ` : ""}Weiter geht es mit ${esc(unitName(shape(), next))}${when}.</p>
     ${canReopen(s) ? `<div class="actions"><button class="btn" data-reopen>Wieder öffnen und ändern</button></div>` : ""}
     <div class="bar startbar"><div data-error></div><button class="btn primary" data-back>Fertig</button></div>`;
 }
@@ -436,7 +455,7 @@ function viewOverview(s) {
       `<li><button type="button" class="rowbtn" data-go="${i}">${img(it, "thumb")}${rowText(it, `${before(it)}${dose(it, it.sets_today)}`)}<span class="right">${right(it)}</span></button></li>`).join("")}</ul>
     ${checklist("cooldown", s, true)}
     ${AFTERWARDS}
-    ${fold("progress", "<h2>Wann steigern?</h2>", PROGRESS)}
+    ${fold("progress", "<h2>Wann steigern?</h2>", progress())}
     ${lookUp()}
     ${earlier.length ? fold("recent", "<h2>Letzte Einheiten</h2>", `<ul class="list">${earlier.map(sessionRow).join("")}</ul>`) : ""}
     <div class="actions">${c.open ? `<button class="btn" data-finish>Trotzdem abschließen</button>` : ""}
@@ -449,11 +468,19 @@ function viewOverview(s) {
 function setsHtml(s, it) {
   const sets = setsOf(s, it), range = repRange(it);
   if (!sets) return "";
-  const what = range.unit === "s" ? "Sekunden" : range.unit === "m" ? "Meter" : "Wiederholungen", next = sets.indexOf(null);
-  return `<fieldset class="sets"><legend>Satz geschafft? Antippen, nochmal: −${range.step} ${range.unit || "Wdh."}</legend><div class="setrow">${sets.map((n, i) =>
-    `<button type="button" class="set ${n === null ? (i === next ? "next" : "") : "on"}" data-set="${i}" aria-label="Satz ${i + 1}: ${n === null ? "offen" : `${n} ${what}`}">${n === null ? i + 1 : `${n}${range.unit ? `<small>${range.unit}</small>` : ""}`}</button>`).join("")}</div></fieldset>`;
+  const what = range.unit === "s" ? "Sekunden" : range.unit === "m" ? "Meter" : "Wiederholungen", next = sets.indexOf(null), shown = shownKg(s, it);
+  const mixed = shown !== null && sets.some((x) => x && x.kg !== shown); // then every set says its weight
+  return `${reserveHtml(it, sets.findLast((x) => x)?.rir ?? null, sets.findLastIndex((x) => x))}<fieldset class="sets"><legend>Satz geschafft? Antippen, nochmal: −${range.step} ${range.unit || "Wdh."}</legend><div class="setrow">${sets.map((x, i) =>
+    `<button type="button" class="set ${x === null ? (i === next ? "next" : "") : "on"}" data-set="${i}" aria-label="Satz ${i + 1}: ${x === null ? "offen" : `${x.reps} ${what}${mixed ? `, ${kg(x.kg) || 0} kg` : ""}`}">${x === null ? i + 1 : `${x.reps}${range.unit ? `<small>${range.unit}</small>` : ""}${mixed ? `<small class="with">${kg(x.kg) || 0} kg</small>` : ""}`}</button>`).join("")}</div>
+    ${mixed ? `<button type="button" class="link" data-same>Alle Sätze mit ${kg(shown)} kg</button>` : ""}</fieldset>`;
 }
-const repsField = (s, it) => (setsOf(s, it) ? "" : `<label class="field-label">Wiederholungen (optional)<input name="reps" autocomplete="off" value="${esc(repsText(entry(s, it).reps))}"></label>`);
+/** How many reps would have been left: asked for the set done last, one tap. i: its index, -1 = none is done yet, null = the exercise as a whole. */
+function reserveHtml(it, value, i) {
+  if (!hasRir(it) || i === -1) return "";
+  return `<div class="reserve" role="group" aria-label="Reserve${i === null ? "" : ` nach Satz ${i + 1}`}: Wiederholungen, die noch gegangen wären"><span aria-hidden="true">${i === null ? "" : `Satz ${i + 1}: `}Wie viele wären noch gegangen?</span>${[0, 1, 2, 3, 4].map((n) =>
+    `<button type="button" class="chip ${n === value ? "on" : ""}" data-rir="${n}" data-focus="rir${n}" aria-pressed="${n === value}">${n === 4 ? "4+" : n}</button>`).join("")}</div>`;
+}
+const repsField = (s, it) => (setsOf(s, it) ? "" : `<div class="second"><label class="field-label">Wiederholungen (optional)<input name="reps" autocomplete="off" value="${esc(entry(s, it).reps)}"></label></div>${reserveHtml(it, parseInt(entry(s, it).rir, 10), null)}`);
 
 /** Unit, position and progress: the first line of the coloured head during a training. */
 function sessionTop(s) {
@@ -489,7 +516,7 @@ function viewExercise(s) {
         ${lastLine(s, it)}
         ${isMain(it) && s.items.find(isMain) === it && !log ? fold("ramp", "Aufwärmsätze", `<div data-ramp>${rampHtml(s, it)}</div>`) : ""}
         ${showWeight ? "" : fold("extra", `Zusatzgewicht${perHand}`, stepper)}
-        <div class="second">${repsField(s, it)}<label class="field-label">RIR heute (optional)<input name="rir" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${esc(e.rir)}"></label></div>
+        ${repsField(s, it)}
         <div class="row nextup"><p class="grow">${nextUp ? `Danach: ${esc(nextUp.name)}${nextUp.note ? ` (${esc(nextUp.note)})` : ""}` : "Danach: Abschluss und Cool-down"}</p>
           ${log ? `<button class="link" type="button" data-reset="${it.id}">Zurücksetzen</button>` : `<button class="link" type="button" data-skip="${it.id}">Überspringen</button>`}</div>
         <div class="exnav"><button type="button" class="iconbtn" data-go="${ui.index - 1}" data-focus="prev" aria-label="Vorige Übung" ${ui.index ? "" : "disabled"}>${icon("left")}</button>
@@ -499,7 +526,7 @@ function viewExercise(s) {
       </div>
       <div class="bar">${restHtml()}<div data-error></div>
         ${log ? `<p class="state">${log.status === "done" ? `${icon("check")} Erledigt. Änderungen hier speichern:` : "Übersprungen"}</p>` : ""}
-        ${setsHtml(s, it)}
+        <div data-sets>${setsHtml(s, it)}</div>
         <div class="bar-row">${showWeight ? stepper : ""}<button class="btn primary" type="submit">${log?.status === "done" ? "Speichern" : "Erledigt"}</button></div></div>
     </form>`;
 }
@@ -510,32 +537,35 @@ function viewSession(s) {
 
 // ---------- Plan ----------
 /** Phase and unit on screen: what was picked, else the running training, else what is next. */
-const planNow = () => state.active_session ?? { phase: state.phase, unit: state.suggested_unit };
+const planNow = () => (state.active_session && (state.active_session.plan_id ?? shape().id) === shape().id ? state.active_session : { phase: state.phase, unit: state.suggested_unit });
 const planAt = () => ({ phase: ui.planPhase ?? planNow().phase, unit: ui.planUnit ?? planNow().unit });
 const planItems = ({ phase, unit }) => plan.items.filter((it) => it.phase === phase && it.unit === unit);
+const phaseSpan = (p) => { const [from, to] = phaseWeeks(shape(), p); return from === to ? `Woche ${from}` : `Wochen ${from}–${to}`; };
 function phaseLine(p, cut) {
-  const now = state.block_finished ? "Plan abgeschlossen" : `aktuell ist Woche ${state.week}`, last = weekHint(p * 4, false).replace(/(\d)–(\d)/g, "$1\u2060–\u2060$2"); // a range stays in one line
-  return `<p class="small"><b>${esc(PHASE_NAMES[p])}</b>, Wochen ${p * 4 - 3}–${p * 4}, ${now}.<br>${esc(last)}${cut ? " Die Sätze unten sind schon gekürzt." : ""}</p>`;
+  const now = state.block_finished ? "Plan abgeschlossen" : `aktuell ist Woche ${state.week}`, special = shape().special_weeks.filter((x) => phaseOf(shape(), x.week) === p).at(-1), last = (special ? weekHint(shape(), special.week, false) : "").replace(/(\d)–(\d)/g, "$1\u2060–\u2060$2"); // a range stays in one line
+  return `<p class="small"><b>${esc(shape().phases[p - 1].name)}</b>, ${phaseSpan(p)}, ${now}.<br>${esc(last)}${cut ? " Die Sätze unten sind schon gekürzt." : ""}</p>`;
 }
-const PROGRESS = `<ul class="rules"><li>Alle Sätze am oberen Ende der Wiederholungen geschafft: Beine <span class="nowrap">2,5–5 kg</span> mehr, Oberkörper <span class="nowrap">1–2,5 kg</span> mehr.</li>
+/** "4, 8 und 12" */
+const enumerate = (items) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} und ${items.at(-1)}` : String(items[0]));
+const progress = () => `<ul class="rules"><li>Alle Sätze am oberen Ende der Wiederholungen geschafft: Beine <span class="nowrap">2,5–5 kg</span> mehr, Oberkörper <span class="nowrap">1–2,5 kg</span> mehr.</li>
   <li>Ziel zweimal verfehlt: <span class="nowrap">10 %</span> weniger.</li>
-  <li>In Woche 4, 8 und 12 nicht steigern, und nicht über das Ziel der Phase hinaus.</li>
+  <li>${shape().special_weeks.length ? `In Woche ${enumerate(shape().special_weeks.map((x) => x.week))} nicht steigern, und nicht` : "Nicht"} über das Ziel der Phase hinaus.</li>
   <li>Maßgeblich ist die Reserve (RIR), nicht die Zahl. ${RIR_TEXT}</li></ul>`;
 function viewPlan() {
   const at = planAt(), { phase: p, unit } = at, items = planItems(at), running = p === state.phase && !state.block_finished;
   const cut = items.some((it) => it.sets_today !== undefined && it.sets_today !== it.sets);
   const short = [abbr(items.map((it) => it.name).join(" ")), items.some((it) => it.per_hand && it.target_min !== null) && "2\u00a0× vor dem Gewicht = pro Hantel"].filter(Boolean).join(", ");
-  return `<header class="field"><h1 tabindex="-1">12-Wochen-Plan</h1>
-      ${seg("Phase", "", [1, 2, 3].map((n) => segButton(`data-phase="${n}"`, n === p, `Phase ${n}`, n === state.phase && !state.block_finished ? "<b>jetzt</b>" : `Wochen ${n * 4 - 3}–${n * 4}`)))}
+  return `<header class="field"><h1 tabindex="-1">${esc(shape().name)}</h1>
+      ${seg("Phase", "", shape().phases.map((_, i) => i + 1).map((n) => segButton(`data-phase="${n}"`, n === p, `Phase ${n}`, n === state.phase && !state.block_finished ? "<b>jetzt</b>" : phaseSpan(n))))}
       ${phaseLine(p, cut)}</header>
     ${unitSeg("plan-unit", unit, running, "stay")}
-    <h2 class="unit-title" id="unit">${esc(state.units.find((u) => u.id === unit).name)} <span class="muted">${unit === "C_home" ? "statt Einheit C" : UNIT_DAY[unit]}</span></h2>
-    ${items.length ? `<p class="muted small">${unit === "C_home" ? "Nur mit Körpergewicht. " : ""}Antippen: Bewegung, worauf achten, Reserve, Pause.</p>
+    <h2 class="unit-title" id="unit">${esc(state.units.find((u) => u.id === unit).name)} <span class="muted">${unitOf(unit).instead_of ? `statt ${esc(unitName(shape(), unitOf(unit).instead_of))}` : [unitDay(unit), unitOf(unit).optional && "freiwillig"].filter(Boolean).join(", ")}</span></h2>
+    ${items.length ? `<p class="muted small">${bodyweight(p, unit) ? "Nur mit Körpergewicht. " : ""}Antippen: Bewegung, worauf achten, Reserve, Pause.</p>
     ${checklist("warmup", { ...at, items })}
     <ul class="list">${items.map((it) => itemRow(it, it.sets_today)).join("")}</ul>
     ${short ? `<p class="muted small">${short}</p>` : ""}
     ${checklist("cooldown", { ...at, items })}${AFTERWARDS}` : `<p>Keine Übungen in dieser Einheit.</p>`}
-    ${fold("progress", "<h2>Wann steigern?</h2>", PROGRESS)}`;
+    ${fold("progress", "<h2>Wann steigern?</h2>", progress())}`;
 }
 
 // ---------- Übungen ----------
@@ -568,7 +598,7 @@ function inPlan(it) {
   const facts = [["Ziel", target], ["RIR", hasRir(it) && it.rir], ["Pause", it.rest]].filter(([, v]) => v);
   const explained = [/^max\. − 2$/.test(it.reps ?? "") && "max. − 2: zwei Wiederholungen weniger, als du maximal schaffst.", /^0 →/.test(target) && "0 →: ohne Gewicht beginnen, dann steigern.",
     it.per_hand && /2 ×/.test(target) && "2\u00a0× vor dem Gewicht: pro Hantel.", abbr([it.name, it.cue, notes].join(" "))].filter(Boolean);
-  return `<section class="inplan"><h2>In deinem Plan <span class="muted">Phase ${it.phase}, ${esc(state.units.find((u) => u.id === it.unit)?.name)}</span></h2>
+  return `<section class="inplan"><h2>In deinem Plan <span class="muted">Phase ${it.phase}, ${esc(unitName(shape(), it.unit))}</span></h2>
     ${it.cue ? `<p>${esc(it.cue)}</p>` : ""}
     <p class="dose">${bigDose(it, sets)}${notes ? ` <span class="muted">${esc(notes)}</span>` : ""}</p>
     ${sets !== it.sets ? `<p class="small muted">Entlastung, sonst ${it.sets} Sätze.</p>` : ""}
@@ -705,7 +735,7 @@ function render(quiet) {
     : ui.past ? [ui.past.unit_name, viewPast(ui.past)] : s ? [s.items[ui.index ?? firstOpen(s)]?.name ?? "Übersicht", viewSession(s)] : ui.finished ? ["Geschafft", viewFinished(ui.finished)] : ["Heute", viewToday()];
   store.set("place", s && { session: s.id, index: ui.index, from: ui.from });
   if (quiet && body === shown) return;
-  const colour = FIELDS[unitOnScreen()];
+  const colour = FIELDS[unitOnScreen()] ?? FIELDS.none; // only A, B and C have a colour of their own
   document.documentElement.style.setProperty("--field", colour);
   document.querySelector("meta[name=theme-color]").content = colour;
   $app.innerHTML = shown = body;
@@ -756,11 +786,11 @@ const running = (s) => state.active_session?.id === realId(s.id);
 /** Save an exercise as done or skipped, or remove its entry ("open"). */
 function logItem(itemId, status) {
   const s = state.active_session, at = s.items.findIndex((x) => x.id === itemId), it = s.items[at];
-  const typed = drafts[draftKey(s, it)], e = entry(s, it), body = { plan_item_id: itemId, status, note: it.log?.note };
+  const typed = drafts[draftKey(s, it)], e = entry(s, it), sets = setsOf(s, it)?.filter((x) => x), body = { plan_item_id: itemId, status, note: it.log?.note };
   if (status === "done") {
     const weight = parseKg(e.weight);
-    checkWeight(it, weight);
-    Object.assign(body, { weight_kg: weight, reps: repsText(e.reps), rir: e.rir.trim() });
+    checkWeight(it, Math.max(...(sets?.length ? sets.map((x) => x.kg) : [weight])));
+    Object.assign(body, sets?.length ? { ...summarise(sets), sets } : { weight_kg: weight, reps: setsOf(s, it) ? "" : String(e.reps).trim(), rir: setsOf(s, it) ? "" : String(e.rir) });
   }
   dropDraft(s, itemId);
   change({ type: "log", session: s.id, name: it.name, entry: body });
@@ -776,7 +806,7 @@ function logItem(itemId, status) {
 }
 function undo() {
   const { itemId, log, typed } = ui.undo, s = state.active_session;
-  change({ type: "log", session: s.id, name: s.items.find((x) => x.id === itemId)?.name, entry: log ? { plan_item_id: itemId, status: log.status, weight_kg: log.weight_kg, reps: log.reps, rir: log.rir, note: log.note } : { plan_item_id: itemId, status: "open" } });
+  change({ type: "log", session: s.id, name: s.items.find((x) => x.id === itemId)?.name, entry: log ? { plan_item_id: itemId, status: log.status, weight_kg: log.weight_kg, reps: log.reps, rir: log.rir, sets: log.sets, note: log.note } : { plan_item_id: itemId, status: "open" } });
   if (!running(s)) return;
   if (typed) { drafts[`${state.active_session.id}:${itemId}`] = typed; store.set("drafts", drafts); }
   ui.undo = null;
@@ -806,16 +836,31 @@ async function openPast(id) {
 }
 const onScreen = () => state.active_session.items[ui.index];
 function changeWeight(value) {
-  const s = state.active_session, it = onScreen();
+  const s = state.active_session, it = onScreen(), before = shownKg(s, it), sets = setsOf(s, it);
   setDraft(s, it, { weight: value });
+  // The next set will be done with it. If none is left, it corrects those that were done with the weight shown so far.
+  if (sets && !sets.includes(null)) setDraft(s, it, { sets: sets.map((x) => (x.kg === before ? { ...x, kg: shownKg(s, it) } : x)) });
   const ramp = $app.querySelector("[data-ramp]");
   if (ramp) ramp.innerHTML = rampHtml(s, it);
+  $app.querySelector("[data-sets]").innerHTML = setsHtml(s, it);
 }
 function tapSet(i) {
   const s = state.active_session, it = onScreen(), sets = setsOf(s, it), { top, step } = repRange(it);
-  if (sets[i] === null) { sets[i] = top; startRest(it); }
-  else sets[i] = sets[i] > step ? sets[i] - step : null;
-  setDraft(s, it, { reps: sets });
+  if (sets[i] === null) { sets[i] = { kg: shownKg(s, it), reps: top, rir: null }; startRest(it); }
+  else sets[i] = sets[i].reps > step ? { ...sets[i], reps: sets[i].reps - step } : null;
+  setDraft(s, it, { sets });
+  render();
+}
+
+/** For the set done last, or for the exercise if its sets can't be counted. The same button again takes it back. */
+function tapReserve(n) {
+  const s = state.active_session, it = onScreen(), sets = setsOf(s, it);
+  if (!sets) setDraft(s, it, { rir: entry(s, it).rir === String(n) ? "" : String(n) });
+  else {
+    const i = sets.findLastIndex((x) => x);
+    sets[i] = { ...sets[i], rir: sets[i].rir === n ? null : n };
+    setDraft(s, it, { sets });
+  }
   render();
 }
 
@@ -891,7 +936,7 @@ $app.addEventListener("input", (e) => {
   if (!e.target.closest("form[data-log]")) return;
   if (ui.error) clearError();
   if (e.target.name === "weight") changeWeight(e.target.value);
-  else setDraft(state.active_session, onScreen(), { [e.target.name]: e.target.value });
+  else setDraft(state.active_session, onScreen(), { [e.target.name]: e.target.value, sets: null });
 });
 $app.addEventListener("toggle", (e) => {
   const id = e.target.dataset?.fold;
@@ -910,7 +955,7 @@ $app.addEventListener("click", (e) => {
   else if ("weekctl" in d) { ui.week = ui.week !== null ? null : state.block_finished ? 1 : state.week; render(); }
   else if (d.pick) { ui.week = Number(d.pick); render(); say(`Planwoche ${ui.week}, noch nicht übernommen`); }
   else if (d.group !== undefined) { ui.group = d.group || null; render(); }
-  else if (d.phase) { ui.planPhase = Number(d.phase) === planNow().phase ? null : Number(d.phase); render(); say(`Phase ${d.phase}: ${PHASE_NAMES[d.phase]}`); }
+  else if (d.phase) { ui.planPhase = Number(d.phase) === planNow().phase ? null : Number(d.phase); render(); say(`Phase ${d.phase}: ${shape().phases[d.phase - 1].name}`); }
   else if (d.planUnit) {
     ui.planUnit = d.planUnit; render(); say(`${state.units.find((u) => u.id === d.planUnit).name}, ${planItems(planAt()).length} Übungen`);
     const title = document.getElementById("unit"); // further down in the list: start the new one at its top
@@ -926,6 +971,12 @@ $app.addEventListener("click", (e) => {
   }
   else if (d.page) openPage(d.page);
   else if (d.set !== undefined) tapSet(Number(d.set));
+  else if (d.rir) tapReserve(Number(d.rir));
+  else if ("same" in d) {
+    const s = state.active_session, it = onScreen(), weight = shownKg(s, it);
+    setDraft(s, it, { sets: setsOf(s, it).map((x) => x && { ...x, kg: weight }) });
+    render();
+  }
   else if (d.up) { clearError(); changeWeight(d.up); render(); }
   else if ("restStop" in d) { stopRest(); tick(); $app.querySelector("h1")?.focus({ preventScroll: true }); }
   else if (d.step) {
@@ -937,7 +988,7 @@ $app.addEventListener("click", (e) => {
   else if ("retry" in d) ui.error.retry();
   else if ("reload" in d) syncNow();
   else if (d.week) save(() => {
-    change({ type: "week", week: Number(d.week) });
+    change({ type: "week", week: Number(d.week), plan: shape().id });
     ui.week = null; ui.toHeading = true;
     say(`Jetzt Woche ${state.week}, Phase ${state.phase}.`);
   });
@@ -948,7 +999,7 @@ $app.addEventListener("click", (e) => {
     const { id } = state.active_session, typed = Object.keys(drafts).some((k) => k.startsWith(`${id}:`));
     if (!typed || confirm("Andere Einheit wählen? Was du hier eingetippt hast, geht verloren.")) save(() => { change({ type: "delete", session: id }); closeOverview(); goto(null); });
   }
-  else if ("start" in d) save(() => { change({ type: "start", unit: ui.unit, week: state.week }); goto(null); });
+  else if ("start" in d) save(() => { change({ type: "start", unit: ui.unit, week: state.week, plan: shape().id }); goto(null); });
   else if (d.skip) save(() => logItem(Number(d.skip), "skipped"));
   else if (d.reset) save(() => logItem(Number(d.reset), "open"));
   else if ("undo" in d) save(undo);
