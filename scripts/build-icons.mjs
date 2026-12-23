@@ -91,8 +91,8 @@ const icons = {
     art: f + box(128, 212, 154) + side({ hip: [134, 108], torso: 58, farLeg: { ankle: [172, 146] }, nearLeg: { ankle: [164, 146] }, farArm: { hand: [222, 66] }, nearArm: { hand: [216, 72] } })
       + swing([40, 196], [46, 96], [100, 92], { dashed: true }),
   }),
-  "kb-swing": () => ({
-    scale: 0.95, dx: -8,
+  "kb-swing": (technique) => ({
+    scale: 0.95, dx: technique ? -22 : -8,
     art: f + side({ hip: [96, 110], torso: 92, farLeg: { ankle: [106, 198], bend: "none" }, nearLeg: { ankle: [96, 198], bend: "none" }, farArm: straight([157, 60]), nearArm: straight([156, 63]), between: kettlebell([156, 62], -10) })
       + swing([124, 176], [180, 166], [186, 100], { dashed: true }),
   }),

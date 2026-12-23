@@ -111,7 +111,7 @@ function frame(v, t) {
   });
   const label = (x) => (x?.label ? 1 : 0), labelO = label(s) * change + label(before) * (1 - change);
   const r = t - outro.start;
-  if (r > 0) caps += `<ul${rest.length > 4 ? ' class="many"' : ""}>${focus[v.name].map((m, k) => `<li style="opacity:${n(out((r - 0.3 - k * 0.4) / 0.4))}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#15803d"/><path d="M11 21l6 6l12 -13" pathLength="1" stroke-dasharray="${n(out((r - 0.45 - k * 0.4) / 0.35))} 1" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${m.say[0]}</li>`).join("")}</ul>`;
+  if (r > 0) caps += `<ul${rest.length > 5 ? ' class="most"' : rest.length > 4 ? ' class="many"' : ""}>${focus[v.name].map((m, k) => `<li style="opacity:${n(out((r - 0.3 - k * 0.4) / 0.4))}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#15803d"/><path d="M11 21l6 6l12 -13" pathLength="1" stroke-dasharray="${n(out((r - 0.45 - k * 0.4) / 0.35))} 1" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${m.say[0]}</li>`).join("")}</ul>`;
   return `<header><small>Technik</small><h1${v.title.length > 15 ? ' class="long"' : ""}>${v.title}</h1></header>
 <div class="steps" style="opacity:${n(out((t - intro.end + 0.3) / 0.3))}">${rest.map((c) => `<i><b style="width:${n(clamp((t - c.start) / c.dur) * 100)}%"></b></i>`).join("")}</div>
 <svg class="stage" viewBox="0 0 240 240">${art}</svg>${small}<div class="view" style="opacity:${n(labelO)}">${s.label ?? before?.label ?? ""}</div><footer>${caps}</footer>`;
@@ -124,7 +124,7 @@ header{position:absolute;left:84px;right:84px;top:150px}small{display:block;colo
 footer{position:absolute;left:84px;right:84px;top:1462px;height:370px}footer>*{position:absolute;left:0;right:0;top:0}
 .lead{font-size:54px;line-height:1.28;font-weight:600;text-wrap:balance}.cap{display:flex;gap:34px}.num{flex:none;width:92px;height:92px;border-radius:50%;background:#15803d;color:#fff;font-size:52px;font-weight:700;display:grid;place-items:center}
 h2{font-size:66px;line-height:1.12;font-weight:750;letter-spacing:-.015em;padding-top:9px;text-wrap:balance}.cap p{font-size:46px;line-height:1.3;color:#4d525c;margin-top:14px;text-wrap:pretty}.bad .num{background:#b91c1c}.bad h2{color:#b91c1c}
-ul{list-style:none}li{display:flex;align-items:center;gap:30px;font-size:52px;line-height:1.2;font-weight:650;margin-bottom:22px}li svg{width:62px;flex:none}.many li{font-size:48px;margin-bottom:9px}
+ul{list-style:none}li{display:flex;align-items:center;gap:30px;font-size:52px;line-height:1.2;font-weight:650;margin-bottom:22px}li svg{width:62px;flex:none}.many li{font-size:48px;margin-bottom:9px}.most li{font-size:42px;margin-bottom:8px}.most svg{width:50px}
 .inset rect.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}text.scale{fill:#15803d}.span{fill:none;stroke:${GREEN};stroke-width:2.5;stroke-linecap:round}.print{fill:#1d2128}.guide{fill:none;stroke:${GREEN};stroke-width:2;stroke-dasharray:4 4}${STYLE.split("@media")[0]}`;
 
 // ---------- output ----------
