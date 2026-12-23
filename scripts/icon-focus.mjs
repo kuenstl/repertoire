@@ -71,7 +71,7 @@ export default {
     ring("foot", 0, "Vorderen Fuß weit genug vor", "Die Ferse bleibt unten, tief steht das Knie über dem Fuß.", { far: 46 }),
     ring("knee", 0, "Vorderes Knie stabil", "Es zeigt über den zweiten Zeh und fällt nicht nach innen."),
     line(BACK, 180, "Leicht nach vorn neigen", "Oberkörper leicht vor, Rücken lang, Bauch fest."),
-    ring("far foot", 95, "Hinterer Fuß nur abgelegt", "Er hält die Balance, die Kraft kommt vom vorderen Bein."),
+    ring("far foot", 95, "Hinterer Fuß nur abgelegt", "Der Fußrücken liegt auf der Bank, die Kraft kommt vom vorderen Bein."),
   ],
   "step-up": [
     ring("foot", 0, "Ganzer Fuß auf der Box", "Auch die Ferse steht oben auf."),
@@ -226,7 +226,7 @@ export default {
     ring("knee", 80, "Erst Knie, dann Fuß", "Mit dem Knie auf der Bank beginnen. Bank an die Wand, Polster darunter."),
     ring("far elbow", 180, "Ellbogen unter der Schulter", "Den Unterarm fest in den Boden drücken.", { r: 11 }),
     line(BODY, 95, "Hüfte hoch, eine Linie", "Kopf, Hüfte und oberes Bein auf einer Linie.", { on: "hip" }),
-    ring("ankle", 90, "Oberes Bein drückt", "Knie oder Fuß fest auf die Bank pressen."),
+    ring("ankle", 90, "Oberes Bein drückt", "Knie oder Fuß fest auf die Bank pressen, das untere Bein schwebt darunter."),
   ],
   "rkc-plank": [
     ring("elbow", 200, "Ellbogen vor die Schultern", "Leicht davor aufsetzen und gedanklich zu den Zehen ziehen.", { r: 11, far: 44 }),
@@ -272,9 +272,9 @@ export default {
     ring("far foot", 180, "Füße breit", "Breit aufstellen, sie drehen nur mit.", { r: 11, far: 44 }),
   ],
   "worlds-greatest-stretch": [
-    ring("far foot", 60, "Vorderer Fuß flach", "Die Ferse bleibt unten, das Knie über dem Fuß.", { far: 46 }),
-    ring("knee", 100, "Hinteres Bein lang", "Knie gestreckt, Gesäß angespannt."),
-    ring("hand", 180, "Zur Decke aufdrehen", "Aus dem oberen Rücken drehen, der Blick folgt der Hand.", { r: 11 }),
+    ring("foot", 60, "Vorderer Fuß flach", "Die Ferse bleibt unten, das Knie über dem Fuß.", { far: 46 }),
+    ring("far knee", 100, "Hinteres Bein lang", "Knie gestreckt, Gesäß angespannt."),
+    ring("hand", 180, "Zur Decke aufdrehen", "Mit dem Arm auf der Seite des vorderen Beins, der Blick folgt der Hand.", { r: 11 }),
   ],
   "katze-kuh": [
     ring("back", 90, "Wirbel für Wirbel", "Langsam rund und hohl, mit der Atmung."),

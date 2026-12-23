@@ -1,7 +1,7 @@
 // The technique videos: how each exercise moves, and what is shown while each point from icon-focus.mjs is on screen.
 // Pose coordinates as in build-icons.mjs. d = progress of the movement (0 start, 1 end), e = size of the mistake shown
 // (err names it if a pose knows several), w = walking phase. Tracks are [seconds, value] pairs; values ease between them.
-import { at, barEnd, bench, box, dumbbell, front, joint, kettlebell, leg, plate, side, wall, word } from "./icon-rig.mjs";
+import { at, bench, box, dumbbell, front, joint, kettlebell, leg, plate, side, wall, word } from "./icon-rig.mjs";
 
 const mix = (a, b, k) => a + (b - a) * k;
 const mixP = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
@@ -48,11 +48,11 @@ const rdl = (barbell) => ({ d, e, err }) => {
   const hip = mixP([120, 110], [90, 120], d), torso = mix(88, 18, d), round = err === "far" ? 0 : e, away = err === "far" ? e : 0;
   const shoulder = at(hip, torso, 60), hand = hang(shoulder, mix(132, 136, d) + 31 * away), load = plus(hand, 1, 5);
   return side({ hip, torso, head: torso - 38 * round, curve: 34 * round, bar: away ? undefined : load, farLeg: { ankle: [130, 198] }, nearLeg: { ankle: [124, 198] },
-    farArm: barbell ? undefined : straight(plus(hand, 5, 0)), nearArm: straight(hand), between: barbell ? plate(plus(hand, 0, 2)) : "" }) + (barbell ? "" : dumbbell(load));
+    farArm: barbell ? undefined : straight(plus(hand, 5, 0)), nearArm: straight(hand) }) + (barbell ? plate(plus(hand, 0, 2)) : dumbbell(load));
 };
 const splitSquat = ({ d }) => {
   const hip = mixP([112, 114], [103, 146], d), torso = mix(86, 77, d), hand = plus(at(hip, torso, 60), -1, 63.5);
-  return bench(16, 72, 160) + side({ hip, torso, farLeg: { ankle: [54, 152], bend: "d", foot: 180, flip: true }, nearLeg: { ankle: [140, 198] },
+  return bench(16, 72, 160) + side({ hip, torso, farLeg: { ankle: [70, 153], bend: "d", foot: 200 }, nearLeg: { ankle: [140, 198] },
     farArm: straight(plus(hand, 9, -2)), nearArm: straight(hand) }) + dumbbell(plus(hand, 0, 4));
 };
 const weightEnd = ([x, y]) => `<rect class="load" x="${x - 9}" y="${y - 7}" width="18" height="18" rx="4"/>`; // dumbbell seen from its end
@@ -62,7 +62,7 @@ const splitFront = ({ e }) => bench(82, 158, 160) + `<path d="M111 146V186" fill
   + weightEnd([92, 152]) + weightEnd([148, 152]);
 const row = ({ d, e }) => {
   const hip = [92, 114], shoulder = at(hip, 10, 60), elbow = at(shoulder, mix(268, 157, d), 33), hand = plus(elbow, mix(-1, 3, d), 31);
-  return bench(38, 184, 168) + side({ hip, torso: 10, head: 10 - 34 * e, curve: 36 * e, farLeg: { ankle: [56, 161], knee: [99, 160], foot: 180, flip: true },
+  return bench(38, 184, 168) + side({ hip, torso: 10, head: 10 - 34 * e, curve: 36 * e, farLeg: { ankle: [56, 161], knee: [99, 160], foot: 200 },
     nearLeg: { ankle: [88, 198] }, farArm: straight([156, 163]), nearArm: { hand, elbow } }) + dumbbell(plus(hand, 0, 4));
 };
 /** On the ball of the foot, at the edge of a step (with a dumbbell) or on the floor. */
@@ -93,7 +93,7 @@ const deadBug = (kb) => ({ d, e: size, err }) => {
 };
 const sidePlank = ({ d }) => {
   const ankle = [18.8, 198.5], elbow = [164, 199], hip = at(ankle, mix(3.5, 13, d), 89), shoulder = joint(hip, elbow, 60, 33.5, "u");
-  return side({ hip, torso: angleOf(hip, shoulder), farArm: { elbow, hand: [196, 201] }, nearLeg: { ankle, bend: "none", foot: 40 }, nearArm: straight(plus(shoulder, 2, -63.5)) });
+  return side({ hip, torso: angleOf(hip, shoulder), farArm: { elbow, toViewer: true }, nearLeg: { ankle, bend: "none", toViewer: true }, nearArm: straight(plus(shoulder, 2, -63.5)) });
 };
 /** Ankle of a walking leg relative to the hip: on the ground for 60 % of the cycle, then swinging forward. */
 function stride(w) {
@@ -119,9 +119,9 @@ const carryFront = ({ e }) => {
 const lift = (what) => ({ d, e, err }) => {
   const one = what === "one", lean = err === "lean" ? e : 0, far = err === "far" ? 24 * e : 0, round = err ? 0 : e;
   const hip = plus(mixP([120, 108.4], [82, 140], d), 5 * lean, 0), torso = mix(88, 30, d) + 17 * lean, shoulder = at(hip, torso, 60);
-  const hand = hang(shoulder, mix(132, 134, d) - 5 * lean + far, 63), kb = what === "bar" ? plate(plus(hand, 0, 6)) : kettlebell(hand);
+  const hand = hang(shoulder, mix(132, 134, d) - 5 * lean + far, 63), bell = kettlebell(hand);
   return side({ hip, torso, head: torso - 34 * round, curve: 36 * round, bar: far ? undefined : hand, farLeg: { ankle: [128, 198] }, nearLeg: { ankle: [122, 198] },
-    farArm: straight(one ? plus(shoulder, 12, 58) : plus(hand, 2, 0)), nearArm: straight(hand), between: one ? "" : kb }) + (one ? kb : "");
+    farArm: straight(one ? plus(shoulder, 12, 58) : plus(hand, 2, 0)), nearArm: straight(hand), between: what === "kb" ? bell : "" }) + (one ? bell : what === "bar" ? plate(plus(hand, 0, 6)) : "");
 };
 
 // ---------- poses: Einheit B ----------
@@ -139,7 +139,7 @@ const hipThrust = ({ d, e, err }) => {
   const shoulder = [68, 140], arch = err === "arch" ? e : 0, feet = err === "feet" ? 24 * e : 0, a = mix(-37, -7.5, d) + 9 * arch;
   const hip = at(shoulder, a, 60), bar = plus(hip, 0, -26);
   return wall(2, 90) + bench(14, 82, 152) + side({ hip, torso: 180 + a, head: mix(136, 160, d) + 12 * arch, curve: 24 * arch, farLeg: { ankle: [176 + feet, 198], bend: "u" }, nearLeg: { ankle: [170 + feet, 198], bend: "u" },
-    between: plate(bar, 25), nearArm: { hand: plus(bar, -2, 3), bend: "d" } });
+    nearArm: { hand: plus(bar, -2, 3), bend: "d" } }) + plate(bar, 25);
 };
 const seatedCalf = ({ d, e }) => {
   const near = onToes([130.5, 187], mix(14, -45, d)), hip = [78, 142], knee = joint(hip, near.ankle, 46, 44, "u"), weight = plus(knee, mix(-18, 3, e), mix(-15, -14, e));
@@ -161,13 +161,13 @@ const pressSide = ({ e }) => {
 const invertedRow = ({ d, e, err }) => {
   const near = err === "near" ? e : 0, sag = err === "near" ? 0 : e, ankle = [30 + 20 * near, 193], hand = [150, 94], shoulder0 = joint(ankle, hand, 149, mix(62.5, 25, d), "d");
   const slope = angleOf(ankle, shoulder0), hip = at(ankle, slope - 8 * sag, 89), torso = slope + 12 * sag, shoulder = at(hip, torso, 60);
-  return `<path class="wall" d="M236 60V206M150 90H236"/>` + side({ face: -1, hip, torso, nearLeg: { ankle, bend: "none", foot: 70 }, nearArm: { hand, elbow: joint(shoulder, hand, 33, 31, "l") } })
+  return `<path class="wall" d="M236 60V206M150 90H236"/>` + side({ face: -1, hip, torso, nearLeg: { ankle, bend: "none", foot: 105 }, nearArm: { hand, elbow: joint(shoulder, hand, 33, 31, "l") } })
     + `<circle class="load" cx="150" cy="90" r="7"/>`;
 };
 /** d > 0: far arm and near leg; d < 0: the other side. err "high": lifted above the trunk. */
 const birdDog = ({ d, e, err }) => {
   const hip = [90, 153], shoulder = at(hip, 11.5, 60), a = Math.max(0, d), b = Math.max(0, -d), high = err === "high" ? 22 * e : 0, sag = err === "high" ? 0 : e;
-  const legAt = (k, dx) => { const knee = at(hip, mix(268, 173, k) - high * k, 46); return { knee: plus(knee, dx * (1 - k), 0), ankle: plus(at(knee, mix(180, 173, k) - high * k, 43), dx * (1 - k), 0), foot: mix(-180, -90, k) }; };
+  const legAt = (k, dx) => { const knee = at(hip, mix(268, 173, k) - high * k, 46); return { knee: plus(knee, dx * (1 - k), 0), ankle: plus(at(knee, mix(180, 173, k) - high * k, 43), dx * (1 - k), 0), foot: mix(-160, -90, k) }; };
   const armAt = (k, x) => straight(at(shoulder, mix(x, 368, k) + high * k, mix(60, 63, k)));
   return side({ hip, torso: 11.5, head: 4 - 6 * sag + high * 0.6, curve: -30 * sag, farLeg: legAt(b, 6), nearLeg: legAt(a, 0), farArm: armAt(a, 274), nearArm: armAt(b, 270) });
 };
@@ -201,38 +201,38 @@ const benchStart = ({ d }) => {
 };
 /** Standing leg grey, free leg dark. err "round": the back gives way and the free leg stays low. */
 const singleHinge = (loaded) => ({ d, e }) => {
-  const hip = mixP([106, 109], [100, 114], d), torso = mix(88, 6, d) - 10 * e, shoulder = at(hip, torso, 60), hand = hang(shoulder, shoulder[0] + 2.5, 63), a = mix(263, 177, d) + 32 * e;
-  return side({ hip, torso, head: torso - 34 * e, curve: 34 * e, farLeg: { ankle: [110, 198] }, farArm: straight(plus(hand, -7, -1)), nearLeg: { ankle: at(hip, a, 88), bend: "none", foot: mix(0, -90, d) }, nearArm: straight(hand) })
+  const hip = mixP([114, 109], [94, 117], d), torso = mix(88, 6, d) - 10 * e, shoulder = at(hip, torso, 60), hand = hang(shoulder, mix(118.5, loaded ? 144 : 154, d), 63), a = mix(263, 177, d) + 32 * e;
+  return side({ hip, torso, head: torso - 34 * e, curve: 34 * e, farLeg: { ankle: [118, 198] }, farArm: straight(plus(hand, -7, -1)), nearLeg: { ankle: at(hip, a, 88), bend: "none", foot: mix(0, -90, d) }, nearArm: straight(hand) })
     + (loaded ? dumbbell(plus(hand, 0, 4)) : "");
 };
-/** From behind, bent forward: the pelvis is what you see, the free foot points at you. err: the free side opens. */
+/** From behind, bent forward: the pelvis is what you see, the free foot points at you, the dumbbell is on its side. err: the free side opens. */
 const hingeBehind = (loaded) => ({ e }) => {
   const turn = 24 * e, stand = [108, 118], free = at(stand, turn, 27);
   const arms = [-1, 1].map((s) => [120 + s * 25, 176]);
   return arms.map(([x]) => `<path d="M${x} 126V174" fill="none" stroke="#a9aba9" stroke-width="12" stroke-linecap="round"/>`).join("") + `<circle cx="120" cy="100" r="13" class="far"/>` + leg("ink", stand, { ankle: [110, 198], bend: "none", flip: true }, "far ")
     + `<path d="M${stand}L${free}" stroke="#f3f1ec" stroke-width="37" stroke-linecap="round"/><path d="M${stand}L${free}" stroke="#1d2128" stroke-width="31" stroke-linecap="round"/>`
     + `<g transform="translate(${free[0]} ${free[1]}) rotate(${-turn * 2.6})"><rect x="-10" y="-9" width="20" height="38" rx="10" fill="#a9aba9" stroke="#f3f1ec" stroke-width="4"/></g>`
-    + (loaded ? weightEnd(arms[0]) : "");
+    + (loaded ? weightEnd(arms[1]) : "");
 };
 const pelvisLine = (j, { e }) => { const a = [108, 90], b = at(a, 24 * e, 27); return [{ line: [at(a, 24 * e, -14), at(b, 24 * e, 14)] }]; };
 /** Rear knee on the floor, one arm. err: leaning away from the dumbbell. */
 const kneelPress = ({ d, e }) => {
   const hip = [106, 153], torso = 90 + 15 * e, shoulder = at(hip, torso, 60), elbow = at(shoulder, mix(-52, 79, d), 33), hand = at(elbow, mix(92, 86, d), 31);
-  return side({ hip, torso, bow: 12 * e, head: 90 + 6 * e, headOverArm: true, nearLeg: { ankle: [60, 199], knee: [103, 198], foot: 180, flip: true }, farLeg: { ankle: [150, 198], bend: "u" }, farArm: { hand: [142 - 14 * e, 146], bend: "d" }, nearArm: { elbow, hand } })
+  return side({ hip, torso, bow: 12 * e, head: 90 + 6 * e, headOverArm: true, nearLeg: { ankle: [60, 199], knee: [103, 198], foot: 200 }, farLeg: { ankle: [150, 198], bend: "u" }, farArm: { hand: [142 - 14 * e, 146], bend: "d" }, nearArm: { elbow, hand } })
     + dumbbell(plus(hand, 0, -4));
 };
 /** Knees and arms fixed in length, the wheel rolls. e: the back sags. err "wall": with the wall that stops the wheel. */
 const rollout = ({ d, e, err }) => {
   const knee = [70, 199], hip = at(knee, mix(84, 47, d), 46), torso = mix(24, 9, d), shoulder = at(hip, torso, 60), hand = [shoulder[0] + Math.sqrt(62 ** 2 - (183 - shoulder[1]) ** 2), 183], wheel = [hand[0] + 1, 188];
-  const legAt = (dx) => ({ knee: plus(knee, dx, 0), ankle: [knee[0] - 44 + dx, 199], foot: 180, flip: true });
+  const legAt = (dx) => ({ knee: plus(knee, dx, 0), ankle: [knee[0] - 44 + dx, 199], foot: 200 });
   return (err === "wall" ? wall(242, 90) : "") + `<circle class="plate" cx="${wheel[0]}" cy="${wheel[1]}" r="17"/><circle class="load" cx="${wheel[0]}" cy="${wheel[1]}" r="5"/>`
     + side({ hip, torso, head: mix(8, 0, d) - 8 * e, curve: 7 - 41 * e, farLeg: legAt(6), nearLeg: legAt(0), farArm: straight(plus(hand, 2, -1)), nearArm: straight(hand) });
 };
-/** Upper leg on the bench, d = 0: hips low. e = 1: only the foot on the bench instead of knee and shin. */
+/** Upper leg on the bench, the lower one hangs free below it, d = 0: hips low. e = 1: only the foot on the bench instead of knee and shin. */
 const copenhagen = ({ d, e }) => {
   const ankle = [32, 146.8], elbow = [180, 199], hip = at(ankle, mix(-15, -7, d), 89), shoulder = joint(hip, elbow, 60, 34, "u"), dx = -36 * e;
-  return bench(10 + dx, 78 + dx, 156) + side({ hip, torso: angleOf(hip, shoulder), head: 2, farLeg: { ankle: [58, 198], knee: [98, 194], foot: 180, flip: true }, nearLeg: { ankle, bend: "none", foot: 40 },
-    farArm: { elbow, hand: [212, 201] }, nearArm: { hand: plus(hip, 14, -7), bend: "u" } });
+  return bench(10 + dx, 78 + dx, 156) + side({ hip, torso: angleOf(hip, shoulder), head: 2, farLeg: { ankle: at(hip, mix(196, 204, d), 89), bend: "none", toViewer: true }, nearLeg: { ankle, bend: "none", toViewer: true },
+    farArm: { elbow, toViewer: true }, nearArm: { hand: plus(hip, 14, -7), bend: "u" } });
 };
 
 // ---------- poses: Phase 2 and 3 ----------
@@ -245,8 +245,8 @@ const pogo = ({ d, e, err }) => {
 const backSquat = ({ d, e }) => {
   const torso = mix(80, 53, d) - 8 * e, rad = (torso * Math.PI) / 180, x = 125 - (64.8 * Math.cos(rad) - 11.9 * Math.sin(rad)), hip = [x, mix(110.5, 161, d)], shoulder = at(hip, torso, 60);
   const bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(at(shoulder, torso, -28), torso + 90, 4);
-  return `<path class="wall" d="M50 16V203H188V16"/><path class="safety" d="M50 114H188"/>` + plate(bar, 28)
-    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true } }) + barEnd(bar);
+  return `<path class="wall" d="M50 16V203H188V16"/><path class="safety" d="M50 114H188"/>`
+    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true } }) + plate(bar, 28);
 };
 const backSquatFront = ({ e }) => {
   const w = mix(45, 15, e), y = mix(158, 163, e), disc = (x) => `<rect class="load" x="${x}" y="72" width="11" height="60" rx="4"/>`;
@@ -309,7 +309,7 @@ const pike = ({ d, e, err }) => {
 /** Face down. err "head": looking up; "arch": lifting with the lower back. */
 const prone = ({ d, e, err }) => {
   const look = err === "head" ? e : 0, arch = err === "arch" ? e : 0, torso = mix(4, 12, d) + 12 * arch, shoulder = at([102, 195], torso, 60), a = mix(-9, 32, d) + 8 * arch;
-  return side({ hip: [102, 195], torso, head: mix(0, 8, d) + 40 * look + 10 * arch, curve: -16 * arch, farLeg: { ankle: [16, 199], bend: "none", foot: 180, flip: true }, nearLeg: { ankle: [14, 199], bend: "none", foot: 180, flip: true },
+  return side({ hip: [102, 195], torso, head: mix(0, 8, d) + 40 * look + 10 * arch, curve: -16 * arch, farLeg: { ankle: [16, 199], bend: "none", foot: 200 }, nearLeg: { ankle: [14, 199], bend: "none", foot: 200 },
     headOverArm: true, farArm: straight(at(shoulder, a - mix(2, 10, d), 62)), nearArm: straight(at(shoulder, a, 63)) });
 };
 /** From above: 0 = Y, 1 = T, 2 = W. */
@@ -358,40 +358,40 @@ const rowing = ({ d, e, err }) => {
 /** Front knee to the wall. err "heel": the heel lifts; "far": the foot a little further back. */
 const kneeToWall = ({ d, e, err }) => {
   const back = err === "far" ? -9 * e : 0, foot = onToes([178 + back, 202], err === "heel" ? -24 * e * d : 0), hip = [mix(130, 142, d) + back, mix(157, 160, d)], torso = mix(88, 84, d);
-  return wall(198) + side({ hip, torso, farLeg: { ankle: [64, 199], knee: [106, 196], foot: 180, flip: true }, nearLeg: { ...foot, bend: "r" }, farArm: { hand: [193, 80] }, nearArm: { hand: [192, 88], bend: "d" } });
+  return wall(198) + side({ hip, torso, farLeg: { ankle: [64, 199], knee: [106, 196], foot: 200 }, nearLeg: { ...foot, bend: "r" }, farArm: { hand: [193, 80] }, nearArm: { hand: [192, 88], bend: "d" } });
 };
 /** From the front, sitting, hands behind. -1 knees to the left, 0 up, 1 to the right. */
 const hipSwitch = ({ d, e }) => {
-  const right = { neck: [109, 112], l: [134, 160], la: [90, 196], r: [174, 186], ra: [188, 199] }, up = { neck: [116, 112], l: [92, 146], la: [66, 198], r: [140, 146], ra: [166, 198] };
+  const right = { neck: [109, 112], l: [130, 176], la: [78, 198], r: [170, 186], ra: [154, 200] }, up = { neck: [116, 112], l: [92, 146], la: [74, 198], r: [140, 146], ra: [158, 198] };
   const m = ([x, y]) => [232 - x, y], left = { neck: m(right.neck), l: m(right.r), la: m(right.ra), r: m(right.l), ra: m(right.la) };
   const p = keyed([left, up, right], d + 1);
   return front({ neck: plus(p.neck, 0, 16 * e), hip: [116, 178], head: 90, armsBehind: true, leftArm: { hand: [58, 200], elbow: [70, 154 + 12 * e] }, rightArm: { hand: [174, 200], elbow: [162, 154 + 12 * e] }, leftLeg: { knee: p.l, ankle: p.la, flip: true }, rightLeg: { knee: p.r, ankle: p.ra } });
 };
-/** Deep lunge; the near arm turns from the floor to the ceiling. err: the rear knee sinks. */
+/** Deep lunge; the arm on the side of the front leg turns from the floor to the ceiling. err: the rear knee sinks. */
 const lungeTurn = ({ d, e }) => {
   const hip = [100, 168], shoulder = at(hip, 30, 60), ankle = [16, 190];
-  return side({ hip, torso: 30, head: mix(18, 44, d), farArm: straight([156, 200]), nearLeg: { ankle, knee: plus([57, 179], 0, 14 * e), foot: -60 }, farLeg: { ankle: [178, 198], bend: "u" }, nearArm: straight(at(shoulder, mix(-84, 88, d), 63)) });
+  return side({ hip, torso: 30, head: mix(18, 44, d), farArm: straight([156, 200]), farLeg: { ankle, knee: plus([57, 179], 0, 14 * e), foot: -60 }, nearLeg: { ankle: [146, 198], bend: "u" }, nearArm: straight(at(shoulder, mix(-84, 88, d), 63)) });
 };
 /** On all fours; d = 1 round, -1 hollow. */
-const catCow = ({ d }) => side({ hip: [84, 156], torso: 16, head: 6 - 46 * d, curve: 6 + 38 * d, farLeg: { ankle: [50, 199], knee: [90, 199], foot: 180, flip: true }, nearLeg: { ankle: [42, 199], knee: [82, 199], foot: 180, flip: true }, farArm: straight([152, 201]), nearArm: straight([144, 201]) });
+const catCow = ({ d }) => side({ hip: [84, 156], torso: 16, head: 6 - 46 * d, curve: 6 + 38 * d, farLeg: { ankle: [50, 199], knee: [90, 199], foot: 200 }, nearLeg: { ankle: [42, 199], knee: [82, 199], foot: 200 }, farArm: straight([152, 201]), nearArm: straight([144, 201]) });
 /** One hand at the head, the elbow turns from the floor (0) to the ceiling (1). */
 const thoracicTurn = ({ d }) => {
   const shoulder = at([84, 156], 16, 60), elbow = at(shoulder, mix(-78, 82, d), 33);
-  return side({ hip: [84, 156], torso: 16, head: mix(-6, 22, d), farLeg: { ankle: [50, 199], knee: [90, 199], foot: 180, flip: true }, nearLeg: { ankle: [42, 199], knee: [82, 199], foot: 180, flip: true }, farArm: straight([148, 201]), nearArm: { elbow, hand: at(shoulder, mix(-14, 30, d), 22), turned: true } });
+  return side({ hip: [84, 156], torso: 16, head: mix(-6, 22, d), farLeg: { ankle: [50, 199], knee: [90, 199], foot: 200 }, nearLeg: { ankle: [42, 199], knee: [82, 199], foot: 200 }, farArm: straight([148, 201]), nearArm: { elbow, hand: at(shoulder, mix(-14, 30, d), 22), turned: true } });
 };
 /** Half kneeling. err "arch": hollow back instead of an upright pelvis; "lean": the trunk tips forward. */
 const hipFlexor = ({ d, e, err }) => {
   const arch = err === "lean" ? 0 : e, lean = err === "lean" ? e : 0, hip = [mix(106, 121, d), mix(153, 160, d)];
-  return side({ hip, torso: 91 + 7 * arch - 27 * lean, bow: 30 * arch, farLeg: { ankle: [48, 199], knee: [91, 198], foot: 180, flip: true }, nearLeg: { ankle: [164, 198], bend: "u" }, nearArm: { hand: plus(hip, 3, -13), bend: "l" } });
+  return side({ hip, torso: 91 + 7 * arch - 27 * lean, bow: 30 * arch, farLeg: { ankle: [48, 199], knee: [91, 198], foot: 200 }, nearLeg: { ankle: [164, 198], bend: "u" }, nearArm: { hand: plus(hip, 3, -13), bend: "l" } });
 };
 /** Upper back over the roller, d = 1 stretched. err "low": roller under the lower back; "hip": the hips lift. */
 const roller = ({ d, e, err }) => {
   const low = err === "low" ? e : 0, up = err === "hip" ? e : 0, hip = [136, 188 - 18 * up], shoulder = [mix(83, 79, d), mix(160, 170, d)], torso = angleOf(hip, shoulder), head = at(shoulder, mix(168, 206, d), 27);
   return `<circle class="plate" cx="${94 + 22 * low}" cy="190" r="14"/>` + side({ hip, torso, head: mix(168, 206, d), curve: mix(4, 12, d) + 10 * low, farLeg: { ankle: [190, 198], bend: "u" }, nearLeg: { ankle: [182, 198], bend: "u" }, nearArm: { hand: plus(head, -3, -11), elbow: plus(head, mix(18, 2, d), mix(-36, -38, d)) } });
 };
-/** Rear leg long, hip forward (1). err "heel": the heel lifts; "bent": the rear knee bends. */
+/** Rear leg long, hip forward (1). err "heel": the heel lifts; "bent": the rear foot steps closer and its knee bends. */
 const calfStretch = ({ d, e, err }) => {
-  const heel = err === "heel" ? e : 0, bent = err === "bent" ? e : 0, hip = plus(mixP([90, 126], [103, 135], d), 2 * bent, 13 * bent), torso = mix(42, 55, d) + 8 * bent, near = onToes([56, 202], -26 * heel);
+  const heel = err === "heel" ? e : 0, bent = err === "bent" ? e : 0, hip = plus(mixP([90, 123], [99, 125], d), 2 * bent, -5 * bent), torso = mix(44, 53, d) - 2 * bent, near = onToes([62 + 31 * bent, 202 - 7 * Math.sin(Math.PI * bent)], -26 * heel);
   return wall(198) + side({ hip, torso, farLeg: { ankle: [138, 198] }, nearLeg: { ...near, bend: "r" }, farArm: { hand: [193, 82] }, nearArm: { hand: [192, 94], bend: "d" } });
 };
 const dome = (x, half, height) => `<path class="ink" d="M${x - half} 187A${half} ${height} 0 0 1 ${x + half} 187Z"/>`;
@@ -403,8 +403,8 @@ const breathing = ({ d, e }) => {
 };
 /** Kettlebell from the floor beside the chest (0) to above the shoulders (1), over the side, not over the face. */
 const pickUp = ({ d }) => {
-  const shoulder = [62, 194], hand = at(shoulder, mix(38, 84, d), mix(30, 63, d));
-  return side({ hip: [122, 194], torso: 180, farLeg: { ankle: [168, 198], bend: "u" }, nearLeg: { ankle: [160, 198], bend: "u" }, nearArm: { hand, bend: "r" }, farArm: { hand: plus(hand, 5, 0), bend: "r" } }) + kettlebell(plus(hand, 1, -1), mix(-84, 90, Math.min(1, d * 1.2)));
+  const shoulder = [62, 194], hand = mixP([93, 173], at(shoulder, 84, 63), d), elbow = mixP([88, 199], at(shoulder, 84, 33), d);
+  return side({ hip: [122, 194], torso: 180, farLeg: { ankle: [168, 198], bend: "u" }, nearLeg: { ankle: [160, 198], bend: "u" }, nearArm: { hand, elbow }, farArm: { hand: plus(hand, 5, 0), elbow: plus(elbow, 5, 0) } }) + kettlebell(plus(hand, 1, -1), mix(-84, 90, Math.min(1, d * 1.2)));
 };
 
 // ---------- scenes ----------
@@ -661,7 +661,7 @@ export default {
     outro: { dur: 6.6, d: [[0, 1], [0.2, 1], [1.7, 0], ...rep(2, 1.6, 0.2, 1.5)] },
   },
   "copenhagen": {
-    title: "Copenhagen-Seitstütz", lead: "Seitstütz mit dem oberen Bein auf der Bank, Hüfte anheben und halten.", view: copenhagen, scale: 0.92, dx: 6,
+    title: "Copenhagen-Seitstütz", lead: "Seitstütz mit dem oberen Bein auf der Bank, Hüfte anheben und halten.", view: copenhagen, scale: 0.84, dx: 10,
     intro: { dur: 3.6, d: [[0, 0], [0.6, 0], [1.8, 1]] },
     cues: [
       { dur: 6.2, e: [[0, 0], [2.4, 0], [3.4, 1], [5, 1], [5.9, 0]], mark: (j, { e }) => [{ on: "knee", o: 1 - e }, { on: "ankle", o: e }] },
