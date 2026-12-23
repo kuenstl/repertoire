@@ -1,0 +1,85 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+**Primary: the owner, mid-workout.** Phone in hand between sets, at the gym or at home, working through one
+exercise after another. The job: do the next exercise correctly, and record it.
+
+**Secondary: friends** whom the owner lets in. Each starts from a copy of the original plan and has their own week
+and history. They use the same app but do not drive design decisions.
+
+The public demo is a copy of the app with sample data. Its visitors are not a design priority.
+
+## Product Purpose
+
+A phone web app for a 12-week winter strength plan: 3 phases, units A / B / C, plus "C zuhause" and warm-up and
+cool-down. The plan was transcribed from printed training cards.
+
+**Success means training with good technique:** exercises are done correctly and safely. Logging serves that goal
+and comes second.
+
+## Positioning
+
+From the repository, not discussed in the interview:
+
+- Every exercise in the plan has its own technique guidance: numbered points on the body, a common mistake with its
+  fix, an easier variant, a sign to stop where one applies, and a short silent video drawn from the same figures.
+- The owner's plan is adapted by talking to Claude, through an MCP endpoint, not in an editor inside the app.
+
+## Operating Context
+
+- **Rhythm:** three units a week (Tuesday A, Thursday B, Sunday C). Weeks 4, 8 and 12 are deload weeks.
+- **In a session:** one exercise at a time. Read the cue, check the technique if needed, do the sets, adjust the
+  weight, tap "Erledigt" or "Überspringen".
+- **Outside a session:** the plan and all exercises can be looked up.
+- **With Claude:** the owner changes the plan, sets the week and adds past sessions through MCP, so data can change
+  while the app is open.
+- **Access:** login through Cloudflare Access; the app can be installed to the home screen.
+
+## Capabilities and Constraints
+
+- Views: Heute (with the running training), Plan, Übungen, and the technique view that opens from any pictogram.
+- The app needs a connection: there is no offline mode. Typed values survive a failed save.
+- Videos load only when tapped.
+- An exercise added through MCP has technique points, a video and a muscle group only if it uses one of the generated
+  pictograms. Screens must work without them.
+- Currently plain HTML, CSS and JavaScript without a framework or front-end build, on Cloudflare's free tier. This
+  describes today's app; it was not confirmed as a fixed commitment.
+
+**Terminology** (keep as is): Woche, Phase, Einheit A / B / C / C zuhause, Übung, Sätze × Wiederholungen,
+Reserve (RIR), Pause, Ziel, Aktuell, Entlastung, Worauf achten, Häufiger Fehler, Leichter, Stopp-Zeichen, Kurzvideo.
+Weights are in kg with a decimal comma; "2 ×" means per dumbbell.
+
+**Undecided:** what the app does after week 12.
+
+## Brand Commitments
+
+- **German only.** All interface text is German, in the current short, informal style ("du").
+- **Generated figures.** Pictograms and technique videos come from the project's own drawing scripts
+  (`scripts/icon-rig.mjs` and the scripts that use it). No stock photos, no external videos.
+
+The name "Trainingsplan" and the orange barbell icon are in use but were not confirmed as fixed.
+
+## Evidence on Hand
+
+- 49 exercises, each with a pictogram and technique still (`public/img/`), a video (`public/video/`), technique points
+  (`scripts/icon-focus.mjs`), advice (`public/advice.js`) and trained muscles (`public/muscles.js`).
+- The technique points follow a literature check from December 2026. Most are coaching consensus; the few backed by
+  studies, and the disputed ones, are listed at the top of `scripts/icon-focus.mjs`. Do not present consensus as proven.
+- The plan itself: `scripts/seed-data.mjs`, transcribed from the printed cards.
+- The demo's training history is invented (`src/demo.ts`). There are no testimonials, user numbers or results; do not
+  make any up.
+
+## Product Principles
+
+1. **Technique before logging.** When the two compete for space or attention, correct and safe execution wins.
+2. **Design for the moment between sets.** Phone in hand, a short glance, one exercise at a time.
+3. **Guidance is one tap away, during the exercise.** It never costs the user their place or what they typed.
+4. **Say how sure we are.** Technique advice stays honest about consensus, evidence and dispute.
+5. **One figure, one language.** Pictogram, technique points and video show the same drawn body and the same words.
