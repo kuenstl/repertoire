@@ -69,6 +69,7 @@ function limb(cls, from, to, { a, b, r, bend, mid, names }) {
 }
 /**
  * forearm: draw only elbow to hand, for a grip on the back where the upper arm lies hidden behind the forearm.
+ * With it, or with inside: true, the hand holds the bar inside the plate (disc), so the plate hides it.
  * toViewer (with elbow): the forearm lies on the floor and points out of the picture, so only a short piece with the fist shows.
  */
 function arm(cls, shoulder, o, pre) {
@@ -105,7 +106,7 @@ export function leg(cls, hip, o, pre) {
 /**
  * Side view. hip + torso angle place the body; near limbs are dark, far limbs paler.
  * bar = centre of the load: has to hang or rest in a vertical line over the middle of the feet, otherwise the figure would tip over.
- * disc = a barbell plate on the back or the hip, drawn behind the body so that head and hands stay visible.
+ * disc = a barbell plate on the back or the hip, drawn behind the body so that the head stays visible, but in front of an arm that grips inside it.
  * A far limb that almost coincides with the near one is left out: it would only be a grey sliver. work: a far leg that carries the weight is as dark as the near one.
  * between = drawn behind the near arm, in front of the body (e.g. a barbell the hand holds).
  * curve bends the back upwards on the canvas (a trunk that leans or lies), bow towards the front of the body (a trunk that stands).
@@ -125,8 +126,9 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
   const gap = (one, two, ...names) => (one && two && !one.toViewer === !two.toViewer ? Math.max(...names.map((k) => dist(joints[k], joints["far " + k]))) : Infinity);
   gaps = { arm: gap(nearArm, farArm, "elbow", "hand"), leg: gap(nearLeg, farLeg, "knee", "ankle") };
   const hidden = covered ?? { arm: gaps.arm < COVERED, leg: gaps.leg < COVERED };
-  const svgOut = disc + (hidden.arm ? "" : farther) + (hidden.leg ? "" : farLimb) + nearLimb
-    + (headOverArm ? near + body + headSvg : body + headSvg + between + near) + (headOverArm ? between : "");
+  const inside = Boolean(nearArm?.forearm || nearArm?.inside), over = inside ? "" : near;
+  const svgOut = (inside ? near : "") + disc + (hidden.arm ? "" : farther) + (hidden.leg ? "" : farLimb) + nearLimb
+    + (headOverArm ? over + body + headSvg : body + headSvg + between + over) + (headOverArm ? between : "");
   for (const pre of ["", "far "]) {
     const a = pre ? farArm : nearArm, l = pre ? farLeg : nearLeg;
     if (a && !a.forearm && !a.turned) checkBend(`${pre}elbow`, shoulder, joints[pre + "elbow"], joints[pre + "hand"], face);
@@ -256,9 +258,15 @@ export function posed(name, draw, hide = null) {
   return { art, joints, gaps };
 }
 
+/** Circle of a technique point: drawn behind the figure and wide enough to show around it, so it never covers the part it is about. Kept clear of the lower edge. */
+export function ringPath([x, y], r = 13) {
+  const wide = r + 6, cy = Math.min(y, FLOOR + 7 - wide);
+  return `M${P([x - wide, cy])}a${wide} ${wide} 0 1 0 ${2 * wide} 0a${wide} ${wide} 0 1 0 ${-2 * wide} 0`;
+}
+
 /** One numbered marker: a ring on a joint, a line through joints, or an inset seen from above. */
 function mark(m, i, pt, placed) {
-  let svgOut = "", spot;
+  let svgOut = "", under = "", spot;
   const away = (p, angle, d) => { const q = at(p, angle, d); return [Math.min(225, Math.max(15, q[0])), Math.min(224, Math.max(15, q[1]))]; };
   if (m.inset) {
     svgOut = inset(m.inset);
@@ -266,12 +274,12 @@ function mark(m, i, pt, placed) {
   } else {
     const pts = (m.line ?? [m.on]).map(pt);
     const anchor = m.line ? (m.on ? pt(m.on) : pts[Math.floor(pts.length / 2)]) : pts[0];
-    const r = m.line ? 0 : (m.r ?? 13);
+    const r = m.line ? 0 : (m.r ?? 13) + 6;
     spot = away(anchor, m.dir, m.far ?? 40);
     const twice = (d, cls = "") => `<path class="mark edge${cls}" d="${d}"/><path class="mark${cls}" d="${d}"/>`; // with its edge
-    const ring = `M${P([anchor[0] - r, anchor[1]])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+    if (!m.line) under = twice(ringPath(anchor, m.r));
     svgOut = twice(`M${P(at(anchor, m.dir, r))}L${P(spot)}`, " lead")
-      + (m.dashed ? `<path class="mark edge" d="M${pts.map(P).join("L")}"/><path class="mark plumb" d="M${pts.map(P).join("L")}"/>` : twice(m.line ? `M${pts.map(P).join("L")}` : ring));
+      + (m.dashed ? `<path class="mark edge" d="M${pts.map(P).join("L")}"/><path class="mark plumb" d="M${pts.map(P).join("L")}"/>` : m.line ? twice(`M${pts.map(P).join("L")}`) : "");
     if (m.push !== undefined) { // direction in which the marked part should work
       const a = at(anchor, m.push, r + 5), b = at(anchor, m.push, r + 27);
       svgOut += twice(`M${P(a)}L${P(b)}${tip(b, m.push)}`);
@@ -279,7 +287,7 @@ function mark(m, i, pt, placed) {
   }
   for (const q of placed) if (dist(q, spot) < 27) warnings.push(`${current}: markers ${i} and ${placed.indexOf(q) + 1} overlap`);
   placed.push(spot);
-  return [svgOut, badge(spot, i)];
+  return [svgOut, badge(spot, i), under];
 }
 
 /**
@@ -292,7 +300,7 @@ export function svg(name, draw, { focus, colours } = {}) {
   const { art, scale = 1, dx = 0, dy = 0 } = draw(Boolean(focus));
   const ox = 120 - 120 * scale + dx, oy = FLOOR - FLOOR * scale + dy;
   const g = scale === 1 && !dx && !dy ? art : `<g transform="translate(${n(ox)} ${n(oy)}) scale(${scale})">${art}</g>`;
-  let overlay = "";
+  let overlay = "", under = "";
   if (focus) {
     const pt = (a) => {
       const p = Array.isArray(a) ? a : joints[a];
@@ -301,8 +309,9 @@ export function svg(name, draw, { focus, colours } = {}) {
     };
     const placed = [], parts = focus.map((m, i) => mark(m, i + 1, pt, placed));
     overlay = parts.map((p) => p[0]).join("") + parts.map((p) => p[1]).join("");
+    under = parts.map((p) => p[2]).join("");
   }
   const look = colours ? figure(colours) : `${figure(PAPER)}@media(prefers-color-scheme:dark){${figure(NIGHT)}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><style>${look}${focus ? FOCUS_STYLE : ""}</style>${g}${overlay}</svg>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><style>${look}${focus ? FOCUS_STYLE : ""}</style>${under}${g}${overlay}</svg>
 `;
 }

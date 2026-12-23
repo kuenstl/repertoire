@@ -194,18 +194,19 @@ main:has(.startbar) { display: flex; flex-direction: column; min-height: 100dvh;
 dialog { border: 0; background: var(--bg); color: var(--ink); padding: 0 var(--gap); margin: auto; width: 100%; max-width: none; height: 100dvh; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(14 14 16 / .6); }
 #technique-body { display: flex; flex-direction: column; min-height: 100%; }
-.dialog-head { position: sticky; top: 0; z-index: 2; margin-bottom: 0; padding-block: calc(.75rem + env(safe-area-inset-top)) .6rem; border-image: none; } .dialog-head h1 { font-size: clamp(min(1.5rem, 9vw), 7.5vw, 1.9rem); }
+.dialog-head { position: sticky; top: 0; z-index: 2; margin-bottom: 0; padding-block: calc(.5rem + env(safe-area-inset-top)) .45rem; border-image: none; } .dialog-head h1 { font-size: clamp(min(1.5rem, 9vw), 7.5vw, 1.9rem); }
 .dialog-head .iconbtn { background: var(--on); color: #fff; align-self: flex-start; }
 .tech-img { display: block; width: 100%; height: auto; max-height: 40dvh; object-fit: contain; margin: .9rem 0; }
-/* The figure stays in view while the points below it are read and tapped. --head: height of the title row, set in app.js. */
+/* The figure stays in view while the points below it are read and tapped, so everything above them is kept low. --head: height of the title row, set in app.js. */
+#technique { --figure: min(34.5dvh, 19rem); }
 #technique .tech { display: block; margin-bottom: 1rem; }
 .stage { margin: 0 calc(-1 * var(--gap)); background: var(--bg); scroll-margin-top: var(--head, 4.5rem); }
-.screen { position: relative; height: min(38dvh, 21rem); background: var(--field); color: var(--on); }
+.screen { position: relative; height: var(--figure); background: var(--field); color: var(--on); }
 .screen > :is(img, .figure) { position: absolute; inset: 0; width: 100%; height: 100%; } .screen img { object-fit: contain; } .screen { overflow: hidden; }
 .stage:not(.overview) img, .stage.overview :is(.figure, .view) { visibility: hidden; }
 .view { position: absolute; right: var(--gap); top: .5rem; font-size: .875rem; font-weight: 700; }
-.stage-foot { display: flex; align-items: center; gap: .5rem; min-height: 3.75rem; padding: .4rem var(--gap); border-bottom: 1px solid var(--line); }
-.stage-foot p { flex: 1; min-width: 0; margin: 0; line-height: 1.3; }
+.stage-foot { display: flex; align-items: center; gap: .5rem; min-height: 3.125rem; padding: .15rem var(--gap); border-bottom: 1px solid var(--line); }
+.stage-foot p { flex: 1; min-width: 0; margin: 0; line-height: 1.25; }
 .stage-foot p > span { min-width: 0; } .stage-foot :is(.wrong, .right) { display: flex; align-items: center; gap: .5rem; font-weight: 700; } .stage-foot .wrong { color: var(--wrong); }
 .points { margin-top: .5rem; } .points ol { list-style: none; margin: 0; padding: 0; }
 .point { scroll-margin-bottom: 5rem; display: flex; gap: .75rem; width: calc(100% + 1.2rem); margin-inline: -.6rem; min-height: 48px; padding: .6rem; border: 0; border-radius: var(--radius); background: none; text-align: left; }
@@ -215,7 +216,7 @@ dialog::backdrop { background: rgb(14 14 16 / .6); }
 .point[aria-pressed="true"] { background: var(--field); color: var(--on); } .point[aria-pressed="true"] .grow > span { color: inherit; } .point[aria-pressed="true"] .dot { background: var(--on); color: #fff; }
 .point:focus-visible { outline-offset: -3px; }
 @media (hover: hover) { .point:not([aria-pressed="true"]):hover { background: var(--soft); } }
-@media (min-height: 34rem) { .stage { position: sticky; top: var(--head, 4.5rem); z-index: 1; } .point { scroll-margin-top: calc(var(--head, 4.5rem) + min(38dvh, 21rem) + 5rem); } }
+@media (min-height: 34rem) { .stage { position: sticky; top: var(--head, 4.5rem); z-index: 1; } .point { scroll-margin-top: calc(var(--head, 4.5rem) + var(--figure) + 4.4rem); } }
 .inplan, .advice { border-top: 1px solid var(--line); padding-top: 1.1rem; margin: 0 0 1.25rem; }
 .inplan h2 { margin: 0 0 .5rem; } .inplan p { margin: .5rem 0; } .inplan .dose b { font-size: 2.25rem; } .inplan .facts { justify-content: start; margin: .5rem 0; }
 .advice { display: grid; gap: .9rem; }
@@ -227,7 +228,7 @@ dialog::backdrop { background: rgb(14 14 16 / .6); }
 @media (min-width: 40rem) and (min-height: 34rem) { dialog { width: 30rem; height: auto; max-height: calc(100dvh - 3rem); border-radius: 10px; } }
 @media (max-height: 33.99rem) and (min-width: 40rem) { /* phone on its side: figure and points next to each other */
   #technique .tech { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
-  .stage { position: sticky; top: var(--head, 4.5rem); margin-right: 0; } .screen { height: calc(100dvh - var(--head, 4.5rem) - 4rem); min-height: 8rem; }
+  .stage { position: sticky; top: var(--head, 4.5rem); margin-right: 0; } .screen { height: calc(100dvh - var(--head, 4.5rem) - 3.4rem); min-height: 8rem; }
 }
 
 /* ---------- the way back ---------- */

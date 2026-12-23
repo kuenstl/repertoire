@@ -1,5 +1,6 @@
 // What to watch in each exercise, shown as numbered markers in the technique view.
 // on: joint (see `joints` in rig.js) or [x, y] in pose coordinates; line: joints to connect instead of a ring (dashed: plumb line);
+// r: radius of the ring, which lies behind the figure: larger where a plate or the trunk would hide it;
 // dir: direction of the number seen from there (degrees, 90 = up); far: its distance; push: arrow, where the part should work;
 // inset: stance or grip width seen from above, relative to shoulder width.
 //
@@ -35,7 +36,7 @@ export default {
   "rdl-kh": [
     ring("hip", 215, "Hüfte nach hinten schieben", "Bis die Beinrückseite deutlich zieht.", { push: 180 }),
     line(BACK, 100, "Rücken lang", "Vor jeder Wdh. einatmen, Bauch fest. Vom Becken bis zum Kopf eine Linie, nicht rund werden."),
-    ring("hand", 0, "Hanteln nah an den Beinen", "Sie gleiten vorn an den Oberschenkeln entlang.", { r: 9, far: 58 }),
+    ring("hand", 0, "Hanteln nah an den Beinen", "Sie gleiten vorn an den Oberschenkeln entlang.", { r: 16, far: 58 }),
     ring("knee", 215, "Knie leicht gebeugt", "Der Kniewinkel bleibt fast gleich.", { far: 54 }),
     feet(0.65, 5, "Füße hüftbreit", "Zehen zeigen nach vorn."),
   ],
@@ -43,14 +44,14 @@ export default {
     ring("shoulder", 0, "Aus dem Rack starten", "Stange auf Hüfthöhe abheben, nicht vom Boden.", { far: 54 }),
     ring("hip", 215, "Hüfte nach hinten schieben", "Knie nur leicht gebeugt, Schienbeine senkrecht. Tiefer nur, solange der Rücken lang bleibt.", { push: 180 }),
     line(BACK, 100, "Rücken lang", "Einatmen, Bauch fest, Brust raus, Schultern fest, nicht rund werden."),
-    ring("hand", 0, "Stange nah am Körper", "Sie gleitet an Oberschenkeln und Schienbeinen entlang.", { r: 8, far: 58 }),
+    ring("hand", 0, "Stange nah am Körper", "Sie gleitet an Oberschenkeln und Schienbeinen entlang.", { r: 25, far: 58 }),
     feet(0.7, 5, "Füße hüftbreit", "Zehen nach vorn, der Griff knapp außerhalb der Beine."),
   ],
   "lh-kreuzheben": [
     feet(0.7, 8, "Stange über der Fußmitte", "Füße hüftbreit, Stange etwa 3 cm vor dem Schienbein."),
     ring("shoulder", 0, "Spannung vor dem Zug", "Schienbeine an die Stange, Hüfte nicht weiter senken. Achseln fest, die Stange erst straff ziehen.", { far: 58 }),
     line(BACK, 110, "Rücken lang", "Er behält seine Form und gibt unter Last nicht nach."),
-    ring("hand", 0, "Stange am Körper", "Sie bleibt den ganzen Weg an den Beinen. Oben gerade stehen, nicht nach hinten lehnen.", { r: 8, far: 56 }),
+    ring("hand", 0, "Stange am Körper", "Sie bleibt den ganzen Weg an den Beinen. Oben gerade stehen, nicht nach hinten lehnen.", { r: 25, far: 56 }),
   ],
   "kb-kreuzheben": [
     feet(1.1, 15, "KB zwischen den Füßen", "Griff auf Höhe der Fußmitte, auch bei jedem Absetzen."),
@@ -62,7 +63,7 @@ export default {
     ring("hip", 215, "Becken bleibt gerade", "Das freie Bein nicht aufdrehen, seine Zehen zeigen zum Boden.", { far: 42 }),
     ring("far knee", 215, "Standknie leicht gebeugt", "Hüfte nach hinten schieben, das Knie nicht nach innen kippen lassen.", { far: 50 }),
     line(["head", "hip", "ankle"], 95, "Eine Linie", "Kopf, Rücken und freies Bein bewegen sich gemeinsam.", { on: "back" }),
-    ring("hand", 0, "Hantel nah am Standbein", "In der Hand gegenüber dem Standbein; sie sinkt senkrecht nach unten.", { r: 10, far: 44 }),
+    ring("hand", 0, "Hantel nah am Standbein", "In der Hand gegenüber dem Standbein; sie sinkt senkrecht nach unten.", { r: 15, far: 44 }),
   ],
   "einbeiniges-rdl-kg": [
     ring("hip", 215, "Becken bleibt gerade", "Das freie Bein nicht aufdrehen, seine Zehen zeigen zum Boden.", { far: 42 }),
@@ -103,7 +104,7 @@ export default {
     ring("ankle", 215, "Ganz tief, ganz hoch", "Ferse unter Stufenhöhe, oben voll auf den Ballen, je 1 s. In 2–3 s ablassen.", { far: 48 }),
     ring("foot", 0, "Druck über den Großzeh", "Nicht nach außen auf den Kleinzeh kippen.", { r: 9, far: 40 }),
     ring("knee", 0, "Knie lang, nicht überstreckt", "Kein Wippen und kein Schwung aus dem Knie."),
-    ring("hand", 180, "Sicher stehen", "Stabile Stufe, Hand an der Wand, Hantel auf der Arbeitsseite.", { r: 10 }),
+    ring("hand", 180, "Sicher stehen", "Stabile Stufe, Hand an der Wand, Hantel auf der Arbeitsseite.", { r: 15 }),
   ],
   "wadenheben-boden": [
     ring("foot", 215, "Hoch auf den Großzeh", "Oben kurz halten, langsam ablassen.", { far: 50 }),
@@ -131,7 +132,7 @@ export default {
   "kb-swing": [
     ring("hip", 180, "Hüfte, nicht Kniebeuge", "Hüfte nach hinten schieben, Knie nur leicht beugen. Runter einatmen, hoch kräftig ausatmen.", { push: 0 }),
     line(BACK, 180, "Rücken lang", "Unten nicht rund. Oben ganz aufrecht, Gesäß fest, nicht zurücklehnen."),
-    ring("hand", 90, "KB hoch durch die Beine", "Unterarme an die Innenschenkel, die KB bleibt über Kniehöhe.", { r: 10 }),
+    ring("hand", 90, "KB hoch durch die Beine", "Unterarme an die Innenschenkel, die KB bleibt über Kniehöhe.", { r: 15 }),
     ring("shoulder", 60, "Arme sind nur Seile", "Bis Brusthöhe schwingen, Schultern nicht hochziehen.", { r: 11, far: 48 }),
     feet(1.05, 10, "Füße etwa schulterbreit", "Zehen nach vorn oder leicht nach außen, Fersen bleiben unten.", "br"),
     ring([138, 197], 90, "Sauber absetzen", "Beide Hände bleiben dran, Rücken lang, KB vor dir abstellen. Nicht verdrehen.", { r: 9, far: 40 }),
@@ -165,7 +166,7 @@ export default {
     ring("foot", 0, "Füße fest, Po auf der Bank", "Füße flach am Boden, das Gesäß bleibt auf der Bank.", { far: 42 }),
   ],
   "schulterdruecken": [
-    ring("back", 180, "Rippen unten, Po fest", "Bauch und Gesäß fest, nicht ins Hohlkreuz ausweichen.", { r: 15, far: 58 }),
+    ring("back", 180, "Rippen unten, Po fest", "Bauch und Gesäß fest, nicht ins Hohlkreuz ausweichen.", { r: 25, far: 58 }),
     ring("hand", 0, "Unterarme senkrecht", "Ellbogen leicht vor dem Körper, nicht seitlich abspreizen.", { r: 11 }),
     ring("head", 90, "Oben Arm neben dem Ohr", "Ist die Hantel vorbei, den Kopf leicht nach vorn. Dann bis zur Schulter ablassen.", { r: 16, far: 46 }),
     ring("foot", 0, "Füße hüftbreit", "Knie locker, kein Schwung aus den Beinen.", { far: 48 }),
@@ -191,14 +192,14 @@ export default {
   "klimmzug": [
     ring("shoulder", 330, "Erst Schultern runter", "Schulterblätter nach unten, dann die Arme beugen.", { far: 58 }),
     hands(1.25, "Griff 1–1,5× schulterbreit", "Nicht extrem breit greifen.", "br"),
-    ring("back", 205, "Brust zur Stange", "Bauch fest, Beine ruhig, kein Schwung.", { r: 15, far: 62 }),
+    ring("back", 205, "Brust zur Stange", "Bauch fest, Beine ruhig, kein Schwung.", { r: 25, far: 62 }),
     ring("far elbow", 180, "Unten kontrolliert", "Langsam fast strecken, nicht in die Schultern fallen.", { r: 11 }),
   ],
   "klimmzug-negativ": [
     ring([70, 176], 90, "Sicher starten", "Box so hoch, dass du oben ohne Sprung beginnst.", { r: 9, far: 34 }),
     ring("elbow", 0, "4 s gleichmäßig bremsen", "Langsam ablassen, unten nicht durchsacken.", { r: 11, far: 48 }),
     ring("shoulder", 330, "Schultern aktiv", "Oben Schulterblätter zusammen, unten Schultern weg von den Ohren.", { far: 58 }),
-    ring("back", 180, "Bauch fest", "Beine ruhig, leicht vor dem Körper.", { r: 15, far: 58 }),
+    ring("back", 180, "Bauch fest", "Beine ruhig, leicht vor dem Körper.", { r: 25, far: 58 }),
   ],
   "ytw": [
     ring("shoulder", 128, "Y: Arme schräg nach vorn", "Diagonal heben, nicht gerade über den Kopf.", { far: 54 }),
@@ -277,7 +278,7 @@ export default {
     ring([190, 203], 340, "Abstand steigern", "In 1-cm-Schritten. Normal sind 10–15 cm, erst ab 2 cm mehr zählt es als Fortschritt.", { r: 9, far: 34 }),
   ],
   "hueftwechsel": [
-    ring("back", 180, "Oberkörper aufrecht", "Die Hände stützen hinter dem Körper.", { r: 15, far: 62 }),
+    ring("back", 180, "Oberkörper aufrecht", "Die Hände stützen hinter dem Körper.", { r: 26, far: 62 }),
     ring("knee", 60, "Langsam kippen", "Knie von Seite zu Seite, bis beide etwa 90° gebeugt liegen. Nur schmerzfrei."),
     ring("far foot", 180, "Füße breit", "Breit aufstellen, sie drehen nur mit.", { r: 11, far: 44 }),
   ],
@@ -324,7 +325,7 @@ export default {
   "seitausfallschritt": [
     ring("foot", 0, "Weit zur Seite treten", "Der ganze Fuß steht flach, die Zehen zeigen nach vorn oder leicht nach außen.", { far: 34 }),
     ring("knee", 0, "Knie in Zehenrichtung", "Das gebeugte Knie fällt nicht nach innen.", { far: 34 }),
-    ring("hip", 235, "Hüfte nach hinten setzen", "Rücken lang, Oberkörper leicht nach vorn, wie beim Hinsetzen.", { far: 48 }),
+    ring("hip", 235, "Hüfte nach hinten setzen", "Rücken lang, Oberkörper leicht nach vorn, wie beim Hinsetzen.", { far: 48, r: 22 }),
     ring("far knee", 120, "Anderes Bein bleibt lang", "Nur so tief, wie es ohne Schmerz in der Leiste geht.", { far: 44 }),
   ],
   "beinbeuger-handtuch": [
@@ -335,7 +336,7 @@ export default {
   "pallof-press": [
     ring([26, 74], 60, "Anker prüfen", "Das Band hängt fest auf Brusthöhe und ist ohne Risse. Näher am Anker ist leichter.", { r: 12, far: 44 }),
     feet(1.2, 8, "Seitlich zum Anker stehen", "Füße gut schulterbreit, Knie weich, Gesäß fest.", "br"),
-    ring([136, 74], 60, "Gerade nach vorn drücken", "Von der Brustmitte aus, vorn 2 s halten.", { r: 11, far: 58 }),
+    ring([136, 74], 60, "Gerade nach vorn drücken", "Von der Brustmitte aus, vorn 2 s halten.", { r: 25, far: 58 }),
     ring("far shoulder", 140, "Nicht zum Band drehen", "Brust und Becken zeigen weiter nach vorn, ruhig weiteratmen.", { r: 12, far: 40 }),
   ],
   "squat-jump-landung": [
@@ -348,13 +349,13 @@ export default {
     hands(1.1, "Griff etwa schulterbreit", "Breiter greifen ist leichter. Das Band vorher auf Risse prüfen.", "br"),
     ring("hand", 250, "Bis zur Brust ziehen", "Arme fast gestreckt auf Schulterhöhe, hinten 1 s halten.", { r: 11, far: 48 }),
     ring("far shoulder", 125, "Schultern tief", "Schulterblätter zusammen, nicht zu den Ohren ziehen.", { r: 12, far: 44 }),
-    ring("back", 200, "Langsam zurück", "2–3 s weit nach vorn greifen, das Band bleibt gespannt. Kein Hohlkreuz.", { r: 15, far: 62 }),
+    ring("back", 200, "Langsam zurück", "2–3 s weit nach vorn greifen, das Band bleibt gespannt. Kein Hohlkreuz.", { r: 25, far: 62 }),
   ],
   "aussenrotation-band": [
     ring([26, 88], 60, "Leichtes Band, fester Anker", "Es hängt auf Ellbogenhöhe. Näher am Anker ist leichter.", { r: 12, far: 40 }),
     ring("elbow", 70, "Ellbogen am Körper", "90° gebeugt, ein gefaltetes Handtuch dazwischen hilft.", { r: 11, far: 54 }),
-    ring("hand", 285, "Unterarm nach außen drehen", "30–45° reichen, Handgelenk gerade, langsam in 2–3 s zurück.", { r: 11, far: 48 }),
-    ring("hip", 200, "Rumpf bleibt ruhig", "Nicht mitdrehen. Die Schulter bleibt hinten und weg vom Ohr.", { far: 58 }),
+    ring("hand", 285, "Unterarm nach außen drehen", "30–45° reichen, Handgelenk gerade, langsam in 2–3 s zurück.", { r: 20, far: 48 }),
+    ring("hip", 200, "Rumpf bleibt ruhig", "Nicht mitdrehen. Die Schulter bleibt hinten und weg vom Ohr.", { far: 58, r: 22 }),
   ],
   "tibialis-wand": [
     ring("ankle", 215, "Abstand bestimmt die Last", "Die Füße stehen etwa 30–60 cm vor der Wand. Näher heran ist leichter.", { far: 40 }),
@@ -369,7 +370,7 @@ export default {
   "dead-hang": [
     ring("hand", 0, "Fester Griff", "Etwa schulterbreit, die Daumen um die Stange.", { r: 11 }),
     ring("shoulder", 0, "Schultern leicht aktiv", "Etwas von den Ohren wegziehen, die Arme bleiben lang.", { far: 50 }),
-    ring("back", 180, "Ruhig hängen", "Bauch fest, Rippen unten, kein Hohlkreuz. Nicht schwingen, weiteratmen.", { r: 15, far: 60 }),
+    ring("back", 180, "Ruhig hängen", "Bauch fest, Rippen unten, kein Hohlkreuz. Nicht schwingen, weiteratmen.", { r: 25, far: 60 }),
     ring([152, 183], 20, "Box unter den Füßen", "Hinuntersteigen, nicht springen. Füße darauf nehmen Gewicht ab.", { r: 10, far: 42 }),
   ],
   "farmers-walk": [
