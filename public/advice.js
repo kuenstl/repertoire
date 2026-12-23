@@ -1,5 +1,5 @@
 // Pictogram name -> [common mistake, how to fix it, easier variant, warning sign or null], shown below the numbered points in the technique view.
-// From the literature check of December 2026 (see scripts/icon-focus.mjs); almost all of it is coaching consensus. Partly reworded after a comparison with coaching videos in the same month. Edit here by hand.
+// From the literature check of December 2026 (see focus.js); almost all of it is coaching consensus. Partly reworded after a comparison with coaching videos in the same month. Edit here by hand.
 export default {
   // ---------- Beine & Hüfte ----------
   "goblet-squat": ["Knie fallen nach innen oder die Fersen heben unten ab", "Etwas breiter stehen, Zehen weiter nach außen oder weniger tief gehen. Ein Handyvideo von vorn und von der Seite zeigt es.", "Auf eine Bank setzen und wieder aufstehen", "Stechender Schmerz in Knie oder Rücken"],
