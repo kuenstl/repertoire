@@ -2,9 +2,10 @@
 import advice from "./advice.js";
 import focus from "./focus.js";
 import muscles, { groups, shortGroups } from "./muscles.js";
+import { add, current, forget, pastSession, realId, sync, waiting } from "./store.js";
 import videos from "./videos.js";
 
-const $app = document.getElementById("app"), $status = document.getElementById("status");
+const $app = document.getElementById("app"), $status = document.getElementById("status"), $net = document.getElementById("net");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
@@ -12,14 +13,16 @@ const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonnta
 const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
-const ui = { tab: "today", unit: null, index: null, planPhase: null, group: null, error: null, busy: false, acts: 0,
+const ui = { tab: "today", unit: null, index: null, planPhase: null, group: null, error: null, session: null, savedAt: 0,
   open: new Set(), // what the user has unfolded: survives a re-render
   undo: null, // the last entry and how to take it back
   finished: null, past: null, // a session shown after finishing it, or picked from the list
-  toHeading: false, loadError: null };
-let state = null, plan = null, exercises = null;
+  asked: null, // the past session being fetched
+  toHeading: false };
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let state = null, plan = null, exercises = null, finished = {};
 
-/** Kept on the phone, because the installed app may be thrown out of memory between two sets. */
+/** What has not been saved yet. Kept on the phone, because the installed app may be thrown out of memory between two sets. */
 const store = {
   get(name, fallback) { try { return JSON.parse(localStorage.getItem(name)) ?? fallback; } catch { return fallback; } },
   set(name, value) { try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* private mode: lives as long as the page */ } },
@@ -27,46 +30,56 @@ const store = {
 let drafts = store.get("drafts", {}); // "session:item" -> what has been typed but not saved
 let rest = store.get("rest", null); // the running rest: { since, min, max, text }
 
-const NETWORK = "Keine Verbindung.";
-async function call(method, path, body) {
-  let res;
-  try {
-    res = await fetch(path, { method, redirect: "manual", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout?.(15000) });
-  } catch { throw Object.assign(new Error(NETWORK), { again: true }); }
-  // An expired Access login answers with a redirect to its login page, which only a full page load can follow.
-  if (res.status === 401 || res.type === "opaqueredirect") { location.reload(); throw new Error("Nicht angemeldet."); }
-  const data = await res.json().catch(() => null);
-  if (res.ok && data) return data;
-  const again = res.ok || res.status >= 500;
-  throw Object.assign(new Error(again ? "Der Server antwortet gerade nicht richtig." : "Das hat der Server nicht angenommen. Bitte die Eingabe prüfen."), { status: res.status, again });
+/** Everything the user changes goes through here: it is on screen at once and is sent when there is a connection. */
+function change(c) {
+  add(c);
+  apply(current());
+  syncNow();
 }
-/** Run something that saves. While it runs, the pressed button says so and other buttons that save do nothing. */
-async function act(fn, button) {
-  if (ui.busy) return;
-  ui.busy = true; ui.acts++;
+/** Do something that saves. Its result has the same buttons in the same place at once: the second half of a double tap must not hit them. */
+function save(fn) {
+  if (Date.now() - ui.savedAt < 500) return;
+  ui.savedAt = Date.now(); ui.asked = null;
   clearError();
-  $app.classList.add("busy");
-  const label = button?.innerHTML;
-  if (button) { button.setAttribute("aria-disabled", "true"); button.textContent = "Speichert …"; }
-  let failed = false;
-  try { await fn(); } catch (e) {
-    failed = true;
-    ui.error = { text: e.message, field: e.field, retry: e.again ? fn : null };
-    if (e.status === 404) { // the session was deleted or replaced elsewhere (MCP)
-      ui.error = { text: "Diese Einheit gibt es nicht mehr." };
-      try { await load(); ui.index = null; failed = false; } catch { /* still offline: keep what is on screen */ }
-    }
+  try { fn(); } catch (e) {
+    ui.error = { text: e.message, field: e.field };
+    return showError();
   }
-  ui.busy = false;
-  $app.classList.remove("busy");
-  if (!failed) return render();
-  if (button) { button.removeAttribute("aria-disabled"); button.innerHTML = label; }
-  showError();
+  render();
+}
+
+let retry = 0, problem = null; // "offline" or "login" while the server can't be reached
+async function syncNow() {
+  clearTimeout(retry);
+  const result = await sync();
+  problem = result.problem;
+  if (!state && problem === "login" && !returned) return location.replace("/?login");
+  for (const r of result.refused) ui.error = { text: r.gone ? "Diese Einheit gibt es nicht mehr." : r.name ? `${r.name} wurde nicht gespeichert: Der Plan hat sich inzwischen geändert.` : "Die letzte Änderung hat der Server nicht angenommen." };
+  refresh();
+  if (result.refused.length) showError();
+  if (!state) render();
+  clearTimeout(retry);
+  if (problem === "offline") retry = setTimeout(() => { if (document.visibilityState === "visible") syncNow(); }, 15_000);
+}
+const typing = () => $app.contains(document.activeElement) && document.activeElement.matches("input");
+/** Show what is known by now, unless somebody is typing. */
+function refresh() {
+  renderNet();
+  const data = typing() ? null : current();
+  if (!data) return;
+  apply(data);
+  render(true);
+}
+/** One line at the top while the server can't be reached. */
+function renderNet() {
+  const n = waiting(), kept = n ? `${n === 1 ? "1 Eintrag ist" : `${n} Einträge sind`} auf dem Handy gespeichert.` : "";
+  const html = !problem || !state ? "" : problem === "login" ? `Anmeldung abgelaufen. ${kept} <a href="/?login">Neu anmelden</a>` : `Offline. ${kept || "Trainieren geht trotzdem."}`;
+  $net.hidden = !html;
+  if ($net.dataset.html !== html) $net.innerHTML = $net.dataset.html = html; // read out only when it changes
 }
 const errorHtml = () => {
   if (!ui.error) return "";
-  const keeps = ui.error.retry && state?.active_session && $app.querySelector("form[data-log]") ? " Deine Eingabe bleibt stehen." : "";
-  return `<div class="error" id="error" role="alert"><span>${esc(ui.error.text)}${keeps}</span>${ui.error.retry ? `<button type="button" data-retry>Nochmal versuchen</button>` : ""}</div>`;
+  return `<div class="error" id="error" role="alert"><span>${esc(ui.error.text)}</span>${ui.error.retry ? `<button type="button" data-retry>Nochmal versuchen</button>` : ""}</div>`;
 };
 /** Every view has a place for errors next to its main button; without a re-render the keyboard and the cursor stay. */
 function showError() {
@@ -91,16 +104,16 @@ function clearError() {
 /** Tell screen readers what has happened. */
 const say = (text) => { $status.textContent = text; };
 
-const fetchAll = () => Promise.all([call("GET", "/api/state"), call("GET", "/api/plan"), call("GET", "/api/exercises")]);
-async function load() { apply(await fetchAll()); }
-function apply([newState, newPlan, newExercises]) {
-  if (state && state.today !== newState.today) { ui.unit = null; ui.finished = null; } // new day, new suggestion
-  if (state?.active_session?.id !== newState.active_session?.id) { ui.index = null; ui.undo = null; }
-  state = newState; plan = newPlan; exercises = newExercises;
+function apply(data) {
+  if (state && state.today !== data.state.today) { ui.unit = null; ui.finished = null; } // new day, new suggestion
+  ({ state, plan, exercises, finished } = data);
+  const session = state.active_session?.id ?? null;
+  if (realId(ui.session) !== session) { ui.index = null; ui.undo = null; }
+  ui.session = session;
   ui.unit ??= state.suggested_unit;
   ui.planPhase ??= state.phase;
-  const mine = `${state.active_session?.id}:`;
-  drafts = Object.fromEntries(Object.entries(drafts).filter(([k]) => k.startsWith(mine)));
+  // Only those of the running session, which may have got its real id by now.
+  drafts = Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k.split(":"), v]).filter(([[id]]) => String(realId(id)) === String(session)).map(([[, item], v]) => [`${session}:${item}`, v]));
   store.set("drafts", drafts);
   if (!state.active_session) stopRest();
 }
@@ -142,7 +155,10 @@ function checklist(title, unit, session) {
       : `<p class="small muted">Dann Aufwärmsätze vor der ersten Hauptübung: leer × 8 → 50 % × 6 → 70 % × 4 → 85 % × 2. Vor der zweiten reichen 1–2.</p>`}`);
 }
 const demoNote = () => (state.account.demo ? `<p class="hint"><b>Demo mit Beispieldaten.</b> Alles ausprobieren ist erlaubt: Einträge sehen alle Besucher, und jede Nacht wird zurückgesetzt.</p>` : "");
-const accountLine = () => (state.account.email ? `<p class="muted small account">Angemeldet als ${esc(state.account.email)} · <a href="/cdn-cgi/access/logout">Abmelden</a></p>` : "");
+const accountLine = () => (state.account.email ? `<p class="muted small account">Angemeldet als ${esc(state.account.email)} · <a href="/cdn-cgi/access/logout" data-logout>Abmelden</a></p>` : "");
+/** Installing: Android and desktop browsers offer it to the page, on the iPhone it is in the share menu. */
+const installLine = () => (installed ? "" : ui.install ? `<button type="button" class="btn install" data-install>App installieren</button>`
+  : navigator.standalone === false ? `<p class="muted small install">Als App installieren: im Browser auf Teilen, dann „Zum Home-Bildschirm“.</p>` : "");
 
 // ---------- sets, reps and weights ----------
 /** "6–8 / Seite", "20–30 s": what one set should reach. null if it can't be counted in one number ("max. − 2"). */
@@ -265,7 +281,7 @@ function viewToday() {
     <h2>${items.length} Übungen</h2>
     <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.current_weight !== null ? `<b>${weightText(it, it.current_weight)}</b><br><span class="muted">zuletzt</span>` : "", it.sets_today)).join("")}</ul></div>
     ${state.recent_sessions.length ? `<h2>Letzte Einheiten</h2><div class="card"><ul class="list">${state.recent_sessions.map(sessionRow).join("")}</ul></div>` : ""}
-    ${accountLine()}`;
+    ${installLine()}${accountLine()}`;
 }
 
 /** What was logged in a session; under the name it was logged for, even if the plan has changed since. */
@@ -276,7 +292,7 @@ function loggedList(s) {
     return `<li>${label(it)}${rowText({ name }, meta)}<span class="right"><b>${(log?.status === "done" && weightText(it, log.weight_kg)) || ""}</b></span></li>`;
   }).join("")}</ul></div>`;
 }
-const canReopen = (s) => s.status === "done" && !state.active_session && state.recent_sessions[0]?.id === s.id;
+const canReopen = (s) => s.status === "done" && !state.active_session && state.recent_sessions[0]?.id === realId(s.id);
 const counts = (s) => {
   const done = s.items.filter((it) => it.log?.status === "done").length, skipped = s.items.filter((it) => it.log?.status === "skipped").length;
   return { done, skipped, open: s.items.length - done - skipped };
@@ -290,7 +306,7 @@ function viewPast(s) {
     ${s.note ? `<p>${esc(s.note)}</p>` : ""}
     ${loggedList(s)}
     <div data-error></div>
-    ${canReopen(s) ? `<button class="btn" data-reopen="${s.id}">Wieder öffnen und ändern</button>` : ""}`;
+    ${canReopen(s) ? `<button class="btn" data-reopen>Wieder öffnen und ändern</button>` : ""}`;
 }
 
 /** Right after finishing: what was achieved and when it goes on. */
@@ -307,7 +323,7 @@ function viewFinished(s) {
     <p class="hint">${week >= 3 ? "<b>Alle 3 Einheiten dieser Woche sind erledigt.</b>" : `<b>${week} von 3 Einheiten</b> diese Woche.`} Weiter geht es mit Einheit ${next}${when}.</p>
     <div data-error></div>
     <div class="actions"><button class="btn primary" data-back>Fertig</button>
-    ${canReopen(s) ? `<button class="btn" data-reopen="${s.id}">Wieder öffnen und ändern</button>` : ""}</div>`;
+    ${canReopen(s) ? `<button class="btn" data-reopen>Wieder öffnen und ändern</button>` : ""}</div>`;
 }
 
 // ---------- Training ----------
@@ -473,19 +489,21 @@ $technique.addEventListener("close", () => $technique.querySelector("video")?.re
 /** What identifies a control across a re-render. */
 const focusKey = (el) => el.dataset.focus ?? (el.name ? `name:${el.name}` : JSON.stringify(el.dataset));
 const FOCUSABLE = "button, input, summary, a";
-function render() {
+let shown = null;
+function render(quiet) {
   document.querySelectorAll(".tabs button").forEach((b) => {
     const on = b.dataset.tab === ui.tab;
     b.classList.toggle("on", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     if (b.dataset.tab === "today") b.textContent = state?.active_session ? "Training" : "Heute";
   });
-  if (!state) { if (ui.loadError) $app.innerHTML = viewLoadError(); return; }
+  if (!state) { if (problem) $app.innerHTML = viewLoadError(); return; }
   const s = state.active_session, active = document.activeElement;
   const had = $app.contains(active) ? { key: active.matches("summary") ? active.parentElement.dataset.fold : focusKey(active), at: active.selectionStart } : null;
   const [title, body] = ui.tab === "plan" ? ["Plan", viewPlan()] : ui.tab === "exercises" ? ["Übungen", viewExercises()]
     : ui.past ? [ui.past.unit_name, viewPast(ui.past)] : s ? [s.items[ui.index ?? firstOpen(s)]?.name ?? "Überblick", viewSession(s)] : ui.finished ? ["Geschafft", viewFinished(ui.finished)] : ["Heute", viewToday()];
-  $app.innerHTML = body;
+  if (quiet && body === shown) return;
+  $app.innerHTML = shown = body;
   document.title = `${title} – Trainingsplan`;
   tick();
   if (ui.error) showError();
@@ -498,9 +516,10 @@ function render() {
     if (same && had.at !== null && had.at !== undefined) same.setSelectionRange?.(had.at, had.at);
   }
 }
-const viewLoadError = () => `<h1 tabindex="-1">${esc(ui.loadError)}</h1>
-  <p>Der Trainingsplan konnte nicht geladen werden. Sobald du wieder Empfang hast, geht es weiter.</p>
-  <button class="btn primary" data-reload>Nochmal versuchen</button>`;
+const viewLoadError = () => (problem === "login" ? `<h1 tabindex="-1">Nicht angemeldet.</h1><p>Die Anmeldung hat nicht geklappt.</p><a class="btn primary" href="/?login">Nochmal versuchen</a>`
+  : `<h1 tabindex="-1">Keine Verbindung.</h1>
+  <p>Beim ersten Öffnen braucht die App einmal Internet. Sobald du wieder Empfang hast, geht es weiter.</p>
+  <button class="btn primary" data-reload>Nochmal versuchen</button>`);
 
 /** Empty = no weight; anything but one plain number is an error, never a guess. */
 function parseKg(v) {
@@ -521,12 +540,12 @@ function checkWeight(it, w) {
   confirmed = id;
   throw Object.assign(new Error(`${kg(w)} kg? ${it.current_weight ? `Zuletzt waren es ${kg(it.current_weight)} kg` : `Das Ziel ist ${it.target}`}. Wenn es stimmt, nochmal speichern.`), { field: "weight" });
 }
-const refresh = async () => { await load(); };
 const goto = (i) => { ui.index = i; ui.toHeading = true; scrollTo(0, 0); };
-const post = (s, body) => call("POST", `/api/sessions/${s.id}/log`, body);
+/** Is this still the running session? It may have been ended elsewhere while its form was open. */
+const running = (s) => state.active_session?.id === realId(s.id);
 
 /** Save an exercise as done or skipped, or remove its entry ("open"). */
-async function logItem(itemId, status) {
+function logItem(itemId, status) {
   const s = state.active_session, at = s.items.findIndex((x) => x.id === itemId), it = s.items[at];
   const typed = drafts[draftKey(s, it)], e = entry(s, it), body = { plan_item_id: itemId, status, note: it.log?.note };
   if (status === "done") {
@@ -534,37 +553,51 @@ async function logItem(itemId, status) {
     checkWeight(it, weight);
     Object.assign(body, { weight_kg: weight, reps: repsText(e.reps), rir: e.rir.trim() });
   }
-  state.active_session = await post(s, body);
-  if (JSON.stringify(drafts[draftKey(s, it)]) === JSON.stringify(typed)) dropDraft(s, itemId); // unless changed while saving
+  dropDraft(s, itemId);
+  change({ type: "log", session: s.id, name: it.name, entry: body });
+  if (!running(s)) return;
   const saved = weightText(it, body.weight_kg), what = status === "open" ? "Eintrag zurückgesetzt" : status === "skipped" ? "übersprungen" : `gespeichert${saved ? ` (${saved})` : ""}`;
   ui.undo = { itemId, log: it.log, typed, text: `${it.name}: ${what}.` };
-  // Go on to the next exercise, unless the user has gone somewhere else meanwhile.
-  if (status !== "open" && ui.index === at && ui.tab === "today" && !ui.past) {
+  if (status !== "open") { // go on to the next exercise
     const next = state.active_session.items.findIndex((x, i) => i > at && !x.log);
     goto(next === -1 ? firstOpen(state.active_session) : next);
     const now = state.active_session.items[ui.index];
     say(`${ui.undo.text} ${now ? `Weiter mit ${now.name}, ${ui.index + 1} von ${state.active_session.items.length}.` : "Alle Übungen erledigt."}`);
   } else say(ui.undo.text);
-  plan = await call("GET", "/api/plan").catch(() => plan); // the entry is saved; only the plan tab's last weights lag behind
 }
-async function undo() {
+function undo() {
   const { itemId, log, typed } = ui.undo, s = state.active_session;
-  state.active_session = await post(s, log ? { plan_item_id: itemId, status: log.status, weight_kg: log.weight_kg, reps: log.reps, rir: log.rir, note: log.note } : { plan_item_id: itemId, status: "open" });
-  if (typed) { drafts[`${s.id}:${itemId}`] = typed; store.set("drafts", drafts); }
+  change({ type: "log", session: s.id, name: s.items.find((x) => x.id === itemId)?.name, entry: log ? { plan_item_id: itemId, status: log.status, weight_kg: log.weight_kg, reps: log.reps, rir: log.rir, note: log.note } : { plan_item_id: itemId, status: "open" } });
+  if (!running(s)) return;
+  if (typed) { drafts[`${state.active_session.id}:${itemId}`] = typed; store.set("drafts", drafts); }
   ui.undo = null;
   goto(s.items.findIndex((x) => x.id === itemId));
   say("Rückgängig gemacht.");
-  plan = await call("GET", "/api/plan").catch(() => plan);
 }
-const current = () => state.active_session.items[ui.index];
+async function openPast(id) {
+  const asked = ui.asked = {}; // so that a late answer does not take the user away from something else
+  clearError();
+  $app.classList.add("busy");
+  let session, failed;
+  try { session = await pastSession(id); } catch (e) { failed = e; }
+  $app.classList.remove("busy");
+  if (ui.asked !== asked) return;
+  if (failed) {
+    ui.error = failed.status === 404 ? { text: "Diese Einheit gibt es nicht mehr." } : { text: "Keine Verbindung. Diese Einheit ist nicht auf dem Handy gespeichert.", retry: () => openPast(id) };
+    return showError();
+  }
+  ui.past = session; ui.toHeading = true;
+  render(); scrollTo(0, 0);
+}
+const onScreen = () => state.active_session.items[ui.index];
 function changeWeight(value) {
-  const s = state.active_session, it = current();
+  const s = state.active_session, it = onScreen();
   setDraft(s, it, { weight: value });
   const ramp = $app.querySelector("[data-ramp]");
   if (ramp) ramp.innerHTML = rampHtml(s, it);
 }
 function tapSet(i) {
-  const s = state.active_session, it = current(), sets = setsOf(s, it), { top, step } = repRange(it);
+  const s = state.active_session, it = onScreen(), sets = setsOf(s, it), { top, step } = repRange(it);
   if (sets[i] === null) { sets[i] = top; startRest(it); }
   else sets[i] = sets[i] > step ? sets[i] - step : null;
   setDraft(s, it, { reps: sets });
@@ -574,21 +607,20 @@ function tapSet(i) {
 document.querySelector(".tabs").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tab]");
   if (!b) return;
-  ui.tab = b.dataset.tab; ui.past = null; ui.finished = null;
-  if (!ui.busy) ui.error = null;
+  ui.tab = b.dataset.tab; ui.past = null; ui.finished = null; ui.asked = null; ui.error = null;
   render(); scrollTo(0, 0);
 });
 $app.addEventListener("submit", (e) => {
   const form = e.target.closest("form[data-log]");
   if (!form) return;
   e.preventDefault();
-  act(() => logItem(Number(form.dataset.log), "done"), form.querySelector("[type=submit]"));
+  save(() => logItem(Number(form.dataset.log), "done"));
 });
 $app.addEventListener("input", (e) => {
   if (!e.target.closest("form[data-log]")) return;
   if (ui.error) clearError();
   if (e.target.name === "weight") changeWeight(e.target.value);
-  else setDraft(state.active_session, current(), { [e.target.name]: e.target.value });
+  else setDraft(state.active_session, onScreen(), { [e.target.name]: e.target.value });
 });
 $app.addEventListener("toggle", (e) => {
   const id = e.target.dataset?.fold;
@@ -603,7 +635,7 @@ $app.addEventListener("click", (e) => {
   else if (d.unit) { ui.unit = d.unit; render(); }
   else if (d.group !== undefined) { ui.group = d.group || null; render(); }
   else if (d.phase) { ui.planPhase = Number(d.phase); render(); }
-  else if (d.go !== undefined) { if (!ui.busy) { ui.error = null; ui.undo = null; } goto(Number(d.go)); render(); }
+  else if (d.go !== undefined) { ui.error = null; ui.undo = null; goto(Number(d.go)); render(); }
   else if (d.set !== undefined) tapSet(Number(d.set));
   else if ("restStop" in d) { stopRest(); tick(); $app.querySelector("h1")?.focus({ preventScroll: true }); }
   else if (d.step) {
@@ -612,51 +644,64 @@ $app.addEventListener("click", (e) => {
     try { field.value = kg(Math.max(0, (parseKg(field.value) ?? 0) + Number(d.step))); changeWeight(field.value); }
     catch (err) { ui.error = { text: err.message, field: err.field }; showError(); }
   }
-  else if ("retry" in d) act(ui.error.retry, t);
-  else if ("reload" in d) boot();
-  else if (d.week) act(async () => { await call("POST", "/api/week", { week: Number(d.week) }); await refresh(); });
-  else if ("start" in d) act(async () => { state.active_session = await call("POST", "/api/sessions", { unit: ui.unit }); goto(null); }, t);
-  else if (d.skip) act(() => logItem(Number(d.skip), "skipped"), t);
-  else if (d.reset) act(() => logItem(Number(d.reset), "open"), t);
-  else if ("undo" in d) act(undo, t);
-  else if (d.past) act(async () => { ui.past = await call("GET", `/api/sessions/${d.past}`); ui.toHeading = true; scrollTo(0, 0); });
+  else if ("retry" in d) ui.error.retry();
+  else if ("reload" in d) syncNow();
+  else if (d.week) { clearError(); change({ type: "week", week: Number(d.week) }); render(); }
+  else if ("install" in d) { ui.install.prompt(); ui.install = null; render(); }
+  else if (d.past) openPast(d.past);
   else if ("back" in d) { ui.past = ui.finished = ui.error = null; ui.toHeading = true; render(); scrollTo(0, 0); }
-  else if (d.reopen) act(async () => { await call("POST", `/api/sessions/${d.reopen}/reopen`); await refresh(); ui.past = ui.finished = null; goto(state.active_session.items.length); }, t);
-  else if ("finish" in d) act(async () => {
-    const done = await call("POST", `/api/sessions/${state.active_session.id}/finish`);
-    ui.unit = null; ui.undo = null;
-    await refresh();
-    ui.finished = done; goto(null);
-  }, t);
-  else if ("abort" in d) {
-    if (confirm("Training abbrechen? Die Einträge dieser Einheit werden gelöscht.")) act(async () => { await call("DELETE", `/api/sessions/${state.active_session.id}`); await refresh(); goto(null); }, t);
-  }
+  else if ("start" in d) save(() => { change({ type: "start", unit: ui.unit, week: state.week }); goto(null); });
+  else if (d.skip) save(() => logItem(Number(d.skip), "skipped"));
+  else if (d.reset) save(() => logItem(Number(d.reset), "open"));
+  else if ("undo" in d) save(undo);
+  else if ("reopen" in d) save(() => {
+    const detail = ui.past ?? ui.finished;
+    ui.past = ui.finished = null;
+    change({ type: "reopen", session: detail.id, detail });
+    goto(detail.items.length);
+  });
+  else if ("finish" in d) save(() => {
+    const { id } = state.active_session;
+    ui.unit = null;
+    change({ type: "finish", session: id });
+    ui.finished = finished[realId(id)] ?? null; goto(null);
+  });
+  else if ("abort" in d && confirm("Training abbrechen? Die Einträge dieser Einheit werden gelöscht.")) save(() => { change({ type: "delete", session: state.active_session.id }); goto(null); });
+});
+$app.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-logout]")) return;
+  const n = waiting();
+  if (!navigator.onLine) { e.preventDefault(); ui.error = { text: "Abmelden geht nur mit Verbindung." }; showError(); }
+  else if (n && !confirm(`${n === 1 ? "Ein Eintrag ist" : `${n} Einträge sind`} noch nicht übertragen und ${n === 1 ? "geht" : "gehen"} beim Abmelden verloren. Trotzdem abmelden?`)) e.preventDefault();
+  else forget();
 });
 
+// ---------- app: resuming, installing, updating ----------
 // The installed app is resumed from memory, possibly days later: catch up when it becomes visible.
-document.addEventListener("visibilitychange", async () => {
+let outdated = false;
+document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  if (!state) return boot();
+  if (outdated && !typing() && !$technique.open) return location.reload();
   tick();
-  if (ui.busy) return;
-  const acts = ui.acts;
-  let fresh;
-  try { fresh = await fetchAll(); } catch { return; } // offline: the next action reports it
-  if (ui.acts !== acts) return; // the user did something meanwhile, fresh may be outdated
-  if ($app.contains(document.activeElement) && document.activeElement.matches("input")) return; // typing right now
-  if (JSON.stringify(fresh) === JSON.stringify([state, plan, exercises])) return;
-  apply(fresh);
-  render();
+  navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+  refresh(); // it may be another day
+  syncNow();
 });
+addEventListener("online", syncNow);
 
-let booting = false;
-async function boot() {
-  if (booting || state) return;
-  booting = true;
-  $app.innerHTML = `<p class="muted pad">Lädt …</p>`;
-  try { await load(); ui.loadError = null; } catch (e) { ui.loadError = e.message; }
-  booting = false;
-  render();
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ui.install = e; refresh(); });
+addEventListener("appinstalled", () => { ui.install = null; refresh(); });
+if (installed) navigator.storage?.persist?.().catch(() => {}); // entries that wait for a connection should not be cleaned up
+
+// Not on localhost: there every change of a file should show at once. To try it locally open 127.0.0.1 instead.
+if ("serviceWorker" in navigator && location.hostname !== "localhost") {
+  let controlled = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { outdated = controlled; controlled = true; }); // the first one is no update
+  navigator.serviceWorker.register("/sw.js").catch(() => {}); // offline, or not logged in: next time
 }
-addEventListener("online", boot);
-boot();
+
+// "/?login" is the address the service worker leaves alone, so that Access can show its login page.
+const returned = new URLSearchParams(location.search).has("login");
+if (returned) history.replaceState(null, "", "/");
+try { refresh(); } catch { state = null; } // stored by an older version and not usable any more: wait for the server
+syncNow();

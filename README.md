@@ -13,7 +13,7 @@ static assets. No framework, no frontend build.
   The weight (± steps, preset to the last one) and **Erledigt** stay at the bottom of the screen. Optional: tap a set when it is
   done (again for one rep less), which also starts the rest clock; RIR; **Überspringen**. The first main exercise shows its
   warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone, unsaved input survives
-  switching tabs and closing the app, and without a connection saving can be tried again.
+  switching tabs and closing the app, and everything works without a connection.
 - **Worauf achten** – technique view per exercise (button in the training, or tap a pictogram in the lists):
   the critical body parts marked and numbered, stance / grip width seen from above, short captions,
   then a common mistake with its fix, an easier variant and when to stop.
@@ -21,6 +21,8 @@ static assets. No framework, no frontend build.
   each point in turn, and typical mistakes followed by the correct form. It is loaded only when tapped.
 - **Plan** – all phases and units with targets and last weights.
 - **Übungen** – all exercises by muscle group, with what they train, a one-sentence summary, explanation and video.
+- **Installable and offline** – add it to the home screen. After the first visit it opens without a connection, and a whole
+  training can be done that way; entries are sent when the phone is online again. Videos are kept once watched.
 - **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
   set the current week, log past sessions. Works on the owner's plan only.
 - **Users** – everyone Cloudflare Access lets in has their own plan, week and history. Nobody sees anybody else's.
@@ -50,6 +52,9 @@ static assets. No framework, no frontend build.
 | `src/mcp.ts` | Stateless MCP server (Streamable HTTP, JSON responses) and tool definitions |
 | `src/access.ts` | Cloudflare Access JWT verification |
 | `public/` | The app (`index.html`, `app.js`, `style.css`) and pictograms (`img/`) |
+| `public/store.js` | What the phone keeps: last server data plus the queue of unsent changes, and the sync |
+| `public/rules.js` | Week, deload and unit rules, shared by the Worker and the app |
+| `public/sw.js` | Service worker: the files of the app, offline. `npm run sw` updates its file list and version |
 | `migrations/` | D1 schema and seed |
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
 | `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` and `public/focus.js` |
@@ -69,6 +74,19 @@ npm run dev                      # applies migrations to a local D1, serves http
 npm run dev:demo                 # the same for the demo
 npm test                         # vitest in the Workers runtime
 ```
+
+`http://localhost:8787` runs without the service worker, so that changed files show at once; `http://127.0.0.1:8787` has it.
+
+## Offline
+
+- Every change (start, entry, undo, finish, reopen, abort, week) is shown at once, queued in `localStorage` and sent in order.
+  Changes carry their own date and week, so a training sent days later is filed correctly, and sending one twice is harmless.
+- On a conflict the server wins: entries of a session that was deleted or replaced through MCP meanwhile are dropped, and the app says so.
+- Past sessions can be looked at offline if they were finished on this phone.
+- Entries belong to a user. If somebody else logs in on the same phone, they wait for their owner; logging out deletes them, after a warning.
+- An expired Access login does not lock the app: it keeps working and offers "Neu anmelden" (`/?login`, which the service worker leaves alone).
+- After changing anything in `public/` run `npm run sw` (a test checks it; `dev` and `deploy` do it themselves). Phones load the
+  new version in the background and switch to it the next time the app is opened or resumed.
 
 ## Deploy
 
