@@ -12,9 +12,9 @@ static assets. No framework, no frontend build.
   the bottom of the screen; a unit started by mistake can be swapped until something is logged. **Woche ändern** saves only with
   "übernehmen". Past units open with everything that was logged; the latest one can be reopened. There is no tab bar: **Nachschlagen**,
   below the exercises, leads to the plan and to all exercises, and a bar at the bottom of those pages leads back.
-- **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and what was done last time.
-  The weight (± steps, preset to the last one) and **Erledigt** stay at the bottom of the screen. Optional: tap a set when it is
-  done (again for one rep less), which also starts the rest clock; RIR; **Überspringen**. The first main exercise shows its
+- **Training** – one exercise at a time: pictogram, sets × reps, target, RIR, rest, cue and what was done last time.
+  The sets, the weight (± steps, preset to the last one) and **Erledigt** stay at the bottom of the screen. Optional: tap a set when it is
+  done (again for one rep less), which also starts the rest clock (it counts down, then says "Bereit"); RIR; **Überspringen**. The first main exercise shows its
   warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone; unsaved input and the exercise on screen
   survive looking something up and closing the app, and everything works without a connection. **Übersicht** lists the exercises of
   the unit and has the cool-down, "Wann steigern?", **Nachschlagen** and the past units. The rest clock stays visible there and on
@@ -23,10 +23,10 @@ static assets. No framework, no frontend build.
   a figure repeats the whole movement. Tap a technique point and it shows only that one, over and over: the typical mistake in red
   where there is one, then the correct form, with stance / grip width seen from above. It stays in view while you read on.
   Paused, it shows all points numbered on the body; with "reduce motion" set on the phone it starts that way.
-  Below: a common mistake with its fix, an easier variant and when to stop.
+  Below: what the plan says about it, a common mistake with its fix, an easier variant and when to stop.
 - **Plan** – one unit at a time, opening on the running or the next one: phases with their weeks and deload, done units ticked, warm-up, targets
-  and (in the current phase) last weights. Tapping an exercise shows what the card says about it (cue, note, reserve, rest) above the
-  technique view, and "Vorige" / "Nächste" lead through the unit.
+  and (in the current phase) last weights. Tapping an exercise opens the technique view
+  with what the card says about it (cue, note, reserve, rest), and "Vorige" / "Nächste" lead through the unit.
 - **Übungen** – all exercises by muscle group, with what they train and a one-sentence summary; a tap opens the technique view.
 - **Installable and offline** – add it to the home screen. After the first visit it opens without a connection, and a whole
   training can be done that way; entries are sent when the phone is online again. The moving figures are drawn on the phone, so they work offline too.
@@ -58,18 +58,19 @@ static assets. No framework, no frontend build.
 | `src/core.ts` | Week logic, plan queries, sessions, plan editing |
 | `src/mcp.ts` | Stateless MCP server (Streamable HTTP, JSON responses) and tool definitions |
 | `src/access.ts` | Cloudflare Access JWT verification |
-| `public/` | The app (`index.html`, `app.js`, `style.css`) and pictograms (`img/`) |
+| `public/` | The app (`index.html`, `app.js`, `style.css`), small pictograms (`img/`) and the typeface Schibsted Grotesk with its licence (`fonts/`) |
 | `public/store.js` | What the phone keeps: last server data plus the queue of unsent changes, and the sync |
 | `public/rules.js` | Week, deload and unit rules, shared by the Worker and the app |
 | `public/sw.js` | Service worker: the files of the app, offline. `npm run sw` updates its file list and version |
 | `migrations/` | D1 schema and seed |
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
-| `scripts/build-icons.mjs` | The pictograms as poses; `npm run icons` regenerates `public/img/*.svg` |
+| `public/poses.js` | The pictograms as poses. The app draws the large ones itself, in the colour of the unit |
+| `scripts/build-icons.mjs` | `npm run icons` writes the small ones for the lists, `public/img/*.svg` |
 | `public/advice.js` | Common mistake, easier variant and stop sign per exercise, edited by hand |
 | `public/muscles.js` | Muscle group and trained muscles per exercise, edited by hand |
 | `public/focus.js` | What to watch per exercise: technique points and where they are on the body |
 | `public/scenes.js` | How each exercise moves, and what the figure shows per technique point |
-| `public/rig.js` | Drawing kit: body with fixed limb lengths, equipment, arrows, markers |
+| `public/rig.js` | Drawing kit: body with fixed limb lengths, equipment, arrows, markers, and the colours of the units (`FIELDS`) |
 | `public/figure.js` | One frame of the moving figure as SVG, and how its scenes repeat |
 | `public/player.js` | Plays the figure in the technique view |
 | `scripts/build-videos.mjs` | The same scenes as captioned films (`public/video/*.mp4`, `npm run videos`). The app no longer uses them |
@@ -146,12 +147,13 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 
 - The plan week follows the calendar: week 1 starts on the Monday stored in `state.start_date`
   (set by **Woche ändern** in the app or `set_week`).
+- The look is described in `DESIGN.md`: one flat colour per unit (A blue, B green, C yellow, everything else silver) with black figures.
 - `public/icon-*.png` and `apple-touch-icon.png` are rendered from `public/icon.svg`; re-render them when it changes.
 - To check a motion, open the exercise in the app, or run `npm run videos -- --sheet sheet.png <name>` for a contact sheet (needs
-  the font Inter and a global Playwright with Chromium). The MP4 files are kept for now but not used by the app, so they need no new
+  a global Playwright with Chromium). The MP4 files are kept for now but not used by the app, so they need no new
   rendering after a change; `npm run videos -- <name>` does it (needs ffmpeg too).
-- After changing a pose in `rig.js` or `scenes.js`, or a point in `focus.js`, run `npm run icons` and `npm run sw`.
-- A new exercise for everybody needs a pose in `build-icons.mjs`, technique points in `focus.js`, a scene in `scenes.js`, entries in
+- After changing a pose in `poses.js`, `rig.js` or `scenes.js`, or a point in `focus.js`, run `npm run icons` and `npm run sw`.
+- A new exercise for everybody needs a pose in `poses.js`, technique points in `focus.js`, a scene in `scenes.js`, entries in
   `advice.js` and `muscles.js`, and a new migration that inserts it (see `0005_more_exercises.sql`); then `npm run icons` and
   `npm run sw`. It is then in the list, but in nobody's plan: that takes `add_plan_item` or `update_plan_item` through MCP.
 - An exercise added through MCP has a technique view, a moving figure and a muscle group only if it uses one of the generated pictograms;

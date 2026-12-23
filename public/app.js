@@ -142,7 +142,8 @@ const unitOnScreen = () => (ui.page === "plan" ? planAt().unit : ui.page === "ex
 /** A generated figure, drawn for the colour it stands on, as the address of an <img>; with all its technique points if asked for. */
 const figureUrl = (name, unit, all) => `data:image/svg+xml,${encodeURIComponent(svg(name, poses[name], { colours: onField(unit), focus: all && focus[name] }))}`;
 /** The large figure in the coloured head of a page. */
-const hero = (it, unit) => (poses[key(it)] ? `<img class="hero" src="${figureUrl(key(it), unit)}" alt="" width="240" height="240">` : img(it, "hero"));
+/** Large and in the colour of the unit. Whoever hangs from a bar reaches below the floor line, where the picture is cut otherwise. */
+const hero = (it, unit) => (poses[key(it)] ? `<img class="hero ${/^(klimmzug|dead-hang)/.test(key(it)) ? "hangs" : ""}" src="${figureUrl(key(it), unit)}" alt="" width="240" height="240">` : img(it, "hero"));
 /** Numbered technique points for the item's pictogram, if there are any. */
 const points = (it) => focus[key(it)];
 /** Attributes of a button that opens the technique view. */
