@@ -1,12 +1,9 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
-// @ts-expect-error plain JS
 import advice from "../public/advice.js";
-// @ts-expect-error plain JS, generated
 import focus from "../public/focus.js";
-// @ts-expect-error plain JS
 import muscles, { groups } from "../public/muscles.js";
-// @ts-expect-error plain JS, generated
+import { combine } from "../public/store.js";
 import videos from "../public/videos.js";
 import worker from "../src/index";
 
@@ -71,7 +68,7 @@ describe("technique videos", () => {
   it("has a video with a summary for every exercise", async () => {
     const images = (await env.DB.prepare("SELECT DISTINCT image FROM exercises").all<{ image: string }>()).results.map((r: { image: string }) => r.image.replace(/\.svg$/, ""));
     expect(Object.keys(videos).sort()).toEqual(images.sort());
-    for (const [name, [seconds, summary]] of Object.entries(videos as Record<string, [number, string]>)) {
+    for (const [name, [seconds, summary]] of Object.entries(videos as unknown as Record<string, [number, string]>)) {
       expect([name, seconds > 15 && seconds < 45, summary.length > 20]).toEqual([name, true, true]);
       const res = await get(`/video/${name}.mp4`);
       expect([name, res.status, res.headers.get("content-type"), res.headers.get("accept-ranges")]).toEqual([name, 200, "video/mp4", "bytes"]);
@@ -104,8 +101,8 @@ describe("exercise list", () => {
     expect([status, data.length]).toEqual([200, 49]);
     expect(Object.keys(data[0]).sort()).toEqual(["id", "image", "name", "step_kg"]);
     expect(data.map((e: { image: string }) => e.image.replace(/\.svg$/, "")).sort()).toEqual(Object.keys(muscles).sort());
-    for (const [name, [group, trains]] of Object.entries(muscles as Record<string, [string, string]>)) expect([name, group in groups, trains.length > 3]).toEqual([name, true, true]);
-    expect(new Set(Object.values(muscles as Record<string, [string, string]>).map(([group]) => group)).size).toBe(Object.keys(groups).length);
+    for (const [name, [group, trains]] of Object.entries(muscles as unknown as Record<string, [string, string]>)) expect([name, group in groups, trains.length > 3]).toEqual([name, true, true]);
+    expect(new Set(Object.values(muscles as unknown as Record<string, [string, string]>).map(([group]) => group)).size).toBe(Object.keys(groups).length);
   });
 });
 
@@ -191,6 +188,87 @@ describe("training flow", () => {
     expect((await api("POST", "/api/week", { week: 13 })).status).toBe(400);
     expect((await api("POST", "/api/sessions", { unit: "Z" })).status).toBe(400);
     expect((await api("GET", "/api/nope")).status).toBe(404);
+  });
+});
+
+describe("offline", () => {
+  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" }).format(new Date());
+  const daysAgo = (n: number) => new Date(Date.parse(today()) - n * 86400_000).toISOString().slice(0, 10);
+  const server = async () => ({ state: (await api("GET", "/api/state")).data, plan: (await api("GET", "/api/plan")).data, exercises: [] as unknown[] });
+
+  it("has an up-to-date file list in the service worker (npm run sw)", async () => {
+    const sw = await (await SELF.fetch("https://app.test/sw.js")).text();
+    expect(sw).toBe(env.TEST_SW);
+    for (const file of JSON.parse(/const FILES = (.*);/.exec(sw)![1])) expect([file, (await SELF.fetch("https://app.test" + file, { redirect: "manual" })).status]).toEqual([file, 200]);
+  });
+
+  it("shows without a connection what the server will answer later", async () => {
+    await env.DB.batch(["logs", "sessions"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+    const queue: any[] = [], base = await server(), date = today();
+    const same = async () => {
+      const mine = combine(base, queue, date), theirs = await server();
+      // Only the server knows these.
+      for (const { state } of [mine, theirs]) {
+        state.done_units.sort();
+        for (const s of [state.active_session, ...state.recent_sessions].filter(Boolean)) { s.id = 0; delete s.started_at; delete s.finished_at; delete s.note; delete s.user_id; }
+        for (const it of state.active_session?.items ?? []) if (it.log) for (const k of ["id", "session_id", "plan_item_id", "created_at", "exercise_name"]) delete it.log[k];
+      }
+      expect(mine.state).toEqual(theirs.state);
+      expect(mine.plan.items).toEqual(theirs.plan.items);
+    };
+    queue.push({ type: "week", week: 8, date });
+    await api("POST", "/api/week", { week: 8, date });
+    await same();
+    for (const unit of ["A", "C_home", "B"]) {
+      queue.push({ type: "start", session: unit, unit, week: 8, date });
+      const { id, items } = (await api("POST", "/api/sessions", { unit, week: 8, date })).data;
+      await same();
+      const entries = [{ status: "done", weight_kg: 41.5, reps: "6,6", rir: "" }, { status: "skipped" }, { status: "done", weight_kg: null, reps: "", rir: "2" }].map((e, i) => ({ plan_item_id: items[i].id, ...e }));
+      for (const entry of [...entries, { ...entries[1], status: "done", weight_kg: 7, reps: "", rir: "", note: "x" },
+        { ...entries[1], status: "open" }, { ...entries[0], status: "skipped" }, entries[0]]) {
+        queue.push({ type: "log", session: unit, entry });
+        await api("POST", `/api/sessions/${id}/log`, entry);
+        await same();
+      }
+      if (unit === "A") { // finished, reopened, corrected
+        await api("POST", `/api/sessions/${id}/finish`);
+        queue.push({ type: "finish", session: unit });
+        await same();
+        queue.push({ type: "reopen", session: unit, detail: combine(base, queue, date).finished[unit] });
+        await api("POST", `/api/sessions/${id}/reopen`);
+        await same();
+        const entry = { ...entries[0], weight_kg: 43 };
+        queue.push({ type: "log", session: unit, entry });
+        await api("POST", `/api/sessions/${id}/log`, entry);
+        await same();
+      }
+      const end = unit === "C_home" ? "delete" : "finish";
+      queue.push({ type: end, session: unit });
+      await (end === "finish" ? api("POST", `/api/sessions/${id}/finish`) : api("DELETE", `/api/sessions/${id}`));
+      await same();
+    }
+  });
+
+  it("files a training under the day and week it was done, and only once", async () => {
+    const other = (await api("POST", "/api/sessions", { unit: "B" })).data;
+    const start = { unit: "A", date: daysAgo(3), week: 5, at: daysAgo(3) + "T17:00:00.000Z" };
+    const s = (await api("POST", "/api/sessions", start)).data;
+    expect(s).toMatchObject({ date: start.date, week: 5, phase: 2, unit: "A", started_at: start.at });
+    expect(s.id).not.toBe(other.id);
+    expect((await api("POST", "/api/sessions", start)).data.id).toBe(s.id);
+    expect((await api("POST", `/api/sessions/${s.id}/finish`, { at: daysAgo(3) + "T18:00:00.000Z" })).data.finished_at).toBe(daysAgo(3) + "T18:00:00.000Z");
+    // a phone whose clock is wrong
+    const early = (await api("POST", "/api/sessions", { unit: "C", date: "2999-01-01", week: 5, at: "2999-01-01T00:00:00Z" })).data;
+    expect([early.date, early.started_at < "2999"]).toEqual([today(), true]);
+    expect((await api("POST", "/api/sessions", { ...start, unit: "C_home", week: 13 })).status).toBe(400);
+    await api("POST", "/api/week", { week: 3, date: daysAgo(7) });
+    expect((await api("GET", "/api/state")).data.week).toBe(4);
+    for (const id of [other.id, s.id, early.id]) await api("DELETE", `/api/sessions/${id}`);
+  });
+
+  it("refuses entries that somebody else made on the same phone", async () => {
+    const send = (id: string) => SELF.fetch("https://app.test/api/week", { method: "POST", headers: { "x-user-id": id }, body: JSON.stringify({ week: 4 }) });
+    expect([(await send("2")).status, (await send("1")).status]).toEqual([412, 200]);
   });
 });
 
@@ -410,7 +488,7 @@ describe("users", () => {
   it("gives the owner the plan that MCP edits, and refuses logins without an owner or an e-mail", async () => {
     await tool("log_session", { date: "2026-12-15", unit: "A", week: 7, entries: [{ label: "1", weight_kg: 61 }] });
     const st = (await owner("GET", "/api/state")).data;
-    expect(st.account).toEqual({ email: "owner@example.com", demo: false });
+    expect(st.account).toEqual({ id: 1, email: "owner@example.com", demo: false });
     expect(st.recent_sessions).toHaveLength(1);
     expect((await owner("GET", "/api/state", undefined, { ...locked, OWNER_EMAIL: undefined })).status).toBe(503);
     const service = new Request("https://app.test/api/state", { headers: { "Cf-Access-Jwt-Assertion": await login({ common_name: "bot", sub: "" }) } });
