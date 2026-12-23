@@ -1,19 +1,19 @@
 // Generates public/video/<name>.mp4: the technique of an exercise as one film with captions. The app draws the figure itself (public/player.js).
 // Motion is in public/scenes.js, the cues come from public/focus.js, the frames from public/figure.js.
-// Needs ffmpeg, the font Inter and Playwright with Chromium (none is a dependency of the app).
+// Needs ffmpeg, the font Schibsted Grotesk (public/fonts) and Playwright with Chromium (none is a dependency of the app).
 //   npm run videos                        all
 //   npm run videos -- dead-bug            only this one
 //   npm run videos -- --sheet out.png …   contact sheet with two frames per second, to check the motion
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { FIGURE_LIGHT, clamp, group, n, out, stage, timeline, vis } from "../public/figure.js";
+import { clamp, group, n, out, stage, timeline, vis } from "../public/figure.js";
 import focus from "../public/focus.js";
-import { inset, warnings } from "../public/rig.js";
+import { figureStyle, inset, onField, warnings } from "../public/rig.js";
 import scenes from "../public/scenes.js";
 
 const FPS = 30, W = 1080, H = 1920, OUT_W = 720; // laid out at W × H, rendered at OUT_W
-const BG = "#f3f1ec";
+const COLOURS = onField("none"), BG = COLOURS.ground;
 
 // ---------- one frame ----------
 const caption = (o, number, head, text, bad) => (o <= 0.002 ? "" :
@@ -37,21 +37,21 @@ function frame(v, t) {
   });
   const label = (x) => (x?.label ? 1 : 0), labelO = label(s) * change + label(before) * (1 - change);
   const r = t - outro.start;
-  if (r > 0) caps += `<ul${rest.length > 5 ? ' class="most"' : rest.length > 4 ? ' class="many"' : ""}>${focus[v.name].map((m, k) => `<li style="opacity:${n(out((r - 0.3 - k * 0.4) / 0.4))}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#15803d"/><path d="M11 21l6 6l12 -13" pathLength="1" stroke-dasharray="${n(out((r - 0.45 - k * 0.4) / 0.35))} 1" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${m.say[0]}</li>`).join("")}</ul>`;
+  if (r > 0) caps += `<ul${rest.length > 5 ? ' class="most"' : rest.length > 4 ? ' class="many"' : ""}>${focus[v.name].map((m, k) => `<li style="opacity:${n(out((r - 0.3 - k * 0.4) / 0.4))}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#0e0e10"/><path d="M11 21l6 6l12 -13" pathLength="1" stroke-dasharray="${n(out((r - 0.45 - k * 0.4) / 0.35))} 1" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${m.say[0]}</li>`).join("")}</ul>`;
   return `<header><small>Technik</small><h1${v.title.length > 15 ? ' class="long"' : ""}>${v.title}</h1></header>
 <div class="steps" style="opacity:${n(out((t - intro.end + 0.3) / 0.3))}">${rest.map((c) => `<i><b style="width:${n(clamp((t - c.start) / c.dur) * 100)}%"></b></i>`).join("")}</div>
 <svg class="stage" viewBox="0 0 240 240">${art}</svg>${small}<div class="view" style="opacity:${n(labelO)}">${s.label ?? before?.label ?? ""}</div><footer>${caps}</footer>`;
 }
 
-const CSS = `*{box-sizing:border-box;margin:0;padding:0}body{width:${W}px;height:${H}px;background:${BG};color:#16181d;font-family:"Inter Display",Inter,system-ui,sans-serif;overflow:hidden;position:relative}
-header{position:absolute;left:84px;right:84px;top:150px}small{display:block;color:#c2410c;font-size:40px;font-weight:700}h1{font-size:112px;line-height:1.1;font-weight:800;letter-spacing:-.025em;white-space:nowrap}h1.long{font-size:74px;line-height:1.6}
-.steps{position:absolute;left:84px;right:84px;top:358px;display:flex;gap:14px}.steps i{flex:1;height:12px;border-radius:9px;background:#dcd9d1;overflow:hidden}.steps b{display:block;height:100%;background:#15803d}
-.stage{position:absolute;left:0;top:425px;width:1080px;height:1080px;overflow:visible}svg.inset{position:absolute;left:84px;top:500px;width:320px}.view{position:absolute;left:84px;top:420px;font-size:38px;font-weight:600;color:#5c616b}
+const CSS = `*{box-sizing:border-box;margin:0;padding:0}body{width:${W}px;height:${H}px;background:${BG};color:#0e0e10;font-family:"Schibsted Grotesk",system-ui,sans-serif;overflow:hidden;position:relative}
+header{position:absolute;left:84px;right:84px;top:150px}small{display:block;color:#0e0e10;font-size:40px;font-weight:700}h1{font-size:112px;line-height:1.1;font-weight:800;letter-spacing:-.025em;white-space:nowrap}h1.long{font-size:74px;line-height:1.6}
+.steps{position:absolute;left:84px;right:84px;top:358px;display:flex;gap:14px}.steps i{flex:1;height:12px;border-radius:9px;background:#aeb3bc;overflow:hidden}.steps b{display:block;height:100%;background:#0e0e10}
+.stage{position:absolute;left:0;top:425px;width:1080px;height:1080px;overflow:visible}svg.inset{position:absolute;left:84px;top:500px;width:320px}.view{position:absolute;left:84px;top:420px;font-size:38px;font-weight:600;color:#3a3d44}
 footer{position:absolute;left:84px;right:84px;top:1462px;height:370px}footer>*{position:absolute;left:0;right:0;top:0}
-.lead{font-size:54px;line-height:1.28;font-weight:600;text-wrap:balance}.cap{display:flex;gap:34px}.num{flex:none;width:92px;height:92px;border-radius:50%;background:#15803d;color:#fff;font-size:52px;font-weight:700;display:grid;place-items:center}
-h2{font-size:66px;line-height:1.12;font-weight:750;letter-spacing:-.015em;padding-top:9px;text-wrap:balance}.cap p{font-size:46px;line-height:1.3;color:#4d525c;margin-top:14px;text-wrap:pretty}.bad .num{background:#b91c1c}.bad h2{color:#b91c1c}
+.lead{font-size:54px;line-height:1.28;font-weight:600;text-wrap:balance}.cap{display:flex;gap:34px}.num{flex:none;width:92px;height:92px;border-radius:50%;background:#0e0e10;color:#fff;font-size:52px;font-weight:700;display:grid;place-items:center}
+h2{font-size:66px;line-height:1.12;font-weight:750;letter-spacing:-.015em;padding-top:9px;text-wrap:balance}.cap p{font-size:46px;line-height:1.3;color:#2b2d33;margin-top:14px;text-wrap:pretty}.bad .num{background:#c8102e}.bad h2{color:#c8102e}
 ul{list-style:none}li{display:flex;align-items:center;gap:30px;font-size:52px;line-height:1.2;font-weight:650;margin-bottom:22px}li svg{width:62px;flex:none}.many li{font-size:48px;margin-bottom:9px}.most li{font-size:42px;margin-bottom:8px}.most svg{width:50px}
-${FIGURE_LIGHT}`;
+${figureStyle(COLOURS)}`;
 
 // ---------- output ----------
 const args = process.argv.slice(2), sheet = args[0] === "--sheet" ? args.splice(0, 2)[1] : null;

@@ -1,7 +1,7 @@
 // One frame of the moving figure: a pose from scenes.js with the markers of the technique point from focus.js.
 // Pure functions that return SVG as text, used by the app (player.js) and by the video files (scripts/build-videos.mjs).
 import focus from "./focus.js";
-import { FLOOR, STYLE, floor, posed } from "./rig.js";
+import { FLOOR, floor, posed } from "./rig.js";
 import scenes from "./scenes.js";
 
 export const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -100,10 +100,3 @@ export function repeats(name) {
   const v = timeline(name);
   return { ...v, whole: endless(v, null), cues: focus[name].map((_, i) => endless(v, i)) };
 }
-
-// Light, then dark: the video files use the light half only.
-const LIGHT = `.cue{fill:none;stroke-linecap:round;stroke-linejoin:round}.good{stroke:#15914a}.bad{stroke:#dc2626}.under{stroke:#f3f1ec}`
-  + `.inset{fill:#fff;stroke:#d9d6ce;stroke-width:2}text.scale{fill:#15803d}.span{fill:none;stroke:#15914a;stroke-width:2.5;stroke-linecap:round}.print{fill:#1d2128}.guide{fill:none;stroke:#15914a;stroke-width:2;stroke-dasharray:4 4}`;
-const DARK = `.good,.span,.guide{stroke:#4ade80}.bad{stroke:#f87171}.under{stroke:#2b2f35}.inset{fill:#1f2226;stroke:#434951}text.scale{fill:#4ade80}.print{fill:#eceef1}`;
-export const FIGURE_LIGHT = STYLE.split("@media")[0] + LIGHT;
-export const FIGURE_STYLE = `${STYLE}${LIGHT}@media(prefers-color-scheme:dark){${DARK}}`;

@@ -5,7 +5,8 @@ import focus from "../public/focus.js";
 import muscles, { groups } from "../public/muscles.js";
 import { combine } from "../public/store.js";
 import { repeats, stage } from "../public/figure.js";
-import { warnings } from "../public/rig.js";
+import poses from "../public/poses.js";
+import { onField, svg, warnings } from "../public/rig.js";
 import scenes from "../public/scenes.js";
 import worker from "../src/index";
 
@@ -45,12 +46,14 @@ describe("pictograms", () => {
     expect(images).toHaveLength(63);
     for (const image of images) {
       const name = image.replace(/\.svg$/, "");
-      for (const file of [`${name}.svg`, `${name}-fokus.svg`]) {
-        const res = await SELF.fetch(`https://app.test/img/${file}`);
-        expect([file, res.status, res.headers.get("content-type")]).toEqual([file, 200, "image/svg+xml"]);
-        const markers = (await res.text()).split('class="num"').length - 1;
-        expect([file, markers]).toEqual([file, file === image ? 0 : (focus as Record<string, unknown[]>)[name].length]);
-      }
+      const res = await SELF.fetch(`https://app.test/img/${image}`);
+      expect([image, res.status, res.headers.get("content-type")]).toEqual([image, 200, "image/svg+xml"]);
+      const markers = (art: string) => art.split('class="num"').length - 1;
+      expect([name, markers(await res.text())]).toEqual([name, 0]);
+      // The app draws the large figure itself, with the numbered points in the technique view.
+      const points = (focus as Record<string, unknown[]>)[name];
+      const large = svg(name, (poses as Record<string, unknown>)[name], { focus: points, colours: onField("A") });
+      expect([name, markers(large), /NaN|undefined/.test(large)]).toEqual([name, points.length, false]);
     }
   });
 });

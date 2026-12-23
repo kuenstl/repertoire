@@ -1,16 +1,16 @@
 // Plays the figure of figure.js in the technique view: the whole movement or one technique point, over and over, drawn on the phone.
-import { FIGURE_STYLE, group, out, repeats, stage, vis } from "./figure.js";
+import { group, out, repeats, stage, vis } from "./figure.js";
 import focus from "./focus.js";
-import { inset, warnings } from "./rig.js";
+import { figureStyle, inset, warnings } from "./rig.js";
 
 const FADE = 0.3;
 /**
- * host: an empty element; the figure lives in its shadow root, so that its styles stay there.
+ * host: an empty element; the figure lives in its shadow root, so that its styles stay there. colours: see onField in rig.js.
  * onChange({ label, bad, text }) is told what is on screen: the view if it is not the usual one, and the mistake or the point.
  */
-export function createPlayer(host, name, onChange) {
+export function createPlayer(host, name, colours, onChange) {
   const v = repeats(name), root = host.attachShadow({ mode: "open" });
-  root.innerHTML = `<style>${FIGURE_STYLE}:host{display:block;position:relative}.stage{display:block;width:100%;height:100%;overflow:visible}.above{position:absolute;left:.6rem;top:.6rem;width:6.6rem}.above.r{left:auto;right:.6rem}.above[hidden]{display:none}</style>`
+  root.innerHTML = `<style>${figureStyle(colours)}:host{display:block;position:relative}.stage{display:block;width:100%;height:100%;overflow:visible}.above{position:absolute;left:.6rem;top:.6rem;width:6.6rem}.above.r{left:auto;right:.6rem}.above[hidden]{display:none}</style>`
     + `<svg class="stage" viewBox="0 0 240 218"></svg><svg class="above" viewBox="6 6 92 84" hidden></svg>`;
   const svg = root.querySelector(".stage"), above = root.querySelector(".above");
   let cue = null, s = v.whole, u = 0, clock = 0, before = 0, frame = 0, art = "", from = "", blend = 1, told = "";
