@@ -134,15 +134,15 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
 
 /**
  * Front view: neck and hip centre, limbs given left / right as seen (a leg may be left out); tilt turns the shoulder line (degrees, clockwise).
- * Standing on the floor, give the legs front: 1. Both legs then share one outline, so neither cuts into the other.
+ * shrug lifts the shoulders towards the head. Standing on the floor, give the legs front: 1. Both legs then share one outline, so neither cuts into the other.
  */
-export function front({ neck, hip, head = 90, tilt = 0, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
+export function front({ neck, hip, head = 90, tilt = 0, shrug = 0, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
   const cos = Math.cos((tilt * Math.PI) / 180), sin = Math.sin((tilt * Math.PI) / 180);
   const by = (dx, dy) => [neck[0] + dx * cos - dy * sin, neck[1] + dx * sin + dy * cos];
-  const [hx, hy] = hip, left = by(-17, 4), right = by(17, 4), headAt = at(by(0, 4), head, LEN.neck);
+  const [hx, hy] = hip, left = by(-17, 4 - shrug), right = by(17, 4 - shrug), headAt = at(by(0, 4), head, LEN.neck);
   const arms = arm(armsBehind ? "far" : "ink", left, leftArm, "far ") + arm(armsBehind ? "far" : "ink", right, rightArm, "");
   Object.assign(joints, { hip, shoulder: right, "far shoulder": left, head: headAt, neck, back: [(neck[0] + hx) / 2, (neck[1] + hy) / 2] });
-  const torso = `<path class="ink round" d="M${P(by(-15, 4))}L${P(by(15, 4))}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
+  const torso = `<path class="ink round" d="M${P(by(-15, 4 - shrug))}L${P(by(15, 4 - shrug))}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
   let legs = [[-9, leftLeg && { flip: true, ...leftLeg }], [9, rightLeg]].filter(([, o]) => o).map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
   if (leftLeg?.front === 1 && rightLeg?.front === 1) legs = legs.replace('"/><path class="ink halo" d="', "");
   return `${arms}${torso}<circle class="ink" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>${legs}`;
@@ -179,6 +179,10 @@ export const rackBack = {
 /** Grip of the kettlebell at the given point; angle = direction in which the ball hangs. */
 export const kettlebell = ([x, y], angle = -90) =>
   `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-angle - 90)})"><path class="handle" d="M-8 12L-7 3Q-6 0 -3 0H3Q6 0 7 3L8 12"/><circle class="load" cx="0" cy="20" r="13"/></g>`;
+/** Resistance band through the given points. */
+export const band = (...points) => `<path class="handle" d="M${points.map(P).join("L")}"/>`;
+/** Limb of the front view that lies in front of the body: shoulder, elbow, hand. */
+export const inFront = (...points) => `<path class="safety cased" style="stroke-width:17;stroke-linejoin:round" d="M${points.map(P).join("L")}"/><path class="spine" style="stroke-width:12;stroke-linejoin:round" d="M${points.map(P).join("L")}"/>`;
 /** Weight plate. The hands grip the bar between the plates, so draw it after the figure; the hand shows through. */
 export const plate = ([x, y], r = 26) =>
   `<circle class="plate through" cx="${n(x)}" cy="${n(y)}" r="${r - 2.5}"/><circle class="load" cx="${n(x)}" cy="${n(y)}" r="5"/>`;

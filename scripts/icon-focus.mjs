@@ -7,6 +7,7 @@
 // toes (PMC10143703), pull-up grip width (PMC4916995), long-lever RKC plank (PubMed 25325773), pelvic tilt before the hip
 // flexor stretch (PMC11515218), straight vs bent knee for the calf (PMC4118219). Disputed, so worded as a safe default:
 // lumbar flexion under load (PMC13120164), breath holding, elbow angle when pressing (PMC11224528).
+// The points under "Weitere Übungen" are coaching consensus throughout.
 const feet = (width, out, what, how, corner) => ({ inset: { kind: "feet", width, out, corner }, say: [what, how] });
 const hands = (width, what, how, corner) => ({ inset: { kind: "hands", width, corner }, say: [what, how] });
 const ring = (on, dir, what, how, more) => ({ on, dir, say: [what, how], ...more });
@@ -301,5 +302,87 @@ export default {
     ring("knee", 60, "Hüfte und Knie 90°", "Die Füße stehen flach an der Wand.", { far: 36 }),
     ring("shoulder", 95, "Lang ausatmen", "Dabei sinken die Rippen.", { far: 46 }),
     ring("hand", 105, "Hand auf dem Bauch", "Einatmen hebt die Hand, die Brust bleibt ruhig.", { r: 11, far: 56 }),
+  ],
+
+  // ---------- Weitere Übungen ----------
+  "reverse-lunge": [
+    ring("far foot", 200, "Weit genug zurück", "Hinten auf dem Ballen, beide Knie beugen sich, das hintere kommt knapp über den Boden.", { far: 30 }),
+    ring("knee", 0, "Vorderes Knie stabil", "Es zeigt in Zehenrichtung und fällt nicht nach innen.", { far: 42 }),
+    line(BACK, 180, "Leicht nach vorn neigen", "Rücken lang, Bauch fest, die Hanteln hängen ruhig."),
+    ring("foot", 0, "Über den vorderen Fuß hoch", "Druck auf dem ganzen Fuß, hinten kaum abstoßen.", { far: 46 }),
+  ],
+  "seitausfallschritt": [
+    ring("foot", 0, "Weit zur Seite treten", "Der ganze Fuß steht flach, die Zehen zeigen nach vorn oder leicht nach außen.", { far: 34 }),
+    ring("knee", 0, "Knie in Zehenrichtung", "Das gebeugte Knie fällt nicht nach innen.", { far: 34 }),
+    ring("hip", 235, "Hüfte nach hinten setzen", "Rücken lang, Oberkörper leicht nach vorn, wie beim Hinsetzen.", { far: 48 }),
+    ring("far knee", 120, "Anderes Bein bleibt lang", "Nur so tief, wie es ohne Schmerz in der Leiste geht.", { far: 44 }),
+  ],
+  "beinbeuger-handtuch": [
+    line(["shoulder", "hip", "knee"], 110, "Hüfte oben halten", "Gesäß fest, Schultern, Hüfte und Knie fast auf einer Linie."),
+    ring("ankle", 0, "Langsam strecken", "3–4 s, die Fersen gleiten auf einem Handtuch (glatter Boden) oder auf Gleitern (Teppich).", { far: 42 }),
+    ring("knee", 60, "Erst nur ablassen", "Am Anfang unten die Hüfte ablegen, dann die Beine ohne Last zurückholen.", { far: 44 }),
+  ],
+  "pallof-press": [
+    ring([26, 74], 60, "Anker prüfen", "Das Band hängt fest auf Brusthöhe und ist ohne Risse. Näher am Anker ist leichter.", { r: 12, far: 44 }),
+    feet(1.2, 8, "Seitlich zum Anker stehen", "Füße gut schulterbreit, Knie weich, Gesäß fest.", "br"),
+    ring([136, 74], 60, "Gerade nach vorn drücken", "Von der Brustmitte aus, vorn 2 s halten.", { r: 11, far: 58 }),
+    ring("far shoulder", 140, "Nicht zum Band drehen", "Brust und Becken zeigen weiter nach vorn, ruhig weiteratmen.", { r: 12, far: 40 }),
+  ],
+  "squat-jump-landung": [
+    ring("foot", 0, "Leise landen", "Erst der Vorfuß, dann der ganze Fuß, Hüfte und Knie federn ab.", { far: 46 }),
+    ring("knee", 20, "Knie in Zehenrichtung", "Beim Landen nicht nach innen fallen lassen.", { far: 50 }),
+    ring("hip", 180, "Landung 2 s halten", "Erst ruhig stehen, dann aufrichten und neu ansetzen.", { far: 46 }),
+    line(BACK, 150, "Rücken lang", "Oberkörper leicht nach vorn, Bauch fest."),
+  ],
+  "band-pull-apart": [
+    hands(1.1, "Griff etwa schulterbreit", "Breiter greifen ist leichter. Das Band vorher auf Risse prüfen.", "br"),
+    ring("hand", 250, "Bis zur Brust ziehen", "Arme fast gestreckt auf Schulterhöhe, hinten 1 s halten.", { r: 11, far: 48 }),
+    ring("far shoulder", 125, "Schultern tief", "Schulterblätter zusammen, nicht zu den Ohren ziehen.", { r: 12, far: 44 }),
+    ring("back", 200, "Langsam zurück", "2–3 s, Rippen unten, kein Hohlkreuz.", { r: 15, far: 62 }),
+  ],
+  "aussenrotation-band": [
+    ring([26, 88], 60, "Leichtes Band, fester Anker", "Es hängt auf Ellbogenhöhe. Näher am Anker ist leichter.", { r: 12, far: 40 }),
+    ring("elbow", 70, "Ellbogen am Körper", "90° gebeugt, ein gefaltetes Handtuch dazwischen hilft.", { r: 11, far: 54 }),
+    ring("hand", 285, "Unterarm nach außen drehen", "Handgelenk gerade, langsam in 2–3 s zurück.", { r: 11, far: 48 }),
+    ring("hip", 200, "Rumpf bleibt ruhig", "Nicht mitdrehen, Schulter weg vom Ohr.", { far: 58 }),
+  ],
+  "tibialis-wand": [
+    ring("ankle", 215, "Abstand bestimmt die Last", "Die Füße stehen vor der Wand. Näher heran ist leichter.", { far: 40 }),
+    ring("toes", 20, "Zehen zum Schienbein", "Ganz hoch, 1 s halten und langsam ablassen, die Fersen bleiben unten.", { r: 11, far: 42 }),
+    ring("knee", 30, "Knie gestreckt", "Po und Rücken bleiben an der Wand."),
+  ],
+  "hueftabduktion-seitlage": [
+    ring("hip", 110, "Becken kippt nicht", "Hüfte liegt über Hüfte, etwa 30° Beinhöhe reichen.", { far: 52 }),
+    line(["hip", "ankle"], 125, "Bein lang, leicht hinten", "Es hebt eine Handbreit hinter dem Körper, nicht davor.", { on: "knee" }),
+    ring("ankle", 100, "Zehen nach vorn", "Oder leicht nach unten, die Ferse geht voran.", { far: 42 }),
+  ],
+  "dead-hang": [
+    ring("hand", 0, "Fester Griff", "Etwa schulterbreit, die Daumen um die Stange.", { r: 11 }),
+    ring("shoulder", 0, "Schultern leicht aktiv", "Etwas von den Ohren wegziehen, die Arme bleiben lang.", { far: 50 }),
+    ring("back", 180, "Ruhig hängen", "Bauch leicht fest, nicht schwingen, weiteratmen.", { r: 15, far: 60 }),
+    ring([152, 183], 20, "Box unter den Füßen", "Hinuntersteigen, nicht springen. Füße darauf nehmen Gewicht ab.", { r: 10, far: 42 }),
+  ],
+  "farmers-walk": [
+    ring("hand", 180, "Sicher aufheben und absetzen", "Hüfte und Knie beugen, Rücken lang.", { r: 11, far: 48 }),
+    ring("shoulder", 0, "Schultern tief", "Nicht zu den Ohren ziehen und nicht nach vorn fallen lassen.", { far: 46 }),
+    line(BACK, 180, "Groß und aufrecht", "Bauch fest, Blick nach vorn, ruhig atmen.", { on: "back" }),
+    ring("foot", 0, "Kurze, ruhige Schritte", "Der Weg ist frei, die Gewichte schwingen nicht.", { far: 42 }),
+  ],
+  "adduktoren-rockback": [
+    ring("ankle", 0, "Ein Bein zur Seite", "Gestreckt, die Sohle steht flach, das andere Knie bleibt am Boden.", { far: 34 }),
+    line(BACK, 80, "Rücken lang", "Er bleibt flach, nur die Hüfte bewegt sich."),
+    ring("hip", 120, "Hüfte nach hinten", "Bis es innen am Oberschenkel zieht, kurz halten, zurück.", { push: 180, far: 46 }),
+  ],
+  "nordic-curl": [
+    ring("ankle", 60, "Füße fest verankern", "Gepolstert, der Anker darf nicht nachgeben. Vorher testen, Matte unter die Knie.", { far: 60 }),
+    line(["knee", "hip", "neck"], 160, "Knie bis Kopf eine Linie", "Gesäß fest, die Hüfte knickt nicht ein.", { on: "back" }),
+    ring("knee", 330, "Langsam bremsen", "3–5 s, die Beinrückseite hält so lange wie möglich.", { far: 48 }),
+    ring("hand", 0, "Mit den Händen abfangen", "Unten wie im Liegestütz auffangen und zurückdrücken.", { r: 11, far: 38 }),
+  ],
+  "turkish-get-up": [
+    ring("hand", 180, "Arm senkrecht", "Handgelenk gerade, der Blick bleibt auf der Kettlebell.", { r: 11 }),
+    ring("far hand", 180, "Erst Ellbogen, dann Hand", "Über die freie Seite aufrollen, die Brust hoch.", { r: 11, far: 36 }),
+    ring("hip", 62, "Hüfte hoch, Bein durch", "Das gestreckte Bein nach hinten ziehen und das Knie absetzen.", { far: 72 }),
+    ring("foot", 0, "Aufstehen und zurück", "Aus dem Halbkniestand hoch, dann dieselben Schritte rückwärts bis zum Boden.", { far: 40 }),
   ],
 };

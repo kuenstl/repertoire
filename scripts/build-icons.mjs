@@ -1,8 +1,9 @@
 // Generates public/img/<name>.svg (pictogram) and <name>-fokus.svg (technique view) per exercise, plus the
-// captions for the technique view (public/focus.js). Poses are here, technique points in icon-focus.mjs. Run `npm run icons`.
+// captions for the technique view (public/focus.js). Poses are here (for some in video-scenes.mjs), technique points in icon-focus.mjs. Run `npm run icons`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import focus from "./icon-focus.mjs";
 import { arrow, at, bench, box, dumbbell, floor, front, kettlebell, plate, rack, side, svg, swing, tick, wall, warnings, word } from "./icon-rig.mjs";
+import { poses } from "./video-scenes.mjs";
 
 const f = floor();
 const up = (x, y1 = 130, y2 = 86) => arrow([x, y1], [x, y2]);
@@ -220,6 +221,22 @@ const icons = {
   "atmung": () => ({
     art: f + wall(188) + side({ ...lying, farLeg: { knee: [130, 149], ankle: [180, 150], foot: 90 }, nearLeg: { knee: [124, 149], ankle: [174, 152], foot: 90 }, nearArm: { hand: [109, 181], elbow: [89, 199] } }) + tick("M58 116Q70 104 82 116T106 116") + tick("M58 98Q70 86 82 98T106 98"),
   }),
+
+  // ---------- Weitere Übungen: poses shared with the videos ----------
+  "reverse-lunge": () => ({ art: f + poses.reverseLunge({ d: 1 }) + arrow([92, 76], [48, 76]) }),
+  "seitausfallschritt": () => ({ art: f + poses.sideLunge({ d: 1, e: 0 }) + arrow([72, 84], [116, 84]) }),
+  "beinbeuger-handtuch": () => ({ art: f + poses.slidingCurl({ d: 0.5, e: 0 }) + arrow([150, 124], [206, 124], true) }),
+  "pallof-press": () => ({ art: f + poses.pallofFront() + word([78, 116], "2 s") }),
+  "squat-jump-landung": () => ({ scale: 0.96, dx: -4, art: f + poses.squatJump({ d: 5, e: 0 }) + arrow([204, 84], [204, 146]) + word([204, 74], "2 s") }),
+  "band-pull-apart": () => ({ scale: 0.95, art: f + poses.pullApart({ d: 1, e: 0 }) + arrow([72, 96], [36, 96]) + arrow([168, 96], [204, 96]) }),
+  "aussenrotation-band": () => ({ scale: 0.95, art: f + poses.rotateOut({ d: 1, e: 0 }) + swing([140, 124], [172, 136], [196, 112]) }),
+  "tibialis-wand": () => ({ dx: 16, art: f + poses.toeRaise({ d: 1, e: 0 }) + swing([176, 194], [184, 172], [166, 154]) }),
+  "hueftabduktion-seitlage": () => ({ scale: 0.92, dx: 2, art: f + poses.sideLegRaise({ d: 1, e: 0 }) + up(226, 136, 92) }),
+  "dead-hang": () => ({ scale: 0.86, dy: 4, art: poses.deadHang({ d: 1, e: 0 }) }),
+  "farmers-walk": () => ({ scale: 0.95, dx: -8, art: f + poses.farmerSide({ w: 0 }) + arrow([176, 90], [226, 90]) }),
+  "adduktoren-rockback": () => ({ dx: 14, art: f + poses.rockBack({ d: 0.8, e: 0 }) + arrow([88, 108], [40, 108], true) }),
+  "nordic-curl": () => ({ art: f + poses.nordic({ d: 0.5, e: 0 }) + swing([112, 62], [168, 58], [204, 100]) }),
+  "turkish-get-up": () => ({ scale: 0.95, art: f + poses.getUp({ d: 2 }) + up(180, 130, 82) }),
 };
 
 const out = new URL("../public/img/", import.meta.url);

@@ -40,7 +40,7 @@ describe("seed", () => {
 describe("pictograms", () => {
   it("has a pictogram, a technique view and captions for every exercise", async () => {
     const images = (await env.DB.prepare("SELECT DISTINCT image FROM exercises").all<{ image: string }>()).results.map((r: { image: string }) => r.image);
-    expect(images).toHaveLength(49);
+    expect(images).toHaveLength(63);
     for (const image of images) {
       const name = image.replace(/\.svg$/, "");
       for (const file of [`${name}.svg`, `${name}-fokus.svg`]) {
@@ -98,7 +98,7 @@ describe("technique videos", () => {
 describe("exercise list", () => {
   it("returns every exercise, and each belongs to a muscle group", async () => {
     const { status, data } = await api("GET", "/api/exercises");
-    expect([status, data.length]).toEqual([200, 49]);
+    expect([status, data.length]).toEqual([200, 63]);
     expect(Object.keys(data[0]).sort()).toEqual(["id", "image", "name", "step_kg"]);
     expect(data.map((e: { image: string }) => e.image.replace(/\.svg$/, "")).sort()).toEqual(Object.keys(muscles).sort());
     for (const [name, [group, trains]] of Object.entries(muscles as unknown as Record<string, [string, string]>)) expect([name, group in groups, trains.length > 3]).toEqual([name, true, true]);
