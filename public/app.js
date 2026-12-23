@@ -529,7 +529,7 @@ function viewPlan() {
       ${phaseLine(p, cut)}</header>
     ${unitSeg("plan-unit", unit, running, "stay")}
     <h2 class="unit-title" id="unit">${esc(state.units.find((u) => u.id === unit).name)} <span class="muted">${unit === "C_home" ? "statt Einheit C" : UNIT_DAY[unit]}</span></h2>
-    ${items.length ? `<p class="muted small">${unit === "C_home" ? "Nur mit Körpergewicht. " : ""}Antippen: worauf achten, Reserve, Pause.</p>
+    ${items.length ? `<p class="muted small">${unit === "C_home" ? "Nur mit Körpergewicht. " : ""}Antippen: Bewegung, worauf achten, Reserve, Pause.</p>
     ${checklist("warmup", { ...at, items })}
     <ul class="list">${items.map((it) => itemRow(it, it.sets_today)).join("")}</ul>
     ${short ? `<p class="muted small">${short}</p>` : ""}
