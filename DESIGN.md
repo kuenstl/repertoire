@@ -272,13 +272,13 @@ Hints are plain text, with the key words in bold. "Rückgängig" is a line of te
 Label above in Muted, 1.5px Edge border, 700 text, at least 48px high.
 
 ### Technique view
-The figure moves on the field and stays in view while the points below it scroll. The shown point takes the unit colour. Points on the figure are white with a dark edge; mistakes are red with a white edge, so both are visible on the body and on every field.
+The figure moves on the field and stays in view while the points below it scroll. The shown point takes the unit colour. Points on the figure are white with a dark edge; mistakes are red with a white edge, so both are visible on the body and on every field. Circles lie behind the figure (`ringPath`) and are wide enough to show around the part; they never cover it. Where a plate or the trunk would hide one, give the point a larger `r`. The title row, the figure (`--figure`) and the caption stay low, because they take room from the points.
 
 ### Figures (signature)
 All are drawn by `public/rig.js` from one body with fixed limb lengths; pictogram and moving figure share it.
 - **Body:** solid On-Field Ink. A thin edge in the ground colour (`halo`) separates limbs that cross.
 - **Load:** plates, dumbbells and kettlebells are solid white with a dark edge. Benches, boxes, floors and stands are darker tints of the field, so that they stay in the background.
-- **Plates:** behind the body in the squat and hip thrust (`disc`), so that head and hands stay visible; in front in the deadlift and Romanian deadlift, where the plate hangs from the hands (drawn after `side()`).
+- **Plates:** behind the body in the squat and hip thrust (`disc`), so that the head stays visible. The hands hold the bar inside the plate, so it hides them; in the squat only the elbow shows, 45° down and back; in front in the deadlift and Romanian deadlift, where the plate hangs from the hands (drawn after `side()`).
 - **Far limbs:** a tint, 42 % ink on the field. One that almost coincides with the near limb is left out (`COVERED`); a moving figure decides this once for the whole scene, so that no limb blinks. A far leg that carries the weight is solid ink (`work: true`).
 
 Colours are passed in with `onField(unit)`; list figures use `PAPER` and `NIGHT`. After a change in the drawing kit, compare all figures, on all fields and on dark paper.

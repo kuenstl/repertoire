@@ -1,7 +1,7 @@
 // One frame of the moving figure: a pose from scenes.js with the markers of the technique point from focus.js.
 // Pure functions that return SVG as text, used by the app (player.js) and by the video files (scripts/build-videos.mjs).
 import focus from "./focus.js";
-import { COVERED, FLOOR, floor, posed } from "./rig.js";
+import { COVERED, FLOOR, floor, posed, ringPath } from "./rig.js";
 import scenes from "./scenes.js";
 
 export const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -43,7 +43,9 @@ function arrowPath([x, y], angle, length) {
   const c = Math.cos((angle * Math.PI) / 180), s = -Math.sin((angle * Math.PI) / 180), p = (a, b) => `${n(x + a * c - b * s)} ${n(y + a * s + b * c)}`;
   return `M${p(0, 0)}L${p(length, 0)}M${p(length - 7, -7)}L${p(length, 0)}L${p(length - 7, 7)}`;
 }
-function marker(m, j, colour, t, beside) {
+/** behind: only what lies behind the figure, the circles; otherwise only what lies on top of it. */
+function marker(m, j, colour, t, beside, behind) {
+  if (behind && (m.line || m.arrow || m.arc)) return "";
   if (m.line) {
     let pts = m.line.map((k) => (Array.isArray(k) ? k : j[k]));
     if (["neck", "head"].includes(m.line[0])) pts.reverse();
@@ -62,24 +64,28 @@ function marker(m, j, colour, t, beside) {
     return strokes(`M${n(x + r * Math.cos(body))} ${n(y + r)}A${r} ${r} 0 0 ${m.side > 0 ? 0 : 1} ${n(x + r * Math.cos(a))} ${n(y + r * Math.sin(a))}`, colour, 4.5);
   }
   const at = Array.isArray(m.on) ? m.on : j[m.on], r = m.r ?? 13;
-  const ring = `M${n(at[0] - r)} ${n(at[1])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-  return strokes(ring, colour, 4.5) + (m.push === undefined ? "" : strokes(arrowPath([at[0] + (r + 7) * Math.cos((m.push * Math.PI) / 180), at[1]], m.push, 20 + 4 * Math.sin(t * 5)), colour));
+  if (behind) return strokes(ringPath(at, m.r), colour, 4.5);
+  return (m.push === undefined ? "" : strokes(arrowPath([at[0] + (r + 13) * Math.cos((m.push * Math.PI) / 180), at[1]], m.push, 20 + 4 * Math.sin(t * 5)), colour));
 }
 
 /** Figure, ground and markers of scene s of the timeline v, u seconds into it. clock: seconds that go on when a scene is repeated, for the steps of a walk. */
 export function stage(v, s, u, clock) {
   const { scale = 1, dx = 0 } = v, p = { d: track(s.d, u), e: track(s.e, u), w: (v.walks ?? 0) * clock, err: s.err };
   const { art, joints } = posed(`${v.name} ${n(clock)} s`, () => s.view(p), s.hide);
-  let marks = "";
+  let marks = "", under = "";
   const m = focus[v.name][s.cue];
   if (m) {
-    const show = (o, bad) => o > 0.002 && !(m.inset && !s.mark) && (marks += (s.mark ? s.mark(joints, p, bad) : [m]).map((x) => group(o * (x.o ?? 1), marker(x, joints, bad ? "bad" : "good", u, s.beside ?? 19))).join(""));
+    const show = (o, bad) => {
+      if (o <= 0.002 || (m.inset && !s.mark)) return;
+      const all = s.mark ? s.mark(joints, p, bad) : [m], draw = (behind) => all.map((x) => group(o * (x.o ?? 1), marker(x, joints, bad ? "bad" : "good", u, s.beside ?? 19, behind))).join("");
+      under += draw(true); marks += draw(false);
+    };
     if (s.wrong) show(vis(u, s.wrong[0], s.wrong[1]), true);
     show(s.stay ? 1 : vis(u, s.wrong ? s.wrong[1] + 0.2 : 0.2, s.dur), false);
   }
   const ground = s.noFloor ? "" : v.walks && s.view === v.view // the ground passes by under a walking figure
     ? Array.from({ length: 6 }, (_, i) => `<path class="line" d="M${n(((((i * 60 - clock * v.walks * 83 * scale) % 360) + 360) % 360) - 60)} ${FLOOR + 9}h14"/>`).join("") : "";
-  return `${s.noFloor ? "" : floor(-120, 360)}${ground}<g transform="translate(${n(120 - 120 * scale + dx)} ${n(FLOOR - FLOOR * scale)}) scale(${scale})">${art}${marks}</g>`;
+  return `${s.noFloor ? "" : floor(-120, 360)}${ground}<g transform="translate(${n(120 - 120 * scale + dx)} ${n(FLOOR - FLOOR * scale)}) scale(${scale})">${under}${art}${marks}</g>`;
 }
 
 // ---------- endless scenes for the app ----------

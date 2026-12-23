@@ -32,16 +32,16 @@ const mistake = (s, grow, stay, fix) => [[0, 0], [s, 0], [s + grow, 1], [s + gro
 
 // ---------- poses: Einheit A ----------
 const gobletSide = ({ d, e }) => {
-  const ankle = [118, 198], knee = at(ankle, mix(86, 69, d), 44), hip = at(knee, mix(97, 181, d) + 9 * e, 46), torso = mix(87, 69, d) - 17 * e;
-  const shoulder = at(hip, torso, 60), grip = plus(shoulder, 27, 5), head = mix(88, 76, d) - 32 * e;
+  const ankle = [118, 198], knee = at(ankle, mix(86, 64, d), 44), hip = at(knee, mix(97, 201, d) + 7 * e, 46), torso = mix(87, 70, d) - 17 * e; // bottom: hip below the knee
+  const shoulder = at(hip, torso, 60), grip = plus(shoulder, 27, mix(5, 1, d)), head = mix(88, 76, d) - 32 * e;
   return side({ hip, torso, head, curve: 32 * e, farLeg: { ankle: [126, 198], knee: plus(knee, 8, 0) }, nearLeg: { ankle, knee },
     farArm: { hand: plus(grip, 1, 5) }, nearArm: { hand: plus(grip, -4, 7) }, between: kettlebell(grip) });
 };
 const gobletFront = ({ e }) => {
-  const w = mix(33, 15, e), y = mix(157, 160, e), arms = [-1, 1].map((s) => `M${120 + s * 17} 106L${120 + s * 29} 132L${120 + s * 9} 123`).join("");
-  return front({ neck: [120, 101], hip: [120, 160], leftArm: { hand: [113, 122], elbow: [93, 131] }, rightArm: { hand: [127, 122], elbow: [147, 131] },
+  const w = mix(33, 15, e), y = mix(157, 160, e), arms = [-1, 1].map((s) => `M${120 + s * 17} 115L${120 + s * 29} 141L${120 + s * 9} 132`).join("");
+  return front({ neck: [120, 110], hip: [120, 169], leftArm: { hand: [113, 131], elbow: [93, 140] }, rightArm: { hand: [127, 131], elbow: [147, 140] },
     leftLeg: { ankle: [94, 198], knee: [120 - w, y], front: 1 }, rightLeg: { ankle: [146, 198], knee: [120 + w, y], front: 1 } })
-    + kettlebell([120, 116]) // the arms again, in front of the kettlebell
+    + kettlebell([120, 125]) // the arms again, in front of the kettlebell
     + `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${arms}" stroke="var(--f-ground)" stroke-width="17"/><path d="${arms}" stroke="var(--f-ink)" stroke-width="12"/></g>`;
 };
 /** The dumbbells travel in a vertical line over the middle of the feet. err "far": they drift away from the legs. */
@@ -52,7 +52,7 @@ const rdl = (barbell, beside = "") => ({ d, e, err }) => {
     farArm: barbell ? undefined : straight(plus(hand, 5, 0)), nearArm: straight(hand) }) + beside + (barbell ? plate(plus(hand, 0, 2)) : dumbbell(load));
 };
 const splitSquat = ({ d }) => {
-  const hip = mixP([112, 114], [103, 146], d), torso = mix(86, 77, d), hand = plus(at(hip, torso, 60), -1, 63.5);
+  const hip = mixP([110, 114], [98, 148], d), torso = mix(80, 66, d), hand = plus(at(hip, torso, 60), -1, 63.5);
   return bench(16, 72, 160) + side({ hip, torso, farLeg: { ankle: [70, 153], bend: "d", foot: 200 }, nearLeg: { ankle: [140, 198] },
     farArm: straight(plus(hand, 9, -2)), nearArm: straight(hand) }) + dumbbell(plus(hand, 0, 4));
 };
@@ -141,7 +141,7 @@ const hipThrust = ({ d, e, err }) => {
   const shoulder = [68, 140], arch = err === "arch" ? e : 0, feet = err === "feet" ? 24 * e : 0, a = mix(-37, -7.5, d) + 9 * arch;
   const hip = at(shoulder, a, 60), bar = plus(hip, 0, -26);
   return wall(2, 90) + bench(14, 82, 152) + side({ hip, torso: 180 + a, head: mix(136, 160, d) + 12 * arch, curve: 24 * arch, farLeg: { ankle: [176 + feet, 198], bend: "u" }, nearLeg: { ankle: [170 + feet, 198], bend: "u" },
-    nearArm: { hand: plus(bar, -2, 3), bend: "d" }, disc: plate(bar, 25) });
+    nearArm: { hand: plus(bar, -2, 3), bend: "d", inside: true }, disc: plate(bar, 25) });
 };
 const seatedCalf = ({ d, e }) => {
   const near = onToes([130.5, 187], mix(14, -45, d)), hip = [78, 142], knee = joint(hip, near.ankle, 46, 44, "u"), weight = plus(knee, mix(-18, 3, e), mix(-15, -14, e));
@@ -247,22 +247,22 @@ const stand = rack();
 /** In the squat stand; bar on the upper back, in a vertical line over mid-foot. */
 const backSquat = ({ d, e }) => {
   const torso = mix(80, 53, d) - 8 * e, rad = (torso * Math.PI) / 180, x = 125 - (64.8 * Math.cos(rad) - 11.9 * Math.sin(rad)), hip = [x, mix(110.5, 161, d)], shoulder = at(hip, torso, 60);
-  const bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(at(shoulder, torso, -28), torso + 90, 4);
+  const bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(bar, 225, 31);
   return stand.behind
-    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true }, disc: plate(bar, 28) }) + stand.front;
+    + side({ hip, torso, head: mix(84, 66, d) - 26 * e, curve: 30 * e, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow, forearm: true }, disc: plate(bar) }) + stand.front;
 };
 /** Taking the bar out of the cups: 0 under the bar, 1 lifted, 2–5 three small steps back and feet together. */
 const walkOut = ({ d }) => {
   const [hip, near, far, low] = keyed([[63, 63, 63, 4], [63, 63, 63, 0], [53, 42, 63, 0], [32, 42, 21, 0], [11, 0, 21, 0], [0, 0, 0, 0]], d), step = d > 1 ? 6 * Math.sin(Math.PI * (d % 1)) : 0, k = Math.floor(d), torso = 80;
-  const at0 = [125.4 + hip, 110.5 + low], shoulder = at(at0, torso, 60), bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(at(shoulder, torso, -28), torso + 90, 4);
-  return stand.behind + side({ hip: at0, torso, head: 84, farLeg: { ankle: [124 + far, 198 - (k === 2 || k === 4 ? step : 0)] }, nearLeg: { ankle: [118 + near, 198 - (k === 1 || k === 3 ? step : 0)] }, nearArm: { hand: bar, elbow, forearm: true }, disc: plate(bar, 28) })
+  const at0 = [125.4 + hip, 110.5 + low], shoulder = at(at0, torso, 60), bar = at(at(shoulder, torso, 4.8), torso + 90, 11.9), elbow = at(bar, 225, 31);
+  return stand.behind + side({ hip: at0, torso, head: 84, farLeg: { ankle: [124 + far, 198 - (k === 2 || k === 4 ? step : 0)] }, nearLeg: { ankle: [118 + near, 198 - (k === 1 || k === 3 ? step : 0)] }, nearArm: { hand: bar, elbow, forearm: true }, disc: plate(bar) })
     + stand.front;
 };
 /** From the front or from behind, d = 1 at the bottom, where the bar almost reaches the safety arms. e: the knees fall in. */
 const squatFacing = (rear) => ({ d, e }) => {
   const w = mix(mix(17, 33, d), 15, e), y = mix(mix(154, 157, d), 160, e), bar = mix(52, 102, d), disc = (x) => `<rect class="load" x="${x}" y="${bar - 30}" width="11" height="60" rx="4"/>`;
   const barbell = `<path d="M20 ${bar}H220" stroke="var(--f-ink)" stroke-width="5" stroke-linecap="round"/>` + disc(26) + disc(203);
-  const lifter = front({ neck: [120, bar - 1], hip: [120, mix(110, 160, d)], leftArm: { hand: [76, bar], elbow: [85, bar + 29] }, rightArm: { hand: [164, bar], elbow: [155, bar + 29] },
+  const lifter = front({ neck: [120, bar - 1], hip: [120, mix(110, 160, d)], leftArm: { hand: [76, bar], elbow: [85, bar + 22] }, rightArm: { hand: [164, bar], elbow: [155, bar + 22] },
       leftLeg: { ankle: [94, 198], knee: [120 - w, y], front: 1 }, rightLeg: { ankle: [146, 198], knee: [120 + w, y], front: 1 } });
   return rear ? rackBack.stands + lifter + rackBack.arms + barbell : barbell + lifter + rackFront;
 };
@@ -551,7 +551,7 @@ const getUpStart = ({ d }) => {
   return side({ hip: [122, 194], torso: 180, farArm: { hand: far, elbow: [farElbow[0], Math.min(199, farElbow[1])], turned: true }, farLeg: { ankle: [210, 197], bend: "none", foot: 78 }, nearLeg: { ankle: [160, 198], bend: "u" }, nearArm: { hand, elbow, turned: true } }) + kettlebell(plus(hand, 1, 0), 90);
 };
 /** Shared with the pictograms (build-icons.mjs). */
-export const poses = { reverseLunge, sideLunge, slidingCurl, pallofFront, squatJump, pullApart, rotateOut, toeRaise, sideLegRaise, deadHang, farmerSide, rockBack, nordic, getUp };
+export const poses = { gobletSide, splitSquat, reverseLunge, sideLunge, slidingCurl, pallofFront, squatJump, pullApart, rotateOut, toeRaise, sideLegRaise, deadHang, farmerSide, rockBack, nordic, getUp };
 
 // ---------- scenes ----------
 // view: a pose above, with a label if it is not the main view; cues: one scene per technique point, in the order of the app;
@@ -851,7 +851,7 @@ export default {
     title: "Rumänisches Kreuzheben", lead: "Mit der Langhantel: Hüfte nach hinten, die Stange gleitet an den Beinen entlang.", view: rdl(true),
     intro: { dur: 3.6, d: reps(rep(0.4, 1.4, 0.2, 1.1)) },
     cues: [
-      { dur: 4.6, view: unrack, d: [[0, 0], [1.2, 0], [2.6, 1], [4.6, 1]], mark: () => [{ on: "hand" }] },
+      { dur: 4.6, view: unrack, d: [[0, 0], [1.2, 0], [2.6, 1], [4.6, 1]], mark: () => [{ on: "hand", r: 25 }] },
       { dur: 4.2, d: [[0, 0], [0.4, 0], [2.2, 1], [2.9, 1], [3.9, 0]] },
       { dur: 6, d: [[0, 0], [0.2, 0], [1.6, 1]], e: mistake(0.3, 1.2, 1.3, 0.9), wrong: [0.5, 2.8, roundBack] },
       { dur: 6, err: "far", e: mistake(0.3, 0.8, 1.3, 0.8), wrong: [0.5, 2.5, "Die Stange hängt weit vor den Beinen."], d: [[0, 1], [3.6, 1], [5, 0]] },
@@ -1048,7 +1048,8 @@ export default {
     title: "90/90-Hüftwechsel", lead: "Im Sitzen beide Knie langsam von Seite zu Seite kippen.", view: hipSwitch,
     intro: { dur: 4.2, d: [[0, 0], [0.4, 0], [1.9, 1], [2.3, 1], [3.9, 0]] },
     cues: [
-      { dur: 5.8, e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Der Oberkörper sackt ein."] },
+      { dur: 5.8, e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Der Oberkörper sackt ein."], // the trunk would hide a ring
+        mark: (j, p, bad) => [{ arrow: plus(j.head, 0, bad ? -44 : -21), angle: bad ? 270 : 90 }] },
       { dur: 5.6, d: [[0, 0], [0.3, 0], [1.7, 1], [2.1, 1], [4.9, -1]], mark: both("far knee", "knee") },
       { dur: 4.4, d: [[0, -1], [0.4, -1], [2, 0]], mark: both("far foot", "foot", { r: 11 }) },
     ],

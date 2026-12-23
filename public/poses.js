@@ -28,13 +28,10 @@ const calf = (dumb) => ({
 /** name -> (technique: boolean) => { art, scale, dx, dy } */
 export default {
   // ---------- Beine & Hüfte ----------
-  "goblet-squat": () => {
-    const hip = [86, 160];
-    return { art: f + side({ hip, torso: 68, farLeg: { ankle: [128, 198] }, nearLeg: { ankle: [120, 198] }, farArm: { hand: [137, 114] }, nearArm: { hand: [132, 116] }, between: kettlebell([136, 108]) }) + up(196) };
-  },
+  "goblet-squat": () => ({ art: f + poses.gobletSide({ d: 1, e: 0 }) + up(196) }),
   "lh-kniebeuge": (technique) => {
     const bar = [125, 102];
-    const lifter = side({ hip: [95.5, 161], torso: 53, head: 66, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow: [111, 133], forearm: true }, disc: plate(bar, 30) });
+    const lifter = side({ hip: [95.5, 161], torso: 53, head: 66, bar, farLeg: { ankle: [124, 198] }, nearLeg: { ankle: [118, 198] }, nearArm: { hand: bar, elbow: at(bar, 225, 31), forearm: true }, disc: plate(bar) });
     if (!technique) return { art: f + lifter + up(196) };
     // The rack appears only here, where a caption explains it: uprights and the two safety arms just under the barbell.
     return { scale: 0.85, dx: -44, art: floor(44, 294) + rack().behind + lifter + rack().front };
@@ -56,8 +53,7 @@ export default {
     art: f + side({ hip: [94, 117], torso: 6, farLeg: { ankle: [118, 198], work: true }, farArm: straight([142, 172]), nearLeg: { ankle: [6, 113], bend: "none", foot: -90 }, nearArm: straight([156, 173]) }) + swing([42, 172], [30, 156], [28, 134]),
   }),
   "bulgarian-split-squat": () => ({
-    art: f + bench(16, 72, 160) + side({ hip: [104, 146], torso: 84, farLeg: { ankle: [70, 153], bend: "d", foot: 200 }, nearLeg: { ankle: [140, 198] }, farArm: { hand: [118, 149] }, nearArm: straight([108, 150]) })
-      + dumbbell([108, 154]) + down(192),
+    art: f + poses.splitSquat({ d: 1 }) + down(192),
   }),
   "step-up": () => ({
     scale: 0.94, dx: -4,
@@ -65,7 +61,7 @@ export default {
       + dumbbell([112, 120]) + up(212, 116, 66),
   }),
   "hip-thrust": () => ({
-    art: wall(2, 90) + f + bench(14, 82, 152) + side({ hip: [128, 142], torso: 178, head: 160, farLeg: { ankle: [176, 198], bend: "u" }, nearLeg: { ankle: [168, 198], bend: "u" }, nearArm: { hand: [126, 119], bend: "d" }, disc: plate([128, 116], 25) }) + up(204, 132, 88),
+    art: wall(2, 90) + f + bench(14, 82, 152) + side({ hip: [128, 142], torso: 178, head: 160, farLeg: { ankle: [176, 198], bend: "u" }, nearLeg: { ankle: [168, 198], bend: "u" }, nearArm: { hand: [126, 119], bend: "d", inside: true }, disc: plate([128, 116], 25) }) + up(204, 132, 88),
   }),
   "glute-bridge": () => ({
     art: f + side({ hip: [116, 166], torso: 208, head: 180, farLeg: { ankle: [168, 198], bend: "u" }, nearLeg: { ankle: [160, 198], bend: "u" }, nearArm: straight([126, 201]) }) + up(112, 138, 92),
