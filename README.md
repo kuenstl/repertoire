@@ -10,18 +10,21 @@ static assets. No framework, no frontend build.
 - **Heute** – current week and phase, the four units with their first loaded exercise, the suggested one marked "dran"
   (Di → A, Do → B, So → C), how many of the week's three are done, deload hints (weeks 4, 8, 12). **Einheit … starten** stays at
   the bottom of the screen; a unit started by mistake can be swapped until something is logged. **Woche ändern** saves only with
-  "übernehmen". Past units open with everything that was logged; the latest one can be reopened.
+  "übernehmen". Past units open with everything that was logged; the latest one can be reopened. There is no tab bar: **Nachschlagen**,
+  below the exercises, leads to the plan and to all exercises, and a bar at the bottom of those pages leads back.
 - **Training** – one exercise at a time: pictogram, cue, sets × reps, RIR, rest, target and what was done last time.
   The weight (± steps, preset to the last one) and **Erledigt** stay at the bottom of the screen. Optional: tap a set when it is
   done (again for one rep less), which also starts the rest clock; RIR; **Überspringen**. The first main exercise shows its
-  warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone, unsaved input survives
-  switching tabs and closing the app, and everything works without a connection.
+  warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone; unsaved input and the exercise on screen
+  survive looking something up and closing the app, and everything works without a connection. **Übersicht** lists the exercises of
+  the unit and has the cool-down, "Wann steigern?", **Nachschlagen** and the past units. The rest clock stays visible there and on
+  the pages opened from it.
 - **Worauf achten** – technique view per exercise (button in the training, or tap an exercise in the lists):
   the critical body parts marked and numbered, stance / grip width seen from above, short captions,
   then a common mistake with its fix, an easier variant and when to stop.
   Every exercise also has a short silent video there (**Kurzvideo ansehen**), generated from the same figures: the movement,
   each point in turn, and typical mistakes followed by the correct form. It is loaded only when tapped.
-- **Plan** – one unit at a time, opening on the next one: phases with their weeks and deload, done units ticked, warm-up, targets
+- **Plan** – one unit at a time, opening on the running or the next one: phases with their weeks and deload, done units ticked, warm-up, targets
   and (in the current phase) last weights. Tapping an exercise shows what the card says about it (cue, note, reserve, rest) above the
   technique view, and "Vorige" / "Nächste" lead through the unit.
 - **Übungen** – all exercises by muscle group, with what they train, a one-sentence summary, explanation and video.

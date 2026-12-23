@@ -44,7 +44,8 @@ From the repository, not discussed in the interview:
 
 ## Capabilities and Constraints
 
-- Views: Heute (with the running training), Plan, Übungen, and the technique view that opens from any pictogram.
+- Views: Heute (with the running training) is the app. Plan and Übungen are pages to look something up, opened from Heute or from a
+  training's Übersicht; they are not permanent navigation. The technique view opens from any pictogram.
 - The app works without a connection once it has been opened online: plan, technique and the whole training. Entries
   wait on the phone and are sent later; a line at the top says so.
 - Videos load only when tapped. Offline, only those that have been watched before are there.
