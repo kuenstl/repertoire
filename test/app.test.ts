@@ -158,6 +158,35 @@ describe("training flow", () => {
     expect((await api("GET", "/api/state")).data.active_session).toBeNull();
   });
 
+  it("shows the reduced sets in the plan of the current phase only", async () => {
+    await api("POST", "/api/week", { week: 8 });
+    const items = (await api("GET", "/api/plan")).data.items;
+    const deadlift = (phase: number) => items.find((i: any) => i.phase === phase && i.exercise_id === "lh-kreuzheben");
+    expect(deadlift(2)).toMatchObject({ sets: 4, sets_today: 3 });
+    expect(deadlift(3)).not.toHaveProperty("sets_today");
+  });
+
+  it("shows what was done last time and reopens only the latest session", async () => {
+    await api("POST", "/api/week", { week: 6 });
+    const start = async () => (await api("POST", "/api/sessions", { unit: "C" })).data;
+    const bench = (s: any) => s.items.find((i: any) => i.exercise_id === "bankdruecken");
+    const a = await start();
+    expect(bench(a).last).toBeNull();
+    const logged = (await api("POST", `/api/sessions/${a.id}/log`, { plan_item_id: bench(a).id, status: "done", weight_kg: 16, reps: "8,8,7", rir: "2" })).data;
+    expect(bench(logged).last).toBeNull(); // today is not "last time"
+    await api("POST", `/api/sessions/${a.id}/finish`);
+
+    const b = await start();
+    expect(bench(b).last).toEqual({ date: a.date, weight_kg: 16, reps: "8,8,7", rir: "2" });
+    expect((await api("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(409); // b is active
+    await api("POST", `/api/sessions/${b.id}/finish`);
+    expect((await api("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(409); // not the latest
+    expect((await api("POST", `/api/sessions/${b.id}/reopen`)).data).toMatchObject({ id: b.id, status: "active", finished_at: null });
+    expect((await api("GET", "/api/state")).data.active_session.id).toBe(b.id);
+    expect((await api("POST", "/api/sessions/999999/reopen")).status).toBe(404);
+    for (const s of [a, b]) await api("DELETE", `/api/sessions/${s.id}`);
+  });
+
   it("rejects bad input", async () => {
     expect((await api("POST", "/api/week", { week: 13 })).status).toBe(400);
     expect((await api("POST", "/api/sessions", { unit: "Z" })).status).toBe(400);
@@ -414,6 +443,7 @@ describe("users", () => {
       expect((await who("GET", `/api/sessions/${a.id}`)).status).toBe(404);
       expect((await who("POST", `/api/sessions/${a.id}/log`, { plan_item_id: a.items[0].id, status: "open" })).status).toBe(404);
       expect((await who("POST", `/api/sessions/${a.id}/finish`)).status).toBe(404);
+      expect((await who("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(404);
       await who("DELETE", `/api/sessions/${a.id}`);
       if (own) expect((await who("POST", `/api/sessions/${own.id}/log`, { plan_item_id: a.items[0].id, status: "done" })).status).toBe(400);
     }

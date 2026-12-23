@@ -13,9 +13,10 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main id="app" aria-live="polite"><p class="muted pad">Lädt …</p></main>
+  <main id="app"><p class="muted pad">Lädt …</p></main>
+  <p id="status" class="sr-only" role="status"></p>
   <nav class="tabs" aria-label="Ansicht">
-    <button data-tab="today" class="on">Heute</button>
+    <button data-tab="today" class="on" aria-current="page">Heute</button>
     <button data-tab="plan">Plan</button>
     <button data-tab="exercises">Übungen</button>
   </nav>
