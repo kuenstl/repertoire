@@ -102,6 +102,7 @@ async function call(method, path, body) {
   const res = await fetch(path, { method, redirect: "manual", headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
   // An expired Access login answers with a redirect to its login page, which only a full page load can follow.
   if (res.status === 401 || res.type === "opaqueredirect") throw Object.assign(new Error("Nicht angemeldet"), { status: 401 });
+  if (res.status >= 500) throw Object.assign(new Error("Server"), { status: res.status });
   const data = await res.json(); // anything but JSON is not our server's answer
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status });
   return data;
@@ -153,7 +154,7 @@ async function pushAndPull() {
     do { await push(refused); await pull(); } while (waiting());
     return { problem: null, refused };
   } catch (e) {
-    return { problem: e.status === 401 ? "login" : "offline", refused };
+    return { problem: e.status === 401 ? "login" : e.status >= 500 ? "server" : "offline", refused };
   }
 }
 let running = null;

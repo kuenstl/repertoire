@@ -9,7 +9,7 @@ const $app = document.getElementById("app"), $status = document.getElementById("
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
-const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonntag, zuhause" };
+const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonntag" }, UNIT_DUE = { A: 1, B: 3, C: 6, C_home: 6 }; // days after Monday
 const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
@@ -17,7 +17,9 @@ const ui = { tab: "today", unit: null, index: null, planPhase: null, group: null
   open: new Set(), // what the user has unfolded: survives a re-render
   undo: null, // the last entry and how to take it back
   finished: null, past: null, // a session shown after finishing it, or picked from the list
-  asked: null, // the past session being fetched
+  week: null, // the plan week picked in "Woche ändern", null while that is closed
+  back: null, // where Heute was left for a past session: { y, id }
+  asked: null, // the past session being fetched: { id }
   toHeading: false };
 const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 let state = null, plan = null, exercises = null, finished = {};
@@ -48,7 +50,7 @@ function save(fn) {
   render();
 }
 
-let retry = 0, problem = null; // "offline" or "login" while the server can't be reached
+let retry = 0, problem = null; // "offline", "server" (it answers with a fault) or "login" while nothing can be sent
 async function syncNow() {
   clearTimeout(retry);
   const result = await sync();
@@ -59,7 +61,7 @@ async function syncNow() {
   if (result.refused.length) showError();
   if (!state) render();
   clearTimeout(retry);
-  if (problem === "offline") retry = setTimeout(() => { if (document.visibilityState === "visible") syncNow(); }, 15_000);
+  if (problem === "offline" || problem === "server") retry = setTimeout(() => { if (document.visibilityState === "visible") syncNow(); }, 15_000);
 }
 const typing = () => $app.contains(document.activeElement) && document.activeElement.matches("input");
 /** Show what is known by now, unless somebody is typing. */
@@ -73,7 +75,7 @@ function refresh() {
 /** One line at the top while the server can't be reached. */
 function renderNet() {
   const n = waiting(), kept = n ? `${n === 1 ? "1 Eintrag ist" : `${n} Einträge sind`} auf dem Handy gespeichert.` : "";
-  const html = !problem || !state ? "" : problem === "login" ? `Anmeldung abgelaufen. ${kept} <a href="/?login">Neu anmelden</a>` : `Offline. ${kept || "Trainieren geht trotzdem."}`;
+  const html = !problem || !state ? "" : problem === "login" ? `Anmeldung abgelaufen. ${kept} <a href="/?login">Neu anmelden</a>` : `${problem === "server" ? "Der Server antwortet gerade nicht." : "Offline."} ${kept || "Trainieren geht trotzdem."}`;
   $net.hidden = !html;
   if ($net.dataset.html !== html) $net.innerHTML = $net.dataset.html = html; // read out only when it changes
 }
@@ -81,9 +83,11 @@ const errorHtml = () => {
   if (!ui.error) return "";
   return `<div class="error" id="error" role="alert"><span>${esc(ui.error.text)}</span>${ui.error.retry ? `<button type="button" data-retry>Nochmal versuchen</button>` : ""}</div>`;
 };
-/** Every view has a place for errors next to its main button; without a re-render the keyboard and the cursor stay. */
+/** Every view has a place for errors next to its main button; a past session has its own. Without a re-render the keyboard and the cursor stay. */
 function showError() {
-  let slot = $app.querySelector("[data-error]");
+  const row = ui.error.past && $app.querySelector(`[data-past="${ui.error.past}"]`)?.closest("li");
+  if (row && !row.nextElementSibling?.matches("[data-error]")) row.insertAdjacentHTML("afterend", '<li data-error="past"></li>');
+  let slot = row ? row.nextElementSibling : $app.querySelector('[data-error=""]');
   if (!slot) { $app.insertAdjacentHTML("afterbegin", "<div data-error></div>"); slot = $app.firstElementChild; }
   slot.innerHTML = errorHtml();
   slot.scrollIntoView({ block: "nearest" });
@@ -105,7 +109,7 @@ function clearError() {
 const say = (text) => { $status.textContent = text; };
 
 function apply(data) {
-  if (state && state.today !== data.state.today) { ui.unit = null; ui.finished = null; } // new day, new suggestion
+  if (state && state.today !== data.state.today) { ui.unit = ui.week = ui.finished = null; } // new day, new suggestion
   ({ state, plan, exercises, finished } = data);
   const session = state.active_session?.id ?? null;
   if (realId(ui.session) !== session) { ui.index = null; ui.undo = null; }
@@ -138,10 +142,18 @@ const ABBR = { LH: "Langhantel", KH: "Kurzhantel", KB: "Kettlebell", BWS: "Brust
 const abbr = (text) => Object.entries(ABBR).filter(([a]) => new RegExp(`(^|[^A-Za-zÄÖÜäöü])${a}(?![A-Za-zÄÖÜäöü])`).test(text)).map(([a, full]) => `${a} = ${full}`).join(", ");
 const unitShort = (unit) => esc(unit.replace("_home", " zuhause"));
 
+/** List row that opens the technique view as a whole, if the exercise has one. */
+const techRow = (it, inner) => (points(it) ? `<li><button type="button" class="rowbtn" ${opens(it)}>${inner}<span class="sr-only">, worauf achten</span>${icon("info")}</button></li>` : `<li>${inner}</li>`);
 const rowText = (it, meta) => `<span class="grow"><span class="name">${esc(it.name)}</span><br><span class="meta">${meta}</span></span>`;
-function itemRow(it, right, sets) {
-  return `<li>${label(it)}${picto(it, "thumb")}${rowText(it, dose(it, sets) + (it.target ? " · " + esc(it.target) : ""))}
-    ${right ? `<span class="right">${right}</span>` : ""}</li>`;
+/** "Körpergewicht" with the note "ab W3 2 × 6 kg": the target changes within the phase. Without a week both are named. */
+function targetText(it, week) {
+  const [, from, later] = /^ab W(\d+) (.+)$/.exec(it.note ?? "") ?? [];
+  if (!from) return it.target ?? "";
+  return week >= Number(from) ? later : [it.target, `ab Woche ${from} ${later}`].filter(Boolean).join(", ");
+}
+function itemRow(it, sets, week) {
+  const parts = [dose(it, sets), esc(targetText(it, week))].filter(Boolean).map((t) => `<span class="unit">${t}</span>`).join(" · ");
+  return techRow(it, `${label(it)}${img(it, "thumb")}${rowText(it, parts + (it.current_weight !== null ? `<br><span class="unit">zuletzt <b>${weightText(it, it.current_weight)}</b></span>` : ""))}`);
 }
 /** Part that can be unfolded and stays that way. */
 const fold = (id, title, body) => `<details data-fold="${id}" ${ui.open.has(id) ? "open" : ""}><summary>${title}</summary>${body}</details>`;
@@ -150,7 +162,7 @@ function checklist(title, unit, session) {
   const own = (it) => session?.items.some((x) => x.label === "0" && x.exercise_id === it.exercise_id);
   const rows = plan.items.filter((p) => p.phase === 0 && p.unit === unit && !own(p));
   return fold(unit, title, `<ul class="list">${rows.map((it) =>
-    `<li>${picto(it, "thumb")}${rowText(it, esc(it.cue) + (/^ab Phase/.test(it.note ?? "") ? ` <b>(${esc(it.note)})</b>` : ""))}<span class="right"><b>${esc(it.reps)}</b></span></li>`).join("")}</ul>
+    techRow(it, `${img(it, "thumb")}${rowText(it, `<b>${esc(it.reps)}</b> · ${esc(it.cue)}${/^ab Phase/.test(it.note ?? "") ? ` <b>(${esc(it.note)})</b>` : ""}`)}`)).join("")}</ul>
     ${unit !== "warmup" ? "" : session ? `<p class="small muted">Die Aufwärmsätze mit Gewicht stehen bei der ersten Hauptübung.</p>`
       : `<p class="small muted">Dann Aufwärmsätze vor der ersten Hauptübung: leer × 8 → 50 % × 6 → 70 % × 4 → 85 % × 2. Vor der zweiten reichen 1–2.</p>`}`);
 }
@@ -259,29 +271,57 @@ setInterval(tick, 1000);
 // ---------- Heute ----------
 function sessionRow(s) {
   return `<li><button type="button" class="rowbtn" data-past="${s.id}"><span class="grow"><span class="name">${esc(dateDe(s.date))} · ${unitShort(s.unit)}</span><br>
-    <span class="meta">Woche ${s.week} · ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? " · läuft" : ""}</span></span>${icon("right")}</button></li>`;
+    <span class="meta">${String(ui.asked?.id) === String(s.id) ? "Lädt …" : `Woche ${s.week} · ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? " · läuft" : ""}`}</span></span>${icon("right")}</button></li>`;
+}
+/** Both variants of C count as the same unit. */
+const doneBase = () => new Set(state.done_units.map((u) => u.replace("_home", "")));
+/** Shows a week before it is saved: it moves the whole plan. */
+function weekControl() {
+  const w = ui.week, phase = Math.ceil(w / 4), same = w === state.week && !state.block_finished;
+  return `<div class="weekctl"><div class="row" role="group" aria-label="Planwoche"><span class="grow small">Diese Kalenderwoche ist Planwoche <b>${w}</b>${phase !== state.phase ? ` (Phase ${phase})` : ""}. Der Plan verschiebt sich mit.</span>
+      <button class="iconbtn" data-pick="${w - 1}" data-focus="week-" aria-label="Eine Woche zurück" ${w <= 1 ? "disabled" : ""}>${icon("minus")}</button><button class="iconbtn" data-pick="${w + 1}" data-focus="week+" aria-label="Eine Woche vor" ${w >= 12 ? "disabled" : ""}>${icon("plus")}</button></div>
+    <button class="btn slim" data-week="${w}" data-focus="week" ${same ? "disabled" : ""}>${same ? "Aktuelle Woche" : `Woche ${w} übernehmen`}</button></div>`;
+}
+/** The four units, each with its first loaded exercise, so that the letter means something. */
+function unitTile(u, done, suggested) {
+  const lead = plan.items.find((p) => p.phase === state.phase && p.unit === u.id && isMain(p)), finished = done.has(u.id.replace("_home", ""));
+  return `<button class="unitbtn ${u.id === ui.unit ? "on" : ""}" data-unit="${u.id}" aria-pressed="${u.id === ui.unit}"><span class="row"><b class="grow">${esc(u.name.replace("Einheit ", ""))}</b>${finished
+    ? `<span class="tick">${icon("check")}<span class="sr-only">diese Woche erledigt</span></span>` : u.id === suggested ? '<span class="due">dran</span>' : ""}</span>
+    <span class="small">${lead ? esc(lead.name) : "Körpergewicht"}</span></button>`;
+}
+function unitLine(done, today) {
+  const u = ui.unit, day = (new Date(state.today + "T12:00:00").getDay() + 6) % 7;
+  if (done.has(u.replace("_home", ""))) return state.done_units.includes(u) ? "Diese Woche schon erledigt." : u === "C" ? "Diese Woche schon zuhause erledigt." : "Einheit C ist diese Woche schon erledigt.";
+  const instead = u === "C_home" ? "Statt Einheit C, nur mit Körpergewicht. " : "";
+  return instead + (UNIT_DUE[u] === day ? "Heute dran." : `Geplant am ${UNIT_DAY[u]}${today ? "" : ", heute geht auch"}.`);
 }
 function viewToday() {
   const items = plan.items.filter((p) => p.phase === state.phase && p.unit === ui.unit);
-  const done = new Set(state.done_units), today = state.recent_sessions.find((s) => s.date === state.today && s.status === "done");
-  const changing = ui.open.has("week");
+  const done = doneBase(), complete = done.size >= 3, next = state.suggested_unit, over = state.block_finished;
+  const today = state.recent_sessions.find((s) => s.date === state.today && s.status === "done");
+  const again = done.has(ui.unit.replace("_home", "")), name = esc(state.units.find((u) => u.id === ui.unit).name);
+  const cut = items.some((it) => it.sets_today !== it.sets) ? " Die Sätze unten sind schon gekürzt." : "";
+  const hint = over ? "Weiter geht es mit einem neuen Block und leicht höheren Startgewichten. Dafür „Woche ändern“ antippen und Woche 1 übernehmen." : state.hint;
+  const short = abbr(items.map((it) => it.name).join(" "));
   return `${demoNote()}
-    <div class="row"><h1 class="grow" tabindex="-1">Woche ${state.week} <span class="muted">/ 12</span></h1>
-      <button class="link" data-toggle="week" aria-expanded="${changing}">${changing ? "Fertig" : "Woche ändern"}</button></div>
+    <div class="row weekhead"><h1 tabindex="-1">${over ? "12 Wochen geschafft" : `Woche ${state.week} <span class="muted">/ 12</span>`}</h1>
+      <button class="link" data-weekctl aria-expanded="${ui.week !== null}">${ui.week !== null ? "Abbrechen" : "Woche ändern"}</button></div>
     <p class="muted">Phase ${state.phase}: ${esc(state.phase_name)} · ${dateDe(state.today)}</p>
-    ${changing ? `<div class="weekctl" role="group" aria-label="Woche ändern"><span class="grow small">Diese Kalenderwoche ist Planwoche <b>${state.week}</b>. Der Plan verschiebt sich mit.</span>
-      <button class="iconbtn" data-week="${state.week - 1}" data-focus="week-" aria-label="Eine Woche zurück" ${state.week <= 1 ? "disabled" : ""}>${icon("minus")}</button><button class="iconbtn" data-week="${state.week + 1}" data-focus="week+" aria-label="Eine Woche vor" ${state.week >= 12 ? "disabled" : ""}>${icon("plus")}</button></div>` : ""}
-    ${state.hint ? `<p class="hint">${esc(state.hint)}</p>` : ""}
-    <h2>Einheit</h2>
-    <div class="chips" role="group" aria-label="Einheit">${state.units.map((u) => `<button class="chip ${u.id === ui.unit ? "on" : ""}" data-unit="${u.id}" aria-pressed="${u.id === ui.unit}">${esc(u.name.replace("Einheit ", ""))}${done.has(u.id) ? `<span class="tick">${icon("check")}<span class="sr-only">, diese Woche erledigt</span></span>` : ""}</button>`).join("")}</div>
-    <p class="muted small">${esc(UNIT_DAY[ui.unit])}${done.has(ui.unit) ? " · diese Woche schon erledigt" : ""}</p>
-    ${today ? `<p class="hint">Heute schon trainiert: Einheit ${unitShort(today.unit)}.</p>` : ""}
-    <div data-error></div>
-    <button class="btn ${today ? "" : "primary"}" data-start>${today ? "Trotzdem noch eine Einheit starten" : "Heute starten"}</button>
+    ${ui.week !== null ? weekControl() : ""}
+    ${hint ? `<p class="hint">${esc(hint)}${cut}</p>` : ""}
+    ${state.recent_sessions.length ? "" : `<p class="hint">Drei Einheiten pro Woche: A am Dienstag, B am Donnerstag, C am Sonntag. Jede beginnt mit dem Aufwärmen. Eine Übung antippen zeigt, worauf du achten sollst.</p>`}
+    ${complete ? `<p class="hint ok"><b>Alle 3 Einheiten dieser Woche erledigt.</b> ${over ? "" : state.week === 12 ? "Das war die letzte Woche des Plans." : `Weiter am ${UNIT_DAY[next]} mit Einheit ${next}.`}</p>`
+      : today ? `<p class="hint ok">Heute schon trainiert: Einheit ${unitShort(today.unit)}.</p>` : ""}
+    <h2>Einheit <span class="muted">· ${done.size} von 3 diese Woche erledigt</span></h2>
+    <div class="units" role="group" aria-label="Einheit">${state.units.map((u) => unitTile(u, done, next)).join("")}</div>
+    <p class="muted small">${unitLine(done, today)}</p>
     <h2>${items.length} Übungen</h2>
-    <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.current_weight !== null ? `<b>${weightText(it, it.current_weight)}</b><br><span class="muted">zuletzt</span>` : "", it.sets_today)).join("")}</ul></div>
+    <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.sets_today, state.week)).join("")}</ul></div>
+    ${short ? `<p class="muted small">${short}</p>` : ""}
     ${state.recent_sessions.length ? `<h2>Letzte Einheiten</h2><div class="card"><ul class="list">${state.recent_sessions.map(sessionRow).join("")}</ul></div>` : ""}
-    ${installLine()}${accountLine()}`;
+    ${installLine()}${accountLine()}
+    <div class="bar startbar"><div data-error></div>
+      <button class="btn ${today || again ? "" : "primary"}" data-start>${again ? `${name} nochmal starten` : today ? `Trotzdem ${name} starten` : `${name} starten`}</button></div>`;
 }
 
 /** What was logged in a session; under the name it was logged for, even if the plan has changed since. */
@@ -313,8 +353,8 @@ function viewPast(s) {
 function viewFinished(s) {
   const minutes = Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000);
   const up = s.items.filter((it) => it.log?.weight_kg && it.last?.weight_kg && it.log.weight_kg > it.last.weight_kg);
-  const week = new Set(state.done_units.map((u) => (u === "C_home" ? "C" : u))).size, next = state.suggested_unit;
-  const due = { A: 1, B: 3, C: 6 }[next], day = (new Date(state.today + "T12:00:00").getDay() + 6) % 7;
+  const week = doneBase().size, next = state.suggested_unit;
+  const due = UNIT_DUE[next], day = (new Date(state.today + "T12:00:00").getDay() + 6) % 7;
   const when = week >= 3 ? ` nächste Woche am ${UNIT_DAY[next]}` : due > day ? ` am ${UNIT_DAY[next]}` : "";
   return `<h1 class="big" tabindex="-1">${esc(s.unit_name)} ${counts(s).open ? "abgeschlossen" : "geschafft"}</h1>
     <p>${countText(counts(s))}${minutes >= 5 && minutes <= 240 ? ` in ${minutes} Minuten` : ""}.</p>
@@ -405,6 +445,7 @@ function viewSession(s) {
   const bar = s.items.map((it, i) => `<i class="${it.log?.status ?? ""} ${i === ui.index ? "cur" : ""}"></i>`).join("");
   return `<div class="row top"><p class="grow"><b>${esc(s.unit_name)}</b> · Woche ${s.week}</p><span class="muted small">${ui.index < n ? `${ui.index + 1} von ${n}` : `${n - c.open} von ${n}`}</span></div>
     <div class="steps" role="img" aria-label="${countText(c)}">${bar}</div>
+    ${c.open === n && !ui.index ? `<button class="link back" data-other>${icon("left")} Andere Einheit wählen</button>` : ""}
     ${ui.index >= n ? viewOverview(s) : undoHtml() + viewExercise(s)}`;
 }
 
@@ -415,10 +456,10 @@ function viewPlan() {
   const names = { A: "Einheit A · Dienstag", B: "Einheit B · Donnerstag", C: "Einheit C · Sonntag", C_home: "Einheit C zuhause · Sonntag" };
   return `<h1 tabindex="-1">12-Wochen-Plan</h1>
     <div class="seg" role="group" aria-label="Phase">${[1, 2, 3].map((n) => `<button data-phase="${n}" class="${n === p ? "on" : ""}" aria-pressed="${n === p}">Phase ${n}</button>`).join("")}</div>
-    <p class="muted small">Wochen ${p * 4 - 3}–${p * 4}${p === state.phase ? ` · aktuell Woche ${state.week}` : ""}. Ein Bild antippen: worauf achten, mit Video.</p>
+    <p class="muted small">Wochen ${p * 4 - 3}–${p * 4}${p === state.phase ? ` · aktuell Woche ${state.week}` : ""}. Eine Übung antippen: worauf achten, mit Video.</p>
     ${fold("progress", "Wann steigern?", `<p>Wenn alle Sätze am oberen Ende sauber gelingen: Beine +2,5–5 kg, Oberkörper +1–2,5 kg. Zweimal Ziel verfehlt → −10 %. Maßgeblich ist die Reserve (RIR), nicht die Zahl.</p>`)}
     ${units.map((u) => `<h2>${names[u]}</h2><div class="card"><ul class="list">${plan.items.filter((it) => it.phase === p && it.unit === u).map((it) =>
-      itemRow(it, it.current_weight !== null ? `<b>${weightText(it, it.current_weight)}</b>` : "")).join("")}</ul></div>`).join("")}
+      itemRow(it)).join("")}</ul></div>`).join("")}
     ${checklist("Aufwärmen", "warmup")}${checklist("Cool-down", "cooldown")}`;
 }
 
@@ -457,6 +498,7 @@ function openTechnique(name, title, play) {
     <ol class="points">${focus[name].map(([what, how]) => `<li><b>${esc(what)}</b><span>${esc(how)}</span></li>`).join("")}</ol>
     ${adviceList(advice[name])}`;
   $technique.showModal();
+  history.pushState({ ...history.state, technique: true }, "");
   const clip = play && $technique.querySelector("[data-clip]");
   if (clip) toggleClip(clip);
   $technique.scrollTop = 0;
@@ -517,6 +559,7 @@ function render(quiet) {
   }
 }
 const viewLoadError = () => (problem === "login" ? `<h1 tabindex="-1">Nicht angemeldet.</h1><p>Die Anmeldung hat nicht geklappt.</p><a class="btn primary" href="/?login">Nochmal versuchen</a>`
+  : problem === "server" ? `<h1 tabindex="-1">Der Server antwortet gerade nicht.</h1><p>Das liegt nicht an deinem Empfang. Bitte in ein paar Minuten nochmal versuchen.</p><button class="btn primary" data-reload>Nochmal versuchen</button>`
   : `<h1 tabindex="-1">Keine Verbindung.</h1>
   <p>Beim ersten Öffnen braucht die App einmal Internet. Sobald du wieder Empfang hast, geht es weiter.</p>
   <button class="btn primary" data-reload>Nochmal versuchen</button>`);
@@ -575,18 +618,24 @@ function undo() {
   say("Rückgängig gemacht.");
 }
 async function openPast(id) {
-  const asked = ui.asked = {}; // so that a late answer does not take the user away from something else
+  const asked = ui.asked = { id }; // so that a late answer does not take the user away from something else
   clearError();
+  render(); say("Lädt …");
   $app.classList.add("busy");
   let session, failed;
   try { session = await pastSession(id); } catch (e) { failed = e; }
   $app.classList.remove("busy");
   if (ui.asked !== asked) return;
+  ui.asked = null;
   if (failed) {
+    render();
     ui.error = failed.status === 404 ? { text: "Diese Einheit gibt es nicht mehr." } : { text: "Keine Verbindung. Diese Einheit ist nicht auf dem Handy gespeichert.", retry: () => openPast(id) };
+    ui.error.past = realId(id);
     return showError();
   }
+  ui.back = { y: scrollY, id };
   ui.past = session; ui.toHeading = true;
+  history.pushState({ past: true }, "");
   render(); scrollTo(0, 0);
 }
 const onScreen = () => state.active_session.items[ui.index];
@@ -604,11 +653,44 @@ function tapSet(i) {
   render();
 }
 
+// ---------- back gesture ----------
+// Heute is the bottom entry of the browser history. Another tab, a past session and the technique view lie on top, so "back" leads to Heute before it leaves the app.
+const here = () => history.state ?? {};
+const deep = (h) => !!(h.tab || h.past);
+history.scrollRestoration = "manual";
+if (here().tab) ui.tab = here().tab; // reloaded on another tab
+if (here().past || here().technique) history.replaceState(here().tab ? { tab: here().tab } : null, "");
+function showTab(tab) {
+  if (tab !== ui.tab) { ui.unit = state?.suggested_unit ?? null; ui.week = null; } // a unit only looked at is not the one to start later
+  ui.tab = tab; ui.past = ui.finished = ui.back = ui.asked = ui.error = null;
+  render(); scrollTo(0, 0);
+}
+/** Back to Heute, where the user left it. */
+function leavePast() {
+  const { y = 0, id } = ui.back ?? {};
+  ui.past = ui.finished = ui.back = ui.error = null;
+  const row = () => id && $app.querySelector(`[data-past="${realId(id)}"]`);
+  ui.toHeading = true;
+  render(); scrollTo(0, y);
+  row()?.focus({ preventScroll: true });
+}
+addEventListener("popstate", () => {
+  const h = here();
+  if ($technique.open && !h.technique) $technique.close();
+  if (h.technique) history.replaceState(h.tab ? { tab: h.tab } : h.past ? { past: true } : null, ""); // "forward" does not open it again
+  if ((h.tab ?? "today") !== ui.tab) showTab(h.tab ?? "today");
+  else if (ui.past && !h.past) leavePast();
+  else if (h.past && !ui.past) history.replaceState(null, "");
+});
+$technique.addEventListener("close", () => { if (here().technique) history.back(); });
+
 document.querySelector(".tabs").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tab]");
   if (!b) return;
-  ui.tab = b.dataset.tab; ui.past = null; ui.finished = null; ui.asked = null; ui.error = null;
-  render(); scrollTo(0, 0);
+  const tab = b.dataset.tab, from = here();
+  showTab(tab);
+  if (tab === "today") { if (deep(from)) history.back(); }
+  else if (from.tab !== tab) history[deep(from) ? "replaceState" : "pushState"]({ tab }, "");
 });
 $app.addEventListener("submit", (e) => {
   const form = e.target.closest("form[data-log]");
@@ -632,7 +714,9 @@ $app.addEventListener("click", (e) => {
   const d = t.dataset;
   if (d.technique) openTechnique(d.technique, d.title, "play" in d);
   else if (d.toggle) { ui.open[ui.open.has(d.toggle) ? "delete" : "add"](d.toggle); render(); }
-  else if (d.unit) { ui.unit = d.unit; render(); }
+  else if (d.unit) { ui.unit = d.unit; render(); say(`${state.units.find((u) => u.id === d.unit).name}, ${$app.querySelectorAll("[data-technique]").length} Übungen`); }
+  else if ("weekctl" in d) { ui.week = ui.week !== null ? null : state.block_finished ? 1 : state.week; render(); }
+  else if (d.pick) { ui.week = Number(d.pick); render(); say(`Planwoche ${ui.week}, noch nicht übernommen`); }
   else if (d.group !== undefined) { ui.group = d.group || null; render(); }
   else if (d.phase) { ui.planPhase = Number(d.phase); render(); }
   else if (d.go !== undefined) { ui.error = null; ui.undo = null; goto(Number(d.go)); render(); }
@@ -646,17 +730,26 @@ $app.addEventListener("click", (e) => {
   }
   else if ("retry" in d) ui.error.retry();
   else if ("reload" in d) syncNow();
-  else if (d.week) { clearError(); change({ type: "week", week: Number(d.week) }); render(); }
+  else if (d.week) save(() => {
+    change({ type: "week", week: Number(d.week) });
+    ui.week = null; ui.toHeading = true;
+    say(`Jetzt Woche ${state.week}, Phase ${state.phase}.`);
+  });
   else if ("install" in d) { ui.install.prompt(); ui.install = null; render(); }
   else if (d.past) openPast(d.past);
-  else if ("back" in d) { ui.past = ui.finished = ui.error = null; ui.toHeading = true; render(); scrollTo(0, 0); }
+  else if ("back" in d) { leavePast(); if (here().past) history.back(); }
+  else if ("other" in d) {
+    const { id } = state.active_session, typed = Object.keys(drafts).some((k) => k.startsWith(`${id}:`));
+    if (!typed || confirm("Andere Einheit wählen? Was du hier eingetippt hast, geht verloren.")) save(() => { change({ type: "delete", session: id }); goto(null); });
+  }
   else if ("start" in d) save(() => { change({ type: "start", unit: ui.unit, week: state.week }); goto(null); });
   else if (d.skip) save(() => logItem(Number(d.skip), "skipped"));
   else if (d.reset) save(() => logItem(Number(d.reset), "open"));
   else if ("undo" in d) save(undo);
   else if ("reopen" in d) save(() => {
     const detail = ui.past ?? ui.finished;
-    ui.past = ui.finished = null;
+    ui.past = ui.finished = ui.back = null;
+    if (here().past) history.back();
     change({ type: "reopen", session: detail.id, detail });
     goto(detail.items.length);
   });
