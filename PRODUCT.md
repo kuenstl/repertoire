@@ -69,7 +69,7 @@ The name "Trainingsplan" and the orange barbell icon are in use but were not con
 
 ## Evidence on Hand
 
-- 49 exercises, each with a pictogram and technique still (`public/img/`), a video (`public/video/`), technique points
+- 63 exercises, 14 of them not in the initial plan, each with a pictogram and technique still (`public/img/`), a video (`public/video/`), technique points
   (`scripts/icon-focus.mjs`), advice (`public/advice.js`) and trained muscles (`public/muscles.js`).
 - The technique points follow a literature check from December 2026. Most are coaching consensus; the few backed by
   studies, and the disputed ones, are listed at the top of `scripts/icon-focus.mjs`. Do not present consensus as proven.

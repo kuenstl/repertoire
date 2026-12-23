@@ -143,8 +143,12 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 - `npm run videos` needs ffmpeg, the font Inter and a global Playwright with Chromium. To add a video, add the exercise to
   `video-scenes.mjs`, check the motion with `npm run videos -- --sheet sheet.png <name>`, then run `npm run videos -- <name>`.
   After changing a pose or caption in `icon-rig.mjs` or `icon-focus.mjs`, render the videos again.
+- A new exercise for everybody needs a pose in `build-icons.mjs`, technique points in `icon-focus.mjs`, a scene in
+  `video-scenes.mjs`, entries in `advice.js` and `muscles.js`, and a new migration that inserts it (see
+  `0005_more_exercises.sql`); then `npm run icons`, the video and `npm run sw`. It is then in the list, but in nobody's plan:
+  that takes `add_plan_item` or `update_plan_item` through MCP.
 - An exercise added through MCP has a technique view, a video and a muscle group only if it uses one of the generated pictograms;
   otherwise it is listed under "Weitere Übungen".
 - `exercises.video_url` is unused since migration 0004: there are no links to external videos any more.
 - Changing the plan after deployment is done through MCP (data lives in D1). `seed-data.mjs`
-  is only the initial state; editing an already applied migration has no effect.
+  is only the initial state, without the exercises added later by migrations; editing an already applied migration has no effect.
