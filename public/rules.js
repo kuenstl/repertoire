@@ -3,7 +3,7 @@
 export const UNITS = ["A", "B", "C", "C_home"];
 /** @type {Record<string, string>} */
 export const UNIT_NAMES = { A: "Einheit A", B: "Einheit B", C: "Einheit C", C_home: "Einheit C zuhause" };
-const PHASE_NAMES = ["", "Technik & Gewöhnung", "Kraftaufbau", "Kraft & Power"];
+export const PHASE_NAMES = ["", "Technik & Gewöhnung", "Kraftaufbau", "Kraft & Power"];
 /** @type {Record<number, string>} */
 const WEEKDAY_UNIT = { 2: "A", 4: "B", 0: "C" }; // Di, Do, So
 
@@ -28,7 +28,7 @@ export function weekInfo(start, date) {
   return { week, phase, phase_name: PHASE_NAMES[phase], start_date: start, block_finished: raw > 12, hint: weekHint(week, raw > 12) };
 }
 /** @param {number} week @param {boolean} finished @returns {string | null} */
-function weekHint(week, finished) {
+export function weekHint(week, finished) {
   if (finished) return "12 Wochen geschafft: neuer Block mit leicht höheren Startgewichten.";
   if (week === 4) return "Woche 4: Gewichte aus Woche 3 halten, Technik verfeinern.";
   if (week === 8) return "Woche 8 = Entlastung: Gewichte halten, ein Drittel weniger Sätze.";

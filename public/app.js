@@ -2,6 +2,7 @@
 import advice from "./advice.js";
 import focus from "./focus.js";
 import muscles, { groups, shortGroups } from "./muscles.js";
+import { PHASE_NAMES, weekHint } from "./rules.js";
 import { add, current, forget, pastSession, realId, sync, waiting } from "./store.js";
 import videos from "./videos.js";
 
@@ -10,10 +11,12 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
 const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonntag" }, UNIT_DUE = { A: 1, B: 3, C: 6, C_home: 6 }; // days after Monday
-const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
+const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", dumbbell: "M7 7.5v9M4 9.5v5M17 7.5v9M20 9.5v5M7 12h10", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
-const ui = { tab: "today", unit: null, index: null, planPhase: null, group: null, error: null, session: null, savedAt: 0,
+const ui = { tab: "today", unit: null, index: null, group: null, error: null, session: null, savedAt: 0,
+  planPhase: null, planUnit: null, // picked in "Plan", null = where the plan is right now
+  scroll: {}, // how far each tab was scrolled when it was left
   open: new Set(), // what the user has unfolded: survives a re-render
   undo: null, // the last entry and how to take it back
   finished: null, past: null, // a session shown after finishing it, or picked from the list
@@ -109,13 +112,13 @@ function clearError() {
 const say = (text) => { $status.textContent = text; };
 
 function apply(data) {
-  if (state && state.today !== data.state.today) { ui.unit = ui.week = ui.finished = null; } // new day, new suggestion
+  if (state && state.today !== data.state.today) { ui.unit = ui.week = ui.finished = ui.planPhase = ui.planUnit = null; ui.scroll = {}; } // new day, new suggestion
+  if (state && state.phase !== data.state.phase) ui.planPhase = null;
   ({ state, plan, exercises, finished } = data);
   const session = state.active_session?.id ?? null;
   if (realId(ui.session) !== session) { ui.index = null; ui.undo = null; }
   ui.session = session;
   ui.unit ??= state.suggested_unit;
-  ui.planPhase ??= state.phase;
   // Only those of the running session, which may have got its real id by now.
   drafts = Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k.split(":"), v]).filter(([[id]]) => String(realId(id)) === String(session)).map(([[, item], v]) => [`${session}:${item}`, v]));
   store.set("drafts", drafts);
@@ -123,7 +126,7 @@ function apply(data) {
 }
 
 // ---------- pieces ----------
-const img = (it, cls) => (it.image ? `<img class="${cls}" src="/img/${esc(it.image)}" alt="" loading="lazy" width="144" height="144">` : `<span class="${cls}"></span>`);
+const img = (it, cls) => (it.image ? `<img class="${cls}" src="/img/${esc(it.image)}" alt="" loading="lazy" width="144" height="144">` : `<span class="${cls} noimg">${icon("dumbbell")}</span>`);
 /** Name of the pictogram: the key of everything that is written or generated per exercise (focus, advice, videos, muscles). */
 const key = (it) => String(it.image ?? "").replace(/\.svg$/, "");
 /** Numbered technique points for the item's pictogram, if there are any. */
@@ -137,13 +140,13 @@ const weightText = (it, w) => (w === null || w === undefined ? null : `${it.per_
 /** "0" is the card's number for what comes before the main exercises. */
 const number = (it) => (it.label === "0" ? "Vorab" : `Übung ${esc(it.label)}`);
 const label = (it) => `<span class="label">${it.label === "0" ? "" : esc(it.label)}</span>`;
-const ABBR = { LH: "Langhantel", KH: "Kurzhantel", KB: "Kettlebell", BWS: "Brustwirbelsäule" };
+const ABBR = { LH: "Langhantel", KH: "Kurzhantel", KB: "Kettlebell", BWS: "Brustwirbelsäule", RDL: "Rumänisches Kreuzheben" };
 /** Abbreviations used in a text, written out. */
 const abbr = (text) => Object.entries(ABBR).filter(([a]) => new RegExp(`(^|[^A-Za-zÄÖÜäöü])${a}(?![A-Za-zÄÖÜäöü])`).test(text)).map(([a, full]) => `${a} = ${full}`).join(", ");
 const unitShort = (unit) => esc(unit.replace("_home", " zuhause"));
 
-/** List row that opens the technique view as a whole, if the exercise has one. */
-const techRow = (it, inner) => (points(it) ? `<li><button type="button" class="rowbtn" ${opens(it)}>${inner}<span class="sr-only">, worauf achten</span>${icon("info")}</button></li>` : `<li>${inner}</li>`);
+/** List row of a plan item that opens the technique view as a whole. Without a known pictogram that view still has what the plan says. */
+const techRow = (it, inner) => `<li><button type="button" class="rowbtn" data-item="${it.id}" aria-haspopup="dialog">${inner}<span class="sr-only">, worauf achten</span>${icon("right")}</button></li>`;
 const rowText = (it, meta) => `<span class="grow"><span class="name">${esc(it.name)}</span><br><span class="meta">${meta}</span></span>`;
 /** "Körpergewicht" with the note "ab W3 2 × 6 kg": the target changes within the phase. Without a week both are named. */
 function targetText(it, week) {
@@ -151,18 +154,28 @@ function targetText(it, week) {
   if (!from) return it.target ?? "";
   return week >= Number(from) ? later : [it.target, `ab Woche ${from} ${later}`].filter(Boolean).join(", ");
 }
+/** At home the note is what makes an exercise harder from phase to phase ("3 s ab"); "normal" says nothing. */
+const variant = (it) => (it.note && it.note !== "normal" ? it.note : "");
+/** What to do in ink, everything about the weight below it. */
 function itemRow(it, sets, week) {
-  const parts = [dose(it, sets), esc(targetText(it, week))].filter(Boolean).map((t) => `<span class="unit">${t}</span>`).join(" · ");
-  return techRow(it, `${label(it)}${img(it, "thumb")}${rowText(it, parts + (it.current_weight !== null ? `<br><span class="unit">zuletzt <b>${weightText(it, it.current_weight)}</b></span>` : ""))}`);
+  const target = targetText(it, week), amount = [dose(it, sets), it.unit === "C_home" && esc(variant(it))].filter(Boolean).join(", ");
+  const parts = [it.label === "0" && "Vorab", target !== "Körpergewicht" && esc(/^\d/.test(target) ? `Ziel ${target}` : target),
+    it.current_weight !== null && it.phase === state.phase && `zuletzt ${weightText(it, it.current_weight)}`].filter(Boolean);
+  return techRow(it, `${label(it)}${img(it, "thumb")}<span class="grow"><span class="name">${esc(it.name)}</span> <span class="amount">${amount}</span>
+    ${parts.length ? `<span class="meta parts"><span>${parts.map((t) => `<span>${t}</span>`).join(" ")}</span></span>` : ""}</span>`);
 }
 /** Part that can be unfolded and stays that way. */
 const fold = (id, title, body) => `<details data-fold="${id}" ${ui.open.has(id) ? "open" : ""}><summary>${title}</summary>${body}</details>`;
-function checklist(title, unit, session) {
-  // What the session lists as its own step ("0") is not repeated in the warm-up.
-  const own = (it) => session?.items.some((x) => x.label === "0" && x.exercise_id === it.exercise_id);
-  const rows = plan.items.filter((p) => p.phase === 0 && p.unit === unit && !own(p));
-  return fold(unit, title, `<ul class="list">${rows.map((it) =>
-    techRow(it, `${img(it, "thumb")}${rowText(it, `<b>${esc(it.reps)}</b> · ${esc(it.cue)}${/^ab Phase/.test(it.note ?? "") ? ` <b>(${esc(it.note)})</b>` : ""}`)}`)).join("")}</ul>
+const CHECKLISTS = { warmup: "Aufwärmen (ca. 15 min)", cooldown: "Cool-down (ca. 5 min)" };
+const AFTERWARDS = `<p class="small muted">Danach 25–30 min locker rudern, Gesprächstempo.</p>`;
+/** Warm-up or cool-down for a unit: { phase, unit, items }, a running session or a page of the plan. */
+function checklist(unit, on, session) {
+  // What the unit lists as its own step ("0") is not repeated in the warm-up, and "ab Phase 2, nur an Tag A" is left out elsewhere.
+  const own = (it) => on.items.some((x) => x.label === "0" && x.exercise_id === it.exercise_id);
+  const fits = (it) => { const [, from, day] = /^ab Phase (\d)(?:, nur an Tag (\w))?/.exec(it.note ?? "") ?? []; return !from || (on.phase >= Number(from) && (!day || day === on.unit)); };
+  const rows = plan.items.filter((p) => p.phase === 0 && p.unit === unit && !own(p) && fits(p));
+  return fold(unit, `<h2>${CHECKLISTS[unit]}</h2>`, `<ul class="list">${rows.map((it) =>
+    techRow(it, `${img(it, "thumb")}${rowText(it, `<b>${esc(it.reps)}</b> · ${esc(it.cue)}`)}`)).join("")}</ul>
     ${unit !== "warmup" ? "" : session ? `<p class="small muted">Die Aufwärmsätze mit Gewicht stehen bei der ersten Hauptübung.</p>`
       : `<p class="small muted">Dann Aufwärmsätze vor der ersten Hauptübung: leer × 8 → 50 % × 6 → 70 % × 4 → 85 % × 2. Vor der zweiten reichen 1–2.</p>`}`);
 }
@@ -205,6 +218,10 @@ function setsOf(s, it) {
 }
 const repsText = (reps) => (Array.isArray(reps) ? reps.filter((n) => n !== null).join(",") : reps.trim());
 
+/** Reserve that can be counted; "explosiv" is none and belongs to the notes. */
+const hasRir = (it) => /\d/.test(it.rir ?? "");
+const RIR_TEXT = "RIR heißt „Reps in Reserve“: So viele saubere Wiederholungen wären am Ende des Satzes noch gegangen.";
+const rirButton = () => `<button type="button" class="explain" data-toggle="rir" aria-expanded="${ui.open.has("rir")}">Reserve (RIR) ${icon("info")}</button>`;
 const isMain = (it) => it.label !== "0" && it.target_min !== null;
 /** Warm-up sets before the first main exercise, rounded to weights that exist. */
 function rampSets(it, working) {
@@ -380,8 +397,8 @@ function viewOverview(s) {
     <p class="muted">${countText(c)}. Antippen, um einen Eintrag zu öffnen.</p>
     <div class="card"><ul class="list">${s.items.map((it, i) =>
       `<li><button type="button" class="rowbtn" data-go="${i}">${label(it)}${img(it, "thumb")}${rowText(it, dose(it, it.sets_today))}<span class="right">${right(it)}</span></button></li>`).join("")}</ul></div>
-    ${checklist("Cool-down (ca. 5 min)", "cooldown")}
-    <p class="small muted">Danach 25–30 min locker rudern, Gesprächstempo.</p>
+    ${checklist("cooldown", s, true)}
+    ${AFTERWARDS}
     <div data-error></div>
     <div class="actions">${c.open ? `<button class="btn primary" data-go="${firstOpen(s)}" data-focus="next-open">Zur nächsten offenen Übung</button>
       <button class="btn" data-finish>Trotzdem abschließen</button>` : `<button class="btn primary" data-finish>Training abschließen</button>`}
@@ -404,11 +421,11 @@ function viewExercise(s) {
   const input = `<span class="kg">${it.per_hand ? "<span>2 ×</span>" : ""}<input name="weight" id="weight" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="Gewicht heute in kg${perHand}" value="${esc(e.weight)}"><span>kg</span></span>`;
   const stepper = `<div class="weight ${it.per_hand ? "hand" : ""}"><button type="button" class="iconbtn" data-step="${-it.step_kg}" aria-label="${kg(it.step_kg)} kg weniger">${icon("minus")}</button>${input}
     <button type="button" class="iconbtn" data-step="${it.step_kg}" aria-label="${kg(it.step_kg)} kg mehr">${icon("plus")}</button></div>`;
-  const counted = /\d/.test(it.rir ?? ""), notes = [it.note, counted ? null : it.rir].filter(Boolean).join(" · "); // "explosiv" is not a reserve
+  const counted = hasRir(it), notes = [it.note, counted ? null : it.rir].filter(Boolean).join(" · ");
   const facts = [[it.target && it.target !== "Körpergewicht" ? "Ziel" : "", esc(it.target)], [counted ? "RIR" : "", esc(it.rir)], [it.rest ? "Pause" : "", esc(it.rest)]].filter(([t]) => t);
   const short = abbr([it.name, it.cue, it.note].join(" "));
   const nextUp = s.items.slice(ui.index + 1).find((x) => !x.log);
-  return `${ui.index === 0 && !log ? checklist("Aufwärmen (ca. 15 min)", "warmup", s) : ""}
+  return `${ui.index === 0 && !log ? checklist("warmup", s, true) : ""}
     <form class="exercise" data-log="${it.id}" novalidate>
       <article class="card">
         <div class="about">
@@ -420,8 +437,8 @@ function viewExercise(s) {
         <div class="do">
           <p class="dose"><b>${dose(it, it.sets_today)}</b>${notes ? `<span class="muted">${esc(notes)}</span>` : ""}</p>
           ${it.sets_today !== it.sets ? `<p class="small muted">Entlastung, sonst ${it.sets} Sätze.</p>` : ""}
-          ${facts.length ? `<dl class="facts">${facts.map(([t, v]) => `<div><dt>${t === "RIR" ? `<button type="button" class="explain" data-toggle="rir" aria-expanded="${ui.open.has("rir")}">Reserve (RIR) ${icon("info")}</button>` : t}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
-          ${counted && ui.open.has("rir") ? `<p class="small explained">RIR heißt „Reps in Reserve“: So viele saubere Wiederholungen wären am Ende des Satzes noch gegangen.</p>` : ""}
+          ${facts.length ? `<dl class="facts">${facts.map(([t, v]) => `<div><dt>${t === "RIR" ? rirButton() : t}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
+          ${counted && ui.open.has("rir") ? `<p class="small explained">${RIR_TEXT}</p>` : ""}
           ${lastLine(s, it)}
           ${isMain(it) && s.items.find(isMain) === it && !log ? fold("ramp", "Aufwärmsätze", `<div data-ramp>${rampHtml(s, it)}</div>`) : ""}
           ${setsHtml(s, it)}
@@ -450,17 +467,40 @@ function viewSession(s) {
 }
 
 // ---------- Plan ----------
+/** Phase and unit on screen: what was picked, else where the plan is right now. */
+const planAt = () => ({ phase: ui.planPhase ?? state.phase, unit: ui.planUnit ?? state.suggested_unit });
+const planItems = ({ phase, unit }) => plan.items.filter((it) => it.phase === phase && it.unit === unit);
+function phaseLine(p, cut) {
+  const now = state.block_finished ? "Plan abgeschlossen" : `aktuell ist Woche ${state.week}`, last = weekHint(p * 4, false).replace(/(\d)–(\d)/g, "$1\u2060–\u2060$2"); // a range stays in one line
+  return `<p class="muted small"><b>${esc(PHASE_NAMES[p])}</b> · Wochen ${p * 4 - 3}–${p * 4} · ${now}<br>${esc(last)}${cut ? " Die Sätze unten sind schon gekürzt." : ""}</p>`;
+}
+/** Second line of a unit's button: done and next only in the running phase, else the day. */
+function unitMark(u, running) {
+  if (running && doneBase().has(u.replace("_home", ""))) return `<span class="tick">${icon("check")}<span class="sr-only">diese Woche erledigt</span></span>`;
+  if (running && u === state.suggested_unit) return '<span class="due">dran</span>';
+  return u === "C_home" ? "statt C" : UNIT_DAY[u].slice(0, 2);
+}
+const PROGRESS = `<ul class="rules"><li>Alle Sätze am oberen Ende der Wiederholungen geschafft: Beine <span class="nowrap">2,5–5 kg</span> mehr, Oberkörper <span class="nowrap">1–2,5 kg</span> mehr.</li>
+  <li>Ziel zweimal verfehlt: <span class="nowrap">10 %</span> weniger.</li>
+  <li>In Woche 4, 8 und 12 nicht steigern, und nicht über das Ziel der Phase hinaus.</li>
+  <li>Maßgeblich ist die Reserve (RIR), nicht die Zahl. ${RIR_TEXT}</li></ul>`;
 function viewPlan() {
-  const p = ui.planPhase;
-  const units = ["A", "B", "C", "C_home"];
-  const names = { A: "Einheit A · Dienstag", B: "Einheit B · Donnerstag", C: "Einheit C · Sonntag", C_home: "Einheit C zuhause · Sonntag" };
+  const at = planAt(), { phase: p, unit } = at, items = planItems(at), running = p === state.phase && !state.block_finished;
+  const seg = (name, buttons) => `<div class="seg two ${name === "Einheit" ? "units-seg" : ""}" role="group" aria-label="${name}">${buttons.join("")}</div>`;
+  const button = (data, on, title, mark) => `<button ${data} class="${on ? "on" : ""}" aria-pressed="${on}"><span>${title}</span> <small>${mark}</small></button>`;
+  const cut = items.some((it) => it.sets_today !== undefined && it.sets_today !== it.sets);
+  const short = [abbr(items.map((it) => it.name).join(" ")), items.some((it) => it.per_hand && it.target_min !== null) && "2\u00a0× vor dem Gewicht = pro Hantel"].filter(Boolean).join(", ");
   return `<h1 tabindex="-1">12-Wochen-Plan</h1>
-    <div class="seg" role="group" aria-label="Phase">${[1, 2, 3].map((n) => `<button data-phase="${n}" class="${n === p ? "on" : ""}" aria-pressed="${n === p}">Phase ${n}</button>`).join("")}</div>
-    <p class="muted small">Wochen ${p * 4 - 3}–${p * 4}${p === state.phase ? ` · aktuell Woche ${state.week}` : ""}. Eine Übung antippen: worauf achten, mit Video.</p>
-    ${fold("progress", "Wann steigern?", `<p>Wenn alle Sätze am oberen Ende sauber gelingen: Beine +2,5–5 kg, Oberkörper +1–2,5 kg. Zweimal Ziel verfehlt → −10 %. Maßgeblich ist die Reserve (RIR), nicht die Zahl.</p>`)}
-    ${units.map((u) => `<h2>${names[u]}</h2><div class="card"><ul class="list">${plan.items.filter((it) => it.phase === p && it.unit === u).map((it) =>
-      itemRow(it)).join("")}</ul></div>`).join("")}
-    ${checklist("Aufwärmen", "warmup")}${checklist("Cool-down", "cooldown")}`;
+    ${seg("Phase", [1, 2, 3].map((n) => button(`data-phase="${n}"`, n === p, `Phase ${n}`, n === state.phase && !state.block_finished ? '<span class="due">jetzt</span>' : `Wochen ${n * 4 - 3}–${n * 4}`)))}
+    ${phaseLine(p, cut)}
+    ${seg("Einheit", state.units.map((u) => button(`data-plan-unit="${u.id}"`, u.id === unit, esc(u.name.replace("Einheit ", "")), unitMark(u.id, running))))}
+    <h2 class="unit-title" id="unit">${esc(state.units.find((u) => u.id === unit).name)} <span class="muted">· ${unit === "C_home" ? "statt Einheit C" : UNIT_DAY[unit]}</span></h2>
+    ${items.length ? `<p class="muted small">${unit === "C_home" ? "Nur mit Körpergewicht. " : ""}Antippen: worauf achten, Reserve, Pause, Video.</p>
+    ${checklist("warmup", { ...at, items })}
+    <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.sets_today)).join("")}</ul></div>
+    ${short ? `<p class="muted small">${short}</p>` : ""}
+    ${checklist("cooldown", { ...at, items })}${AFTERWARDS}` : `<p class="card">Keine Übungen in dieser Einheit.</p>`}
+    ${fold("progress", "<h2>Wann steigern?</h2>", PROGRESS)}`;
 }
 
 // ---------- Übungen ----------
@@ -469,7 +509,7 @@ function exerciseEntry(it) {
   return `<li>${picto(it, "thumb")}<div class="grow"><span class="name">${esc(it.name)}</span>${trains ? `<br><span class="meta">${esc(trains)}</span>` : ""}
     ${summary ? `<p class="small">${esc(summary)}</p>` : ""}
     ${points(it) ? `<div class="pair"><button type="button" class="btn small" ${opens(it)} aria-label="${esc(it.name)}: Erklärung">Erklärung</button>${seconds
-      ? `<button type="button" class="btn small" ${opens(it, true)} aria-label="${esc(it.name)}: Video, ${seconds} Sekunden">${icon("play")} Video · ${seconds} s</button>` : ""}</div>` : ""}</div></li>`;
+      ? `<button type="button" class="btn small" ${opens(it, true)} aria-label="${esc(it.name)}: Video, ${seconds} Sekunden">${icon("play")} Video · ${seconds}&nbsp;s</button>` : ""}</div>` : ""}</div></li>`;
 }
 /** All exercises by muscle group; one without a known pictogram (added through MCP) comes last. */
 function viewExercises() {
@@ -487,21 +527,59 @@ function viewExercises() {
 const $technique = document.getElementById("technique");
 const adviceList = (a) => (a ? `<dl class="advice"><div><dt>Häufiger Fehler</dt><dd><b>${esc(a[0])}</b> ${esc(a[1])}</dd></div>
     <div><dt>Leichter</dt><dd>${esc(a[2])}</dd></div>${a[3] ? `<div class="stop"><dt>Stopp-Zeichen</dt><dd>${esc(a[3])}</dd></div>` : ""}</dl>` : "");
-/** A dialog outside #app: the weight form underneath keeps what has been typed. */
-function openTechnique(name, title, play) {
-  const [seconds, summary] = videos[name] ?? [], trains = muscles[name]?.[1];
-  $technique.innerHTML = `<div class="row dialog-head"><h1 class="grow" id="technique-title">${esc(title)}</h1>
+/** What the plan says about this exercise: the cue of the card, the amount and how hard. */
+function inPlan(it) {
+  const sets = it.sets_today ?? it.sets, target = targetText(it), later = target !== (it.target ?? ""); // the note is part of the target
+  const notes = [!later && variant(it), !hasRir(it) && it.rir].filter(Boolean).join(" · ");
+  const facts = [["Ziel", target], ["RIR", hasRir(it) && it.rir], ["Pause", it.rest]].filter(([, v]) => v);
+  const explained = [/^max\. − 2$/.test(it.reps ?? "") && "max. − 2: zwei Wiederholungen weniger, als du maximal schaffst.", /^0 →/.test(target) && "0 →: ohne Gewicht beginnen, dann steigern.",
+    it.per_hand && /2 ×/.test(target) && "2\u00a0× vor dem Gewicht: pro Hantel.", abbr([it.name, it.cue, notes].join(" "))].filter(Boolean);
+  return `<section class="inplan"><h2>In deinem Plan <span class="muted">· Phase ${it.phase}, ${esc(state.units.find((u) => u.id === it.unit)?.name)}</span></h2>
+    ${it.cue ? `<p>${esc(it.cue)}</p>` : ""}
+    <p class="dose"><b>${dose(it, sets)}</b>${notes ? `<span class="muted">${esc(notes)}</span>` : ""}</p>
+    ${sets !== it.sets ? `<p class="small muted">Entlastung, sonst ${it.sets} Sätze.</p>` : ""}
+    <dl class="facts">${facts.map(([t, v]) => `<div><dt>${t === "RIR" ? rirButton() : t}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+    ${hasRir(it) ? `<p class="small" data-rir ${ui.open.has("rir") ? "" : "hidden"}>${RIR_TEXT}</p>` : ""}
+    ${explained.length ? `<p class="small muted">${explained.map(esc).join(" ")}</p>` : ""}</section>`;
+}
+const $body = document.getElementById("technique-body");
+let shownItem = null; // the plan item in the technique view: { id, ids, moved }, with the rows it can go on to
+function fillTechnique(name, title, it) {
+  const [seconds, summary] = videos[name] ?? [], trains = muscles[name]?.[1], known = focus[name], at = shownItem ? shownItem.ids.indexOf(shownItem.id) : -1;
+  const step = (to, text, inner) => { const x = plan.items.find((p) => p.id === shownItem.ids[to]); return `<button type="button" class="btn small" data-step-to="${to}" ${x ? `aria-label="${text}: ${esc(x.name)}"` : "disabled"}>${inner}</button>`; };
+  $body.innerHTML = `<div class="row dialog-head"><h1 class="grow" id="technique-title">${esc(title)}</h1>
       <button type="button" class="iconbtn" data-close aria-label="Schließen">${icon("close")}</button></div>
+    ${it?.phase ? inPlan(it) : ""}
     ${summary ? `<p class="small">${esc(summary)}</p>` : ""}${trains ? `<p class="muted small">Trainiert: ${esc(trains)}</p>` : ""}
-    <img class="tech-img" src="/img/${esc(name)}-fokus.svg" alt="" width="240" height="240">
-    ${seconds ? `<button type="button" class="btn slim" data-clip="${esc(name)}">${icon("play")} Kurzvideo ansehen (${seconds} s)</button>` : ""}
-    <ol class="points">${focus[name].map(([what, how]) => `<li><b>${esc(what)}</b><span>${esc(how)}</span></li>`).join("")}</ol>
-    ${adviceList(advice[name])}`;
+    ${known ? `<img class="tech-img" src="/img/${esc(name)}-fokus.svg" alt="" width="240" height="240">` : it?.image ? img(it, "tech-img") : ""}
+    ${seconds ? `<button type="button" class="btn slim" data-clip="${esc(name)}">${icon("play")} Kurzvideo ansehen (${seconds}&nbsp;s)</button>` : ""}
+    ${known ? `<ol class="points">${known.map(([what, how]) => `<li><b>${esc(what)}</b><span>${esc(how)}</span></li>`).join("")}</ol>` : `<p class="muted small">Für diese Übung gibt es noch keine Technikpunkte und kein Video.</p>`}
+    ${adviceList(advice[name])}
+    <div class="dialog-foot">${shownItem?.ids.length > 1 ? `${step(at - 1, "Vorige", `${icon("left")} Vorige`)}<span class="muted small">${at + 1} von ${shownItem.ids.length}</span>${step(at + 1, "Nächste", `Nächste ${icon("right")}`)}` : ""}</div>`;
+  $technique.scrollTop = 0;
+}
+/** A dialog outside #app: the weight form underneath keeps what has been typed. */
+function openTechnique(name, title, play, it, ids) {
+  shownItem = it ? { id: it.id, ids, moved: false } : null;
+  fillTechnique(name, title, it);
   $technique.showModal();
   history.pushState({ ...history.state, technique: true }, "");
   const clip = play && $technique.querySelector("[data-clip]");
   if (clip) toggleClip(clip);
   $technique.scrollTop = 0;
+}
+/** A row of the plan: the other rows of its list are one tap away. */
+function openItem(row) {
+  const it = plan.items.find((p) => p.id === Number(row.dataset.item));
+  if (it) openTechnique(key(it), it.name, false, it, [...row.closest("ul").querySelectorAll("[data-item]")].map((el) => Number(el.dataset.item)));
+}
+function stepTechnique(button) {
+  const back = Number(button.dataset.stepTo) < shownItem.ids.indexOf(shownItem.id), it = plan.items.find((p) => p.id === shownItem.ids[button.dataset.stepTo]);
+  Object.assign(shownItem, { id: it.id, moved: true });
+  fillTechnique(key(it), it.name, it);
+  const buttons = [...$body.querySelectorAll("[data-step-to]")];
+  (back ? buttons : buttons.reverse()).find((b) => !b.disabled)?.focus({ preventScroll: true });
+  document.getElementById("technique-status").textContent = `${it.name}, ${shownItem.ids.indexOf(it.id) + 1} von ${shownItem.ids.length}`;
 }
 /** Technique video in place of the picture; loaded only when asked for. The button switches back. */
 function toggleClip(button) {
@@ -521,11 +599,21 @@ function toggleClip(button) {
   $technique.scrollTop = 0;
 }
 $technique.addEventListener("click", (e) => {
-  const clip = e.target.closest("[data-clip]");
+  const clip = e.target.closest("[data-clip]"), step = e.target.closest("[data-step-to]"), rir = e.target.closest("[data-toggle]");
   if (clip) toggleClip(clip);
+  else if (step) stepTechnique(step);
+  else if (rir) {
+    const open = !ui.open.has("rir");
+    ui.open[open ? "add" : "delete"]("rir");
+    rir.setAttribute("aria-expanded", open); $body.querySelector("[data-rir]").hidden = !open;
+  }
   else if (e.target === $technique || e.target.closest("[data-close]")) $technique.close();
 });
-$technique.addEventListener("close", () => $technique.querySelector("video")?.remove());
+$technique.addEventListener("close", () => {
+  $technique.querySelector("video")?.remove();
+  document.getElementById("technique-status").textContent = "";
+  if (shownItem?.moved) $app.querySelector(`[data-item="${shownItem.id}"]`)?.focus(); // back in the list where the user got to
+});
 
 // ---------- render & events ----------
 /** What identifies a control across a re-render. */
@@ -661,9 +749,11 @@ history.scrollRestoration = "manual";
 if (here().tab) ui.tab = here().tab; // reloaded on another tab
 if (here().past || here().technique) history.replaceState(here().tab ? { tab: here().tab } : null, "");
 function showTab(tab) {
+  const same = tab === ui.tab;
+  ui.scroll[ui.tab] = ui.past || ui.finished ? 0 : scrollY;
   if (tab !== ui.tab) { ui.unit = state?.suggested_unit ?? null; ui.week = null; } // a unit only looked at is not the one to start later
   ui.tab = tab; ui.past = ui.finished = ui.back = ui.asked = ui.error = null;
-  render(); scrollTo(0, 0);
+  render(); scrollTo(0, same ? 0 : ui.scroll[tab] ?? 0); // the tab that is already open leads to its top
 }
 /** Back to Heute, where the user left it. */
 function leavePast() {
@@ -706,19 +796,27 @@ $app.addEventListener("input", (e) => {
 });
 $app.addEventListener("toggle", (e) => {
   const id = e.target.dataset?.fold;
-  if (id) ui.open[e.target.open ? "add" : "delete"](id);
+  if (!id) return;
+  if (ui.tab === "plan" && e.target.open && !ui.open.has(id)) e.target.scrollIntoView({ block: "nearest" }); // opened just now, not by a re-render
+  ui.open[e.target.open ? "add" : "delete"](id);
 }, true);
 $app.addEventListener("click", (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   const d = t.dataset;
-  if (d.technique) openTechnique(d.technique, d.title, "play" in d);
+  if (d.item) openItem(t);
+  else if (d.technique) openTechnique(d.technique, d.title, "play" in d);
   else if (d.toggle) { ui.open[ui.open.has(d.toggle) ? "delete" : "add"](d.toggle); render(); }
-  else if (d.unit) { ui.unit = d.unit; render(); say(`${state.units.find((u) => u.id === d.unit).name}, ${$app.querySelectorAll("[data-technique]").length} Übungen`); }
+  else if (d.unit) { ui.unit = d.unit; render(); say(`${state.units.find((u) => u.id === d.unit).name}, ${plan.items.filter((p) => p.phase === state.phase && p.unit === d.unit).length} Übungen`); }
   else if ("weekctl" in d) { ui.week = ui.week !== null ? null : state.block_finished ? 1 : state.week; render(); }
   else if (d.pick) { ui.week = Number(d.pick); render(); say(`Planwoche ${ui.week}, noch nicht übernommen`); }
   else if (d.group !== undefined) { ui.group = d.group || null; render(); }
-  else if (d.phase) { ui.planPhase = Number(d.phase); render(); }
+  else if (d.phase) { ui.planPhase = Number(d.phase) === state.phase ? null : Number(d.phase); render(); say(`Phase ${d.phase}: ${PHASE_NAMES[d.phase]}`); }
+  else if (d.planUnit) {
+    ui.planUnit = d.planUnit; render(); say(`${state.units.find((u) => u.id === d.planUnit).name}, ${planItems(planAt()).length} Übungen`);
+    const title = document.getElementById("unit"); // further down in the list: start the new one at its top
+    if (title.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) title.scrollIntoView();
+  }
   else if (d.go !== undefined) { ui.error = null; ui.undo = null; goto(Number(d.go)); render(); }
   else if (d.set !== undefined) tapSet(Number(d.set));
   else if ("restStop" in d) { stopRest(); tick(); $app.querySelector("h1")?.focus({ preventScroll: true }); }
