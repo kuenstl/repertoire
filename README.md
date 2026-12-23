@@ -21,7 +21,9 @@ static assets. No framework, no frontend build.
   then a common mistake with its fix, an easier variant and when to stop.
   Every exercise also has a short silent video there (**Kurzvideo ansehen**), generated from the same figures: the movement,
   each point in turn, and typical mistakes followed by the correct form. It is loaded only when tapped.
-- **Plan** – all phases and units with targets and last weights.
+- **Plan** – one unit at a time, opening on the next one: phases with their weeks and deload, done units ticked, warm-up, targets
+  and (in the current phase) last weights. Tapping an exercise shows what the card says about it (cue, note, reserve, rest) above the
+  technique view, and "Vorige" / "Nächste" lead through the unit.
 - **Übungen** – all exercises by muscle group, with what they train, a one-sentence summary, explanation and video.
 - **Installable and offline** – add it to the home screen. After the first visit it opens without a connection, and a whole
   training can be done that way; entries are sent when the phone is online again. Videos are kept once watched.
