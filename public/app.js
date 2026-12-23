@@ -7,7 +7,7 @@ import { add, current, forget, pastSession, realId, sync, waiting } from "./stor
 import { createPlayer } from "./player.js";
 import scenes from "./scenes.js";
 
-const $app = document.getElementById("app"), $status = document.getElementById("status"), $net = document.getElementById("net");
+const $app = document.getElementById("app"), $status = document.getElementById("status"), $net = document.getElementById("net"), $return = document.getElementById("return");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const kg = (n) => (n === null || n === undefined ? "" : String(Math.round(n * 100) / 100).replace(".", ","));
 const dateDe = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "numeric" });
@@ -15,9 +15,11 @@ const UNIT_DAY = { A: "Dienstag", B: "Donnerstag", C: "Sonntag", C_home: "Sonnta
 const ICONS = { minus: "M5 12h14", plus: "M5 12h14M12 5v14", left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6L6 18", check: "M5 12.5l4.5 4.5L19 7.5", play: "M8 5.5v13l10.5-6.5z", pause: "M8.5 6v12M15.5 6v12", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", dumbbell: "M7 7.5v9M4 9.5v5M17 7.5v9M20 9.5v5M7 12h10", info: "M12 11v5.5M12 7.5h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
-const ui = { tab: "today", unit: null, index: null, group: null, error: null, session: null, savedAt: 0,
+const ui = { page: "today", // or "plan", "exercises": opened from Heute or from the overview of a training
+  unit: null, index: null, group: null, error: null, session: null, savedAt: 0,
   planPhase: null, planUnit: null, // picked in "Plan", null = where the plan is right now
-  scroll: {}, // how far each tab was scrolled when it was left
+  scroll: {}, // how far each page was scrolled when it was left
+  from: null, // the exercise that "back" leads to from the overview: { index, y }
   open: new Set(), // what the user has unfolded: survives a re-render
   undo: null, // the last entry and how to take it back
   finished: null, past: null, // a session shown after finishing it, or picked from the list
@@ -35,6 +37,7 @@ const store = {
 };
 let drafts = store.get("drafts", {}); // "session:item" -> what has been typed but not saved
 let rest = store.get("rest", null); // the running rest: { since, min, max, text }
+let place = store.get("place", null); // where the user is in the training: { session, index, from }
 
 /** Everything the user changes goes through here: it is on screen at once and is sent when there is a connection. */
 function change(c) {
@@ -117,7 +120,9 @@ function apply(data) {
   if (state && state.phase !== data.state.phase) ui.planPhase = null;
   ({ state, plan, exercises, finished } = data);
   const session = state.active_session?.id ?? null;
-  if (realId(ui.session) !== session) { ui.index = null; ui.undo = null; }
+  if (realId(ui.session) !== session) { ui.index = ui.from = ui.undo = null; }
+  if (place && session && realId(place.session) === session) { ui.index = place.index; if (here().overview) ui.from = place.from; } // the app was closed or reloaded in between
+  place = null;
   ui.session = session;
   ui.unit ??= state.suggested_unit;
   // Only those of the running session, which may have got its real id by now.
@@ -271,22 +276,27 @@ function restHtml() {
 function tick() {
   const sec = rest ? Math.max(0, Math.floor((Date.now() - rest.since) / 1000)) : 0;
   if (rest && sec > rest.max + 600) stopRest(); // forgotten
-  const box = $app.querySelector("[data-rest]");
-  if (rest && !rest.told && sec >= rest.min) {
+  const box = $app.querySelector("[data-rest]"), clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`, ready = rest && sec >= rest.min;
+  if (rest && !rest.told && ready) {
     rest.told = true;
     store.set("rest", rest);
     if (sec < rest.min + 5) { navigator.vibrate?.(200); say("Pause vorbei."); }
   }
+  const back = $return.querySelector("[data-back-rest]");
+  if (back) { back.textContent = rest ? `· Pause ${clock}${ready ? ", bereit" : ""}` : ""; back.classList.toggle("ready", !!ready); }
   if (!box) return;
   box.hidden = !rest;
   if (!rest) return;
-  box.classList.toggle("ready", sec >= rest.min);
-  box.querySelector("[data-clock]").textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  box.querySelector("[data-rest-text]").textContent = sec >= rest.min ? `bereit (Pause ${rest.text})` : `von ${rest.text} Pause`;
+  box.classList.toggle("ready", ready);
+  box.querySelector("[data-clock]").textContent = clock;
+  box.querySelector("[data-rest-text]").textContent = ready ? `bereit (Pause ${rest.text})` : `von ${rest.text} Pause`;
 }
 setInterval(tick, 1000);
 
 // ---------- Heute ----------
+/** The way to the plan and to all exercises: at hand, but below what is done today. */
+const lookUp = () => `<nav aria-label="Nachschlagen"><h2>Nachschlagen</h2><div class="card"><ul class="list">${[["plan", "12-Wochen-Plan", "Alle Phasen und Einheiten"], ["exercises", `Alle Übungen (${exercises.length})`, "Nach Muskelgruppe, mit Bewegung und Technik"]]
+  .map(([page, title, meta]) => `<li><button type="button" class="rowbtn" data-page="${page}"><span class="grow"><span class="name">${title}</span><br><span class="meta">${meta}</span></span>${icon("right")}</button></li>`).join("")}</ul></div></nav>`;
 function sessionRow(s) {
   return `<li><button type="button" class="rowbtn" data-past="${s.id}"><span class="grow"><span class="name">${esc(dateDe(s.date))} · ${unitShort(s.unit)}</span><br>
     <span class="meta">${String(ui.asked?.id) === String(s.id) ? "Lädt …" : `Woche ${s.week} · ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? " · läuft" : ""}`}</span></span>${icon("right")}</button></li>`;
@@ -327,7 +337,7 @@ function viewToday() {
     <p class="muted">Phase ${state.phase}: ${esc(state.phase_name)} · ${dateDe(state.today)}</p>
     ${ui.week !== null ? weekControl() : ""}
     ${hint ? `<p class="hint">${esc(hint)}${cut}</p>` : ""}
-    ${state.recent_sessions.length ? "" : `<p class="hint">Drei Einheiten pro Woche: A am Dienstag, B am Donnerstag, C am Sonntag. Jede beginnt mit dem Aufwärmen. Eine Übung antippen zeigt, worauf du achten sollst.</p>`}
+    ${state.recent_sessions.length ? "" : `<p class="hint">Drei Einheiten pro Woche: A am Dienstag, B am Donnerstag, C am Sonntag. Jede beginnt mit dem Aufwärmen. Eine Übung antippen zeigt, worauf du achten sollst. Der ganze Plan und alle Übungen stehen weiter unten.</p>`}
     ${complete ? `<p class="hint ok"><b>Alle 3 Einheiten dieser Woche erledigt.</b> ${over ? "" : state.week === 12 ? "Das war die letzte Woche des Plans." : `Weiter am ${UNIT_DAY[next]} mit Einheit ${next}.`}</p>`
       : today ? `<p class="hint ok">Heute schon trainiert: Einheit ${unitShort(today.unit)}.</p>` : ""}
     <h2>Einheit <span class="muted">· ${done.size} von 3 diese Woche erledigt</span></h2>
@@ -336,6 +346,7 @@ function viewToday() {
     <h2>${items.length} Übungen</h2>
     <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.sets_today, state.week)).join("")}</ul></div>
     ${short ? `<p class="muted small">${short}</p>` : ""}
+    ${lookUp()}
     ${state.recent_sessions.length ? `<h2>Letzte Einheiten</h2><div class="card"><ul class="list">${state.recent_sessions.map(sessionRow).join("")}</ul></div>` : ""}
     ${installLine()}${accountLine()}
     <div class="bar startbar"><div data-error></div>
@@ -358,8 +369,7 @@ const counts = (s) => {
 const countText = ({ done, skipped, open }) => `${done} erledigt${skipped ? `, ${skipped} übersprungen` : ""}${open ? `, ${open} offen` : ""}`;
 
 function viewPast(s) {
-  return `<button class="link back" data-back>${icon("left")} Zurück</button>
-    <h1 tabindex="-1">${esc(s.unit_name)}</h1>
+  return `<h1 tabindex="-1">${esc(s.unit_name)}</h1>
     <p class="muted">${esc(dateDe(s.date))} · Woche ${s.week} · ${countText(counts(s))}</p>
     ${s.note ? `<p>${esc(s.note)}</p>` : ""}
     ${loggedList(s)}
@@ -391,19 +401,26 @@ function firstOpen(s) {
 }
 const undoHtml = () => (ui.undo ? `<div class="undo"><span>${esc(ui.undo.text)}</span><button type="button" data-undo>Rückgängig</button></div>` : "");
 
+/** As long as nothing is logged, a unit started by mistake can be swapped. */
+const OTHER_UNIT = `<button type="button" class="link" data-other>Andere Einheit wählen</button>`;
 function viewOverview(s) {
   const c = counts(s), n = s.items.length;
+  const earlier = state.recent_sessions.filter((x) => x.id !== s.id);
   const right = ({ log, ...it }) => (!log ? '<span class="muted">offen</span>' : log.status === "skipped" ? '<span class="muted">übersprungen</span>' : `<b>${weightText(it, log.weight_kg) ?? "erledigt"}</b>`);
-  return `${undoHtml()}<h1 tabindex="-1">${!c.open ? "Geschafft" : c.open === n ? "Alle Übungen" : `Noch ${c.open} offen`}</h1>
+  return `${undoHtml()}<h1 tabindex="-1">${!c.open ? "Geschafft" : c.open === n ? "Übersicht" : `Noch ${c.open} offen`}</h1>
     <p class="muted">${countText(c)}. Antippen, um einen Eintrag zu öffnen.</p>
     <div class="card"><ul class="list">${s.items.map((it, i) =>
       `<li><button type="button" class="rowbtn" data-go="${i}">${label(it)}${img(it, "thumb")}${rowText(it, dose(it, it.sets_today))}<span class="right">${right(it)}</span></button></li>`).join("")}</ul></div>
     ${checklist("cooldown", s, true)}
     ${AFTERWARDS}
+    ${fold("progress", "<h2>Wann steigern?</h2>", PROGRESS)}
     <div data-error></div>
     <div class="actions">${c.open ? `<button class="btn primary" data-go="${firstOpen(s)}" data-focus="next-open">Zur nächsten offenen Übung</button>
       <button class="btn" data-finish>Trotzdem abschließen</button>` : `<button class="btn primary" data-finish>Training abschließen</button>`}
-      <button class="link" data-abort>Training abbrechen und Einträge löschen</button></div>`;
+      ${c.open === n ? OTHER_UNIT : `<button class="link" data-abort>Training abbrechen und Einträge löschen</button>`}</div>
+    ${lookUp()}
+    ${earlier.length ? fold("recent", "<h2>Letzte Einheiten</h2>", `<ul class="list">${earlier.map(sessionRow).join("")}</ul>`) : ""}
+    <div class="restbar">${restHtml()}</div>`;
 }
 
 function setsHtml(s, it) {
@@ -449,9 +466,10 @@ function viewExercise(s) {
         </div>
       </article>
       <div class="exnav"><button type="button" class="iconbtn" data-go="${ui.index - 1}" data-focus="prev" aria-label="Vorige Übung" ${ui.index ? "" : "disabled"}>${icon("left")}</button>
-        <button type="button" class="btn small" data-go="${n}" data-focus="overview">${icon("list")} Alle Übungen</button>
+        <button type="button" class="btn small" data-go="${n}" data-focus="overview">${icon("list")} Übersicht</button>
         <button type="button" class="iconbtn" data-go="${ui.index + 1}" data-focus="next" aria-label="${ui.index + 1 < n ? "Nächste Übung" : "Zum Abschluss"}">${icon("right")}</button></div>
       <p class="small muted nextup">${nextUp ? `Danach: ${esc(nextUp.name)}${nextUp.note ? ` (${esc(nextUp.note)})` : ""}` : "Danach: Abschluss und Cool-down"}</p>
+      ${ui.index === 0 && s.items.every((x) => !x.log) ? `<div class="other">${OTHER_UNIT}</div>` : ""}
       <div class="bar">${restHtml()}<div data-error></div>
         ${log ? `<p class="state ${log.status}">${log.status === "done" ? "Erledigt. Änderungen hier speichern:" : "Übersprungen"}</p>` : ""}
         <div class="bar-row">${showWeight ? stepper : ""}<button class="btn primary" type="submit">${log?.status === "done" ? "Speichern" : "Erledigt"}</button></div></div>
@@ -463,13 +481,13 @@ function viewSession(s) {
   const bar = s.items.map((it, i) => `<i class="${it.log?.status ?? ""} ${i === ui.index ? "cur" : ""}"></i>`).join("");
   return `<div class="row top"><p class="grow"><b>${esc(s.unit_name)}</b> · Woche ${s.week}</p><span class="muted small">${ui.index < n ? `${ui.index + 1} von ${n}` : `${n - c.open} von ${n}`}</span></div>
     <div class="steps" role="img" aria-label="${countText(c)}">${bar}</div>
-    ${c.open === n && !ui.index ? `<button class="link back" data-other>${icon("left")} Andere Einheit wählen</button>` : ""}
     ${ui.index >= n ? viewOverview(s) : undoHtml() + viewExercise(s)}`;
 }
 
 // ---------- Plan ----------
-/** Phase and unit on screen: what was picked, else where the plan is right now. */
-const planAt = () => ({ phase: ui.planPhase ?? state.phase, unit: ui.planUnit ?? state.suggested_unit });
+/** Phase and unit on screen: what was picked, else the running training, else what is next. */
+const planNow = () => state.active_session ?? { phase: state.phase, unit: state.suggested_unit };
+const planAt = () => ({ phase: ui.planPhase ?? planNow().phase, unit: ui.planUnit ?? planNow().unit });
 const planItems = ({ phase, unit }) => plan.items.filter((it) => it.phase === phase && it.unit === unit);
 function phaseLine(p, cut) {
   const now = state.block_finished ? "Plan abgeschlossen" : `aktuell ist Woche ${state.week}`, last = weekHint(p * 4, false).replace(/(\d)–(\d)/g, "$1\u2060–\u2060$2"); // a range stays in one line
@@ -496,7 +514,7 @@ function viewPlan() {
     ${phaseLine(p, cut)}
     ${seg("Einheit", state.units.map((u) => button(`data-plan-unit="${u.id}"`, u.id === unit, esc(u.name.replace("Einheit ", "")), unitMark(u.id, running))))}
     <h2 class="unit-title" id="unit">${esc(state.units.find((u) => u.id === unit).name)} <span class="muted">· ${unit === "C_home" ? "statt Einheit C" : UNIT_DAY[unit]}</span></h2>
-    ${items.length ? `<p class="muted small">${unit === "C_home" ? "Nur mit Körpergewicht. " : ""}Antippen: worauf achten, Reserve, Pause, Video.</p>
+    ${items.length ? `<p class="muted small">${unit === "C_home" ? "Nur mit Körpergewicht. " : ""}Antippen: Bewegung, worauf achten, Reserve, Pause.</p>
     ${checklist("warmup", { ...at, items })}
     <div class="card"><ul class="list">${items.map((it) => itemRow(it, it.sets_today)).join("")}</ul></div>
     ${short ? `<p class="muted small">${short}</p>` : ""}
@@ -649,20 +667,30 @@ $technique.addEventListener("close", () => {
 const focusKey = (el) => el.dataset.focus ?? (el.name ? `name:${el.name}` : JSON.stringify(el.dataset));
 const FOCUSABLE = "button, input, summary, a";
 let shown = null;
+/** The one way back, from the plan, the exercises and a past session. In a training it also shows the running rest. */
+function renderReturn() {
+  const training = !!state?.active_session, button = $return.firstElementChild;
+  $return.hidden = !state || (ui.page === "today" && !ui.past);
+  if (button.dataset.training === String(training)) return;
+  button.dataset.training = training;
+  button.setAttribute("aria-label", training ? "Zurück zum Training" : "Zurück zu Heute");
+  button.innerHTML = `${icon("left")} ${training ? 'Training <span class="clock" data-back-rest></span>' : "Heute"}`;
+}
+/** Keyboard focus stays clear of what is stuck to the bottom of the screen, however high that is right now. */
+const covered = new ResizeObserver(([e]) => document.documentElement.style.setProperty("--covered", `${e.target.offsetHeight}px`));
 function render(quiet) {
-  document.querySelectorAll(".tabs button").forEach((b) => {
-    const on = b.dataset.tab === ui.tab;
-    b.classList.toggle("on", on);
-    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
-    if (b.dataset.tab === "today") b.textContent = state?.active_session ? "Training" : "Heute";
-  });
+  renderReturn();
   if (!state) { if (problem) $app.innerHTML = viewLoadError(); return; }
   const s = state.active_session, active = document.activeElement;
   const had = $app.contains(active) ? { key: active.matches("summary") ? active.parentElement.dataset.fold : focusKey(active), at: active.selectionStart } : null;
-  const [title, body] = ui.tab === "plan" ? ["Plan", viewPlan()] : ui.tab === "exercises" ? ["Übungen", viewExercises()]
-    : ui.past ? [ui.past.unit_name, viewPast(ui.past)] : s ? [s.items[ui.index ?? firstOpen(s)]?.name ?? "Überblick", viewSession(s)] : ui.finished ? ["Geschafft", viewFinished(ui.finished)] : ["Heute", viewToday()];
+  const [title, body] = ui.page === "plan" ? ["Plan", viewPlan()] : ui.page === "exercises" ? ["Übungen", viewExercises()]
+    : ui.past ? [ui.past.unit_name, viewPast(ui.past)] : s ? [s.items[ui.index ?? firstOpen(s)]?.name ?? "Übersicht", viewSession(s)] : ui.finished ? ["Geschafft", viewFinished(ui.finished)] : ["Heute", viewToday()];
+  store.set("place", s && { session: s.id, index: ui.index, from: ui.from });
   if (quiet && body === shown) return;
   $app.innerHTML = shown = body;
+  covered.disconnect();
+  const bottom = $app.querySelector(".bar, .restbar");
+  if (bottom) covered.observe(bottom);
   document.title = `${title} – Trainingsplan`;
   tick();
   if (ui.error) showError();
@@ -752,7 +780,7 @@ async function openPast(id) {
   }
   ui.back = { y: scrollY, id };
   ui.past = session; ui.toHeading = true;
-  history.pushState({ past: true }, "");
+  history.pushState({ ...here(), past: true }, "");
   render(); scrollTo(0, 0);
 }
 const onScreen = () => state.active_session.items[ui.index];
@@ -770,21 +798,32 @@ function tapSet(i) {
   render();
 }
 
-// ---------- back gesture ----------
-// Heute is the bottom entry of the browser history. Another tab, a past session and the technique view lie on top, so "back" leads to Heute before it leaves the app.
+// ---------- pages and the back gesture ----------
+// Heute, or the running training, is the bottom entry of the browser history. The overview of a training, a page to look something up,
+// a past session and the technique view each lie on top as one entry, so "back" always closes just what was opened last.
 const here = () => history.state ?? {};
-const deep = (h) => !!(h.tab || h.past);
-history.scrollRestoration = "manual";
-if (here().tab) ui.tab = here().tab; // reloaded on another tab
-if (here().past || here().technique) history.replaceState(here().tab ? { tab: here().tab } : null, "");
-function showTab(tab) {
-  const same = tab === ui.tab;
-  ui.scroll[ui.tab] = ui.past || ui.finished ? 0 : scrollY;
-  if (tab !== ui.tab) { ui.unit = state?.suggested_unit ?? null; ui.week = null; } // a unit only looked at is not the one to start later
-  ui.tab = tab; ui.past = ui.finished = ui.back = ui.asked = ui.error = null;
-  render(); scrollTo(0, same ? 0 : ui.scroll[tab] ?? 0); // the tab that is already open leads to its top
+/** Take layers off the current entry that are not on screen (any more). */
+function drop(...layers) {
+  const left = Object.entries(here()).filter(([name]) => !layers.includes(name));
+  history.replaceState(left.length ? Object.fromEntries(left) : null, "");
 }
-/** Back to Heute, where the user left it. */
+history.scrollRestoration = "manual";
+if (here().page) ui.page = here().page; // reloaded there
+if (here().past || here().technique) drop("past", "technique");
+function showPage(page) {
+  const before = ui.page;
+  ui.scroll[before] = scrollY;
+  ui.unit = state?.suggested_unit ?? null; ui.week = null; // a unit only looked at is not the one to start later
+  ui.page = page; ui.past = ui.finished = ui.back = ui.asked = ui.error = null;
+  ui.toHeading = true;
+  render(); scrollTo(0, ui.scroll[page] ?? 0);
+  if (page === "today") $app.querySelector(`[data-page="${before}"]`)?.focus({ preventScroll: true }); // where it was opened
+}
+function openPage(page) {
+  showPage(page);
+  history.pushState({ ...here(), page }, "");
+}
+/** Back to Heute or to the overview of the training, where the user left it. */
 function leavePast() {
   const { y = 0, id } = ui.back ?? {};
   ui.past = ui.finished = ui.back = ui.error = null;
@@ -793,23 +832,33 @@ function leavePast() {
   render(); scrollTo(0, y);
   row()?.focus({ preventScroll: true });
 }
+/** The overview has been left for an exercise, or with the end of the training: its entry in the history goes too. */
+function closeOverview() {
+  ui.from = null;
+  if (here().overview) history.back();
+}
 addEventListener("popstate", () => {
-  const h = here();
+  const h = here(), s = state?.active_session;
   if ($technique.open && !h.technique) $technique.close();
-  if (h.technique) history.replaceState(h.tab ? { tab: h.tab } : h.past ? { past: true } : null, ""); // "forward" does not open it again
-  if ((h.tab ?? "today") !== ui.tab) showTab(h.tab ?? "today");
-  else if (ui.past && !h.past) leavePast();
-  else if (h.past && !ui.past) history.replaceState(null, "");
+  if (h.technique) drop("technique"); // "forward" does not open it again
+  if ((h.page ?? "today") !== ui.page) showPage(h.page ?? "today");
+  if (ui.past && !h.past) leavePast();
+  else if (h.past && !ui.past) drop("past");
+  if (ui.from && !h.overview) {
+    const { index, y } = ui.from;
+    ui.from = null;
+    if (s && ui.index === s.items.length) { goto(index); render(); scrollTo(0, y); }
+  } else if (h.overview && !ui.from) { // "forward"
+    if (!s) drop("overview");
+    else if (ui.page === "today") { ui.from = { index: ui.index, y: scrollY }; goto(s.items.length); render(); }
+  }
 });
 $technique.addEventListener("close", () => { if (here().technique) history.back(); });
 
-document.querySelector(".tabs").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-tab]");
-  if (!b) return;
-  const tab = b.dataset.tab, from = here();
-  showTab(tab);
-  if (tab === "today") { if (deep(from)) history.back(); }
-  else if (from.tab !== tab) history[deep(from) ? "replaceState" : "pushState"]({ tab }, "");
+$return.addEventListener("click", () => {
+  ui.savedAt = Date.now(); // the second half of a double tap must not hit "Erledigt", which is in the same place
+  if (ui.past) leavePast(); else showPage("today");
+  if (here().past || here().page) history.back();
 });
 $app.addEventListener("submit", (e) => {
   const form = e.target.closest("form[data-log]");
@@ -826,7 +875,7 @@ $app.addEventListener("input", (e) => {
 $app.addEventListener("toggle", (e) => {
   const id = e.target.dataset?.fold;
   if (!id) return;
-  if (ui.tab === "plan" && e.target.open && !ui.open.has(id)) e.target.scrollIntoView({ block: "nearest" }); // opened just now, not by a re-render
+  if (ui.page === "plan" && e.target.open && !ui.open.has(id)) e.target.scrollIntoView({ block: "nearest" }); // opened just now, not by a re-render
   ui.open[e.target.open ? "add" : "delete"](id);
 }, true);
 $app.addEventListener("click", (e) => {
@@ -840,13 +889,21 @@ $app.addEventListener("click", (e) => {
   else if ("weekctl" in d) { ui.week = ui.week !== null ? null : state.block_finished ? 1 : state.week; render(); }
   else if (d.pick) { ui.week = Number(d.pick); render(); say(`Planwoche ${ui.week}, noch nicht übernommen`); }
   else if (d.group !== undefined) { ui.group = d.group || null; render(); }
-  else if (d.phase) { ui.planPhase = Number(d.phase) === state.phase ? null : Number(d.phase); render(); say(`Phase ${d.phase}: ${PHASE_NAMES[d.phase]}`); }
+  else if (d.phase) { ui.planPhase = Number(d.phase) === planNow().phase ? null : Number(d.phase); render(); say(`Phase ${d.phase}: ${PHASE_NAMES[d.phase]}`); }
   else if (d.planUnit) {
     ui.planUnit = d.planUnit; render(); say(`${state.units.find((u) => u.id === d.planUnit).name}, ${planItems(planAt()).length} Übungen`);
     const title = document.getElementById("unit"); // further down in the list: start the new one at its top
     if (title.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) title.scrollIntoView();
   }
-  else if (d.go !== undefined) { ui.error = null; ui.undo = null; goto(Number(d.go)); render(); }
+  else if (d.go !== undefined) {
+    const to = Number(d.go), overview = to === state.active_session.items.length;
+    ui.error = ui.undo = null;
+    if (overview && !ui.from) { ui.from = { index: ui.index, y: scrollY }; history.pushState({ overview: true }, ""); }
+    goto(to);
+    if (!overview) closeOverview();
+    render();
+  }
+  else if (d.page) openPage(d.page);
   else if (d.set !== undefined) tapSet(Number(d.set));
   else if ("restStop" in d) { stopRest(); tick(); $app.querySelector("h1")?.focus({ preventScroll: true }); }
   else if (d.step) {
@@ -864,10 +921,10 @@ $app.addEventListener("click", (e) => {
   });
   else if ("install" in d) { ui.install.prompt(); ui.install = null; render(); }
   else if (d.past) openPast(d.past);
-  else if ("back" in d) { leavePast(); if (here().past) history.back(); }
+  else if ("back" in d) leavePast(); // "Fertig"
   else if ("other" in d) {
     const { id } = state.active_session, typed = Object.keys(drafts).some((k) => k.startsWith(`${id}:`));
-    if (!typed || confirm("Andere Einheit wählen? Was du hier eingetippt hast, geht verloren.")) save(() => { change({ type: "delete", session: id }); goto(null); });
+    if (!typed || confirm("Andere Einheit wählen? Was du hier eingetippt hast, geht verloren.")) save(() => { change({ type: "delete", session: id }); closeOverview(); goto(null); });
   }
   else if ("start" in d) save(() => { change({ type: "start", unit: ui.unit, week: state.week }); goto(null); });
   else if (d.skip) save(() => logItem(Number(d.skip), "skipped"));
@@ -884,9 +941,9 @@ $app.addEventListener("click", (e) => {
     const { id } = state.active_session;
     ui.unit = null;
     change({ type: "finish", session: id });
-    ui.finished = finished[realId(id)] ?? null; goto(null);
+    ui.finished = finished[realId(id)] ?? null; closeOverview(); goto(null);
   });
-  else if ("abort" in d && confirm("Training abbrechen? Die Einträge dieser Einheit werden gelöscht.")) save(() => { change({ type: "delete", session: state.active_session.id }); goto(null); });
+  else if ("abort" in d && confirm("Training abbrechen? Die Einträge dieser Einheit werden gelöscht.")) save(() => { change({ type: "delete", session: state.active_session.id }); closeOverview(); goto(null); });
 });
 $app.addEventListener("click", (e) => {
   if (!e.target.closest("[data-logout]")) return;
