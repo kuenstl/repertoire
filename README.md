@@ -72,6 +72,7 @@ static assets. No framework, no frontend build.
 | `public/muscles.js` | Muscle group and trained muscles per exercise, edited by hand |
 | `public/focus.js` | What to watch per exercise: technique points and where they are on the body |
 | `public/scenes.js` | How each exercise moves, and what the figure shows per technique point |
+| `public/physics.js` | How the figure moves: controlled movements, free flight, and the pendulum of the kettlebell |
 | `public/rig.js` | Drawing kit: body with fixed limb lengths, equipment, arrows, markers, and the colours of the units (`FIELDS`) |
 | `public/figure.js` | One frame of the moving figure as SVG, and how its scenes repeat |
 | `public/player.js` | Plays the figure in the technique view |
@@ -169,6 +170,9 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 - To check a motion, open the exercise in the app, or run `npm run videos -- --sheet sheet.png <name>` for a contact sheet (needs
   a global Playwright with Chromium). The MP4 files are kept for now but not used by the app, so they need no new
   rendering after a change; `npm run videos -- <name>` does it (needs ffmpeg too).
+- How the figure moves is in `physics.js`. Movements under control of the muscles run from pose to pose with as little jerk as possible (`smooth`). Squat jump, box jump,
+  pogo hops and kettlebell swing obey gravity instead: in their tracks a third entry, `"even"`, hands the timing to the pose. The numbers in `swing` (`scenes.js`) fit
+  together; after changing one, the others need a new search. Tests check the flight curves, that the bell comes back, and that no joint jumps in any exercise.
 - After changing a pose in `poses.js`, `rig.js` or `scenes.js`, or a point in `focus.js`, run `npm run icons` and `npm run sw`.
 - A new exercise for everybody needs a pose in `poses.js`, technique points in `focus.js`, a scene in `scenes.js`, entries in
   `advice.js`, `muscles.js` and `TRAITS` in `src/training.ts`, and a new migration that inserts it (see `0005_more_exercises.sql`); then `npm run icons` and
