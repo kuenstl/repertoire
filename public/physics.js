@@ -1,14 +1,16 @@
-// The little physics the fast exercises need: free flight, and a kettlebell that swings like a pendulum. Everything else is eased in figure.js.
+// The little physics the figure needs: how a hand or a trunk is moved on purpose, free flight, and a kettlebell that swings like a pendulum.
 // Units of the drawing (y down) and seconds. The figure is about 195 units tall; taken as 1.75 m, one unit is 9 mm.
 export const G = 1090;
 
+/** Take-off speed of a jump of the given height. */
+export const speedFor = (height) => Math.sqrt(2 * G * height);
 /** Seconds from take-off to the highest point, for a jump of the given height. The way down takes as long. */
 export const airTime = (height) => Math.sqrt((2 * height) / G);
 /** Seconds to get from rest to the speed of that jump (or, landing, back to rest) over the given distance, with an even force. */
-export const pushTime = (height, distance) => (2 * distance) / Math.sqrt(2 * G * height);
+export const pushTime = (height, distance) => (2 * distance) / speedFor(height);
 
-/** 0 to 1 with no jerk at either end. */
-const smooth = (x) => { const k = Math.max(0, Math.min(1, x)); return k ** 3 * (10 - 15 * k + 6 * k * k); };
+/** 0 to 1 the way people move from rest to rest: with as little jerk as possible (Flash & Hogan 1985). Used for every movement that muscles control throughout. */
+export const smooth = (x) => { const k = Math.max(0, Math.min(1, x)); return Math.min(1, k ** 3 * (10 - 15 * k + 6 * k * k)); };
 
 /**
  * One cycle of a kettlebell swing, from the lowest point back to it. Only the hips do work: `shoulder(h)` is where they carry the

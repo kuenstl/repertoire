@@ -25,7 +25,8 @@ export function joint(from, to, a, b, bend) {
     return [from[0] + ((to[0] - from[0]) * a) / (a + b), from[1] + ((to[1] - from[1]) * a) / (a + b)];
   }
   const along = d >= a + b ? (d * a) / (a + b) : (a * a - b * b + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, a * a - along * along)) * (d >= a + b ? 0 : 1);
+  // Close to full stretch the exact height would shoot up from 0, and the joint would snap; this lets it start gently (at most 2 units less).
+  const exact = Math.sqrt(Math.max(0, a * a - along * along)) * (d >= a + b ? 0 : 1), h = exact ** 2 / Math.hypot(exact, 5);
   const ux = (to[0] - from[0]) / d, uy = (to[1] - from[1]) / d;
   const base = [from[0] + ux * along, from[1] + uy * along];
   const [tx, ty] = TOWARDS[bend];

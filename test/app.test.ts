@@ -5,7 +5,7 @@ import focus from "../public/focus.js";
 import muscles, { groups } from "../public/muscles.js";
 import { ORIGINAL, parseReps, position, setsToday, summarise } from "../public/rules.js";
 import { combine } from "../public/store.js";
-import { repeats, stage } from "../public/figure.js";
+import { repeats, stage, track } from "../public/figure.js";
 import poses from "../public/poses.js";
 import { G, airTime, pendulum, pushTime } from "../public/physics.js";
 import { onField, posed, svg, warnings } from "../public/rig.js";
@@ -105,8 +105,9 @@ describe("physics of the fast exercises", () => {
     expect((2 * 43) / pushTime(high, 43)).toBeCloseTo(speed); // an even push from rest ends at twice its mean speed
   });
   it("moves the hip in the air by gravity alone", () => {
-    const v = repeats("squat-jump-landung"), hip = (d: number) => (posed("jump", () => v.whole.view({ d, e: 0 }), v.whole.hide).joints as Record<string, number[]>).hip[1], t = airTime(hip(2) - hip(3)), k = 0.1;
-    for (const d of [2.2, 2.5, 2.8, 3.2, 3.5, 3.8]) expect((hip(d - k) - 2 * hip(d) + hip(d + k)) / (k * t) ** 2 / G).toBeCloseTo(1);
+    const v = repeats("squat-jump-landung"), hip = (d: number) => (posed("jump", () => v.whole.view({ d, e: 0 }), v.whole.hide).joints as Record<string, number[]>).hip[1], k = 0.1;
+    for (const [d, end] of [[2.2, 2], [2.5, 2], [2.8, 2], [3.2, 4], [3.5, 4], [3.8, 4]]) // on the way up, on the way down
+      expect((hip(d - k) - 2 * hip(d) + hip(d + k)) / (k * airTime(hip(end) - hip(3))) ** 2 / G).toBeCloseTo(1);
   });
   it("brings the kettlebell back to where the swing began, without a stop between two swings", () => {
     const still = pendulum(() => [0, 0], { from: -120, length: 76, period: 2 * Math.PI * Math.sqrt(76 / G) * 1.0174, up: 0.4, hinge: 0.9, down: 0.4 });
@@ -115,6 +116,25 @@ describe("physics of the fast exercises", () => {
     expect(Math.abs(swing.left)).toBeLessThan(0.1);
     for (const end of [0.001, 0.999]) expect(Math.abs(swing.at(end).arm - swing.at(0).arm)).toBeLessThan(0.05); // it turns round at rest
     expect(swing.at(0.5).arm).toBeCloseTo(-13, 0); // chest height
+  });
+});
+
+describe("joints", () => {
+  it("never let a hand, foot, knee or elbow jump from one place to another", () => {
+    const h = 1 / 60, metre = 0.009;
+    for (const name of Object.keys(scenes) as (keyof typeof scenes)[]) {
+      const v = repeats(name);
+      [v.whole, ...v.cues].forEach((s, i) => {
+        const at = (t: number) => posed(name, () => s.view({ d: track(s.d, t), e: track(s.e, t), w: (v.walks ?? 0) * t, err: s.err }), s.hide).joints as Record<string, number[]>;
+        let [a, b] = [at(0), at(h)], worst = 0;
+        for (let t = 2 * h; t <= s.dur; t += h) {
+          const c = at(t);
+          for (const j in c) if (a[j] && b[j]) worst = Math.max(worst, (Math.hypot(a[j][0] - 2 * b[j][0] + c[j][0], a[j][1] - 2 * b[j][1] + c[j][1]) / h) * metre);
+          [a, b] = [b, c];
+        }
+        expect([name, i, worst < 8 ? "smooth" : `a joint changes its speed by ${worst.toFixed(1)} m/s at once`]).toEqual([name, i, "smooth"]); // a landing on stiff legs stays below 7
+      });
+    }
   });
 });
 

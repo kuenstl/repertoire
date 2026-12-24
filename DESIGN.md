@@ -288,7 +288,7 @@ All are drawn by `public/rig.js` from one body with fixed limb lengths; pictogra
 Colours are passed in with `onField(unit)`; list figures use `PAPER` and `NIGHT`. After a change in the drawing kit, compare all figures, on all fields and on dark paper.
 
 ### Motion
-Figures move at the speed of the real exercise. In the squat jump and the kettlebell swing gravity sets it (`public/physics.js`): no stop at take-off or between two swings.
+Figures move at the speed of the real exercise. Controlled movements start and stop softly; in jumps, hops and the kettlebell swing gravity sets the pace (`public/physics.js`). No joint may jump from one place to another.
 
 Colour changes take .15s; a finished set takes .3s and a finished rest .35s with cubic-bezier(.16, 1, .3, 1); the rest line moves linearly. All of it applies only without `prefers-reduced-motion`. With it, the technique figure shows a still picture until the user presses play.
 

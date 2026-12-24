@@ -1,11 +1,11 @@
 // One frame of the moving figure: a pose from scenes.js with the markers of the technique point from focus.js.
 // Pure functions that return SVG as text, used by the app (player.js) and by the video files (scripts/build-videos.mjs).
 import focus from "./focus.js";
+import { smooth } from "./physics.js";
 import { COVERED, FLOOR, floor, posed, ringPath } from "./rig.js";
 import scenes from "./scenes.js";
 
 export const clamp = (x) => Math.max(0, Math.min(1, x));
-const ease = (x) => (1 - Math.cos(Math.PI * clamp(x))) / 2;
 export const out = (x) => 1 - (1 - clamp(x)) ** 3;
 /** Opacity of something visible from a to b. */
 export const vis = (t, a, b, d = 0.3) => Math.min(out((t - a) / d), clamp((b - t) / d));
@@ -13,13 +13,13 @@ export const n = (v) => String(Math.round(v * 100) / 100);
 export const group = (o, s) => (o > 0.002 ? `<g opacity="${n(o)}">${s}</g>` : "");
 
 /** Value of a [seconds, value] track. A third entry "even" means at an even speed up to there: the pose itself knows how it speeds up and slows down. */
-function track(keys, t) {
+export function track(keys, t) {
   if (!keys) return 0;
   let i = keys.findIndex(([at]) => at > t);
   if (i === -1) return keys.at(-1)[1];
   if (i === 0) return keys[0][1];
   const [a, x] = keys[i - 1], [b, y, how] = keys[i], k = (t - a) / (b - a);
-  return x + (y - x) * (how === "even" ? k : ease(k));
+  return x + (y - x) * (how === "even" ? k : smooth(k));
 }
 
 /** Scenes with absolute times. The main view must go on where it last stopped; a scene with its own view has its own progress. */
