@@ -25,11 +25,11 @@ async function api(request: Request, env: Env, user: User, path: string): Promis
 
   if (path === "/api/state" && m === "GET") return json({ ...(await core.status(db, me, env)), account: { id: me, email: user.email, demo: env.DEMO === "1" } });
   if (path === "/api/plan" && m === "GET") {
-    const w = await core.weekOf(db, me, core.today(env));
+    const plan = await core.findPlan(db, me), w = await core.weekOf(db, me, core.today(env), plan);
     // "last" is for starting a session without a connection, see public/store.js.
     const last = await core.lastTime(db, me);
     const items = (await core.getPlan(db, me)).map((it) => ({ ...it, last: last.get(it.exercise_id as string) ?? null,
-      ...(it.phase === w.phase && { sets_today: core.setsToday(it.sets as number | null, w.week) }) }));
+      ...(it.phase === w.phase && { sets_today: core.setsToday(plan.structure, it.sets as number | null, w.week) }) }));
     return json({ ...w, items });
   }
   if (path === "/api/exercises" && m === "GET") return json(await core.listExercises(db));

@@ -1,21 +1,21 @@
 # repertoire – Trainingsplan
 
-Phone-friendly web app for the 12-week winter strength plan (3 phases × units A / B / C, plus
-"C zuhause" and the warm-up / cool-down card), with an MCP endpoint so Claude can adapt the plan
-and backfill training history. Runs on Cloudflare's free tier: one Worker, one D1 database,
+Phone-friendly web app for doing and logging strength training. Plans are made and reviewed by talking to Claude, through an
+MCP endpoint. It starts with a 12-week winter plan (3 phases × units A / B / C, plus "C zuhause" and the warm-up / cool-down card). Runs on Cloudflare's free tier: one Worker, one D1 database,
 static assets. No framework, no frontend build.
 
 ## What it does
 
-- **Heute** – current week and phase, the four units with their first loaded exercise, the suggested one marked "dran"
-  (Di → A, Do → B, So → C), how many of the week's three are done, deload hints (weeks 4, 8, 12). **Einheit … starten** stays at
+- **Heute** – current week and phase, the units of the plan, the suggested one marked "dran", how many of the week's
+  required units are done, hints in special weeks (12-week plan: 4, 8, 12). **Einheit … starten** stays at
   the bottom of the screen; a unit started by mistake can be swapped until something is logged. **Woche ändern** saves only with
   "übernehmen". Past units open with everything that was logged; the latest one can be reopened. There is no tab bar: **Nachschlagen**,
   below the exercises, leads to the plan and to all exercises, and a bar at the bottom of those pages leads back.
 - **Training** – one exercise at a time: pictogram, sets × reps, target, RIR, rest, cue and what was done last time.
   The sets, the weight (± steps, preset to the last one) and **Erledigt** stay at the bottom of the screen. Optional: tap a set when it is
-  done (again for one rep less), which also starts the rest clock (it counts down, then says "Bereit"); RIR; **Überspringen**. The first main exercise shows its
-  warm-up sets in kg. Weeks 8 and 12 show the reduced sets. Every entry can be undone; unsaved input and the exercise on screen
+  done (again for one rep less), which stores it with the weight shown and starts the rest clock (it counts down, then says "Bereit"); one more tap for the
+  reps that would still have been possible (RIR); **Überspringen**. Changing the weight applies to the sets that follow. The first main exercise shows its
+  warm-up sets in kg. Lighter weeks show the reduced sets. Every entry can be undone; unsaved input and the exercise on screen
   survive looking something up and closing the app, and everything works without a connection. **Übersicht** lists the exercises of
   the unit and has the cool-down, "Wann steigern?", **Nachschlagen** and the past units. The rest clock stays visible there and on
   the pages opened from it.
@@ -30,8 +30,8 @@ static assets. No framework, no frontend build.
 - **Übungen** – all exercises by muscle group, with what they train and a one-sentence summary; a tap opens the technique view.
 - **Installable and offline** – add it to the home screen. After the first visit it opens without a connection, and a whole
   training can be done that way; entries are sent when the phone is online again. The moving figures are drawn on the phone, so they work offline too.
-- **MCP** at `/mcp/<MCP_TOKEN>` – read status / plan / history, change plan items and exercises,
-  set the current week, log past sessions. Works on the owner's plan only.
+- **MCP** at `/mcp/<MCP_TOKEN>` – look at what was trained, make, check and activate plans, change single
+  exercises, set the current week, log past sessions. Works on the owner's plan only.
 - **Users** – everyone Cloudflare Access lets in has their own plan, week and history. Nobody sees anybody else's.
 - **Demo** – a public copy without login (`repertoire-demo`), with its own database and invented training.
 
@@ -56,11 +56,13 @@ static assets. No framework, no frontend build.
 | `src/users.ts` | Who is asking: login → user, creates new users |
 | `src/demo.ts` | Sample history and daily reset of the demo |
 | `src/core.ts` | Week logic, plan queries, sessions, plan editing |
+| `src/plans.ts` | Creating, activating and deleting whole plans |
+| `src/training.ts` | What every exercise trains, the training rules with sources, the analysis of the log and the check of a plan |
 | `src/mcp.ts` | Stateless MCP server (Streamable HTTP, JSON responses) and tool definitions |
 | `src/access.ts` | Cloudflare Access JWT verification |
 | `public/` | The app (`index.html`, `app.js`, `style.css`), small pictograms (`img/`) and the typeface Schibsted Grotesk with its licence (`fonts/`) |
 | `public/store.js` | What the phone keeps: last server data plus the queue of unsent changes, and the sync |
-| `public/rules.js` | Week, deload and unit rules, shared by the Worker and the app |
+| `public/rules.js` | Shape of a plan, week, set and rep rules, shared by the Worker and the app |
 | `public/sw.js` | Service worker: the files of the app, offline. `npm run sw` updates its file list and version |
 | `migrations/` | D1 schema and seed |
 | `scripts/seed-data.mjs` | The plan as data; `npm run seed` regenerates `migrations/0002_seed.sql` |
@@ -138,15 +140,30 @@ filled-in cards → `log_session` per unit and date.
 
 ## MCP tools
 
-`get_status`, `get_plan`, `list_exercises`, `get_history`, `set_week`, `log_session`,
-`delete_session`, `update_plan_item`, `add_plan_item`, `remove_plan_item`, `upsert_exercise`.
+| | |
+| --- | --- |
+| Look | `get_training_context` (everything for planning), `get_status`, `get_plan`, `get_history`, `list_exercises` |
+| Plan | `update_profile`, `check_plan`, `create_plan`, `activate_plan`, `delete_plan` |
+| Adjust | `update_plan_item`, `add_plan_item`, `remove_plan_item`, `upsert_exercise` |
+| Log | `set_week`, `log_session`, `delete_session` |
+
+**A new plan**, e.g. "Schau dir mein Training an und mach mir einen neuen Plan": Claude reads the context (profile, sets per muscle really
+trained, skipped exercises, development of the lifts, rules with sources), asks for what is missing in the profile, writes a draft and
+checks it. A draft changes nothing in the app. `activate_plan` switches, after you agreed; the old plan is archived with its
+history and can be activated again.
+
+The findings of `check_plan` are rules of thumb, not errors. A set counts 1 for the trained muscles and 0.5 for helping ones; jumps, swings and
+mobility count for none. Strength is estimated from weight × reps (Epley, up to 12 reps), and is more exact when the reserve is logged.
 
 Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 
 ## Notes
 
-- The plan week follows the calendar: week 1 starts on the Monday stored in `state.start_date`
-  (set by **Woche ändern** in the app or `set_week`).
+- How weeks pass depends on the plan (`pace`). `calendar` (the original plan): week 1 starts on the Monday stored in `state.start_date`.
+  `sessions` (default for new plans): from the week in `state.anchor` on, the next week starts on the Monday after all required units of
+  a week are done, so a missed training is not lost. **Woche ändern** and `set_week` set both.
+- A plan's phases, units and special weeks are JSON in `plans.structure`; empty means the original plan (`ORIGINAL` in `public/rules.js`).
+  Sessions keep the plan they were done with, and an exercise removed from a plan still shows in past sessions.
 - The look is described in `DESIGN.md`: one flat colour per unit (A blue, B green, C yellow, everything else silver) with black figures.
 - `public/icon-*.png` and `apple-touch-icon.png` are rendered from `public/icon.svg`; re-render them when it changes.
 - To check a motion, open the exercise in the app, or run `npm run videos -- --sheet sheet.png <name>` for a contact sheet (needs
@@ -154,10 +171,10 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
   rendering after a change; `npm run videos -- <name>` does it (needs ffmpeg too).
 - After changing a pose in `poses.js`, `rig.js` or `scenes.js`, or a point in `focus.js`, run `npm run icons` and `npm run sw`.
 - A new exercise for everybody needs a pose in `poses.js`, technique points in `focus.js`, a scene in `scenes.js`, entries in
-  `advice.js` and `muscles.js`, and a new migration that inserts it (see `0005_more_exercises.sql`); then `npm run icons` and
+  `advice.js`, `muscles.js` and `TRAITS` in `src/training.ts`, and a new migration that inserts it (see `0005_more_exercises.sql`); then `npm run icons` and
   `npm run sw`. It is then in the list, but in nobody's plan: that takes `add_plan_item` or `update_plan_item` through MCP.
 - An exercise added through MCP has a technique view, a moving figure and a muscle group only if it uses one of the generated pictograms;
-  otherwise it is listed under "Weitere Übungen".
+  otherwise it is listed under "Weitere Übungen", and counts in `check_plan` only with `traits` of its own.
 - `exercises.video_url` is unused since migration 0004: there are no links to external videos any more.
 - Changing the plan after deployment is done through MCP (data lives in D1). `seed-data.mjs`
   is only the initial state, without the exercises added later by migrations; editing an already applied migration has no effect.

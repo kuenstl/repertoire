@@ -3,12 +3,14 @@ import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import advice from "../public/advice.js";
 import focus from "../public/focus.js";
 import muscles, { groups } from "../public/muscles.js";
+import { ORIGINAL, parseReps, position, setsToday, summarise } from "../public/rules.js";
 import { combine } from "../public/store.js";
 import { repeats, stage } from "../public/figure.js";
 import poses from "../public/poses.js";
 import { onField, svg, warnings } from "../public/rig.js";
 import scenes from "../public/scenes.js";
 import worker from "../src/index";
+import { TRAITS } from "../src/training";
 
 const api = async (method: string, path: string, body?: unknown) => {
   const res = await SELF.fetch("https://app.test" + path, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -205,7 +207,7 @@ describe("training flow", () => {
     await api("POST", `/api/sessions/${a.id}/finish`);
 
     const b = await start();
-    expect(bench(b).last).toEqual({ date: a.date, weight_kg: 16, reps: "8,8,7", rir: "2" });
+    expect(bench(b).last).toEqual({ date: a.date, weight_kg: 16, reps: "8,8,7", rir: "2", sets: null });
     expect((await api("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(409); // b is active
     await api("POST", `/api/sessions/${b.id}/finish`);
     expect((await api("POST", `/api/sessions/${a.id}/reopen`)).status).toBe(409); // not the latest
@@ -486,6 +488,165 @@ describe("review regressions", () => {
   it("treats split squat weights as per dumbbell in every phase", async () => {
     const rows = (await env.DB.prepare("SELECT DISTINCT per_hand FROM plan_items WHERE exercise_id = 'bulgarian-split-squat'").all()).results;
     expect(rows).toEqual([{ per_hand: 1 }]);
+  });
+});
+
+describe("rules", () => {
+  const plan = { ...ORIGINAL, pace: "sessions", phases: [{ name: "x", weeks: 2 }, { name: "y", weeks: 1 }], special_weeks: [{ week: 2, sets: 0.5 }],
+    units: [{ id: "A", name: "Einheit A", day: 0 }, { id: "B", name: "Einheit B" }, { id: "C", name: "Einheit C", optional: true }, { id: "B_home", name: "B zuhause", instead_of: "B" }] };
+  const done = (date: string, unit: string, week: number) => ({ date, unit, week, status: "done" });
+  const at = (date: string, sessions: ReturnType<typeof done>[]) => position(plan, { start_date: "2026-11-02", anchor: { week: 1, date: "2026-11-04" } }, date, sessions);
+
+  it("lets a plan wait until all required units of a week are done", () => {
+    const a = done("2026-11-04", "A", 1), b = done("2026-11-12", "B_home", 1);
+    expect(at("2026-11-08", [a])).toMatchObject({ week: 1, done_units: ["A"], suggested_unit: "B" });
+    expect(at("2026-11-11", [a])).toMatchObject({ week: 1, done_units: ["A"], suggested_unit: "B" }); // the next calendar week, still week 1
+    expect(at("2026-11-12", [a, b])).toMatchObject({ week: 1, suggested_unit: "A" }); // not before Monday
+    expect(at("2026-11-16", [a, b])).toMatchObject({ week: 2, phase: 1, done_units: [], suggested_unit: "A" });
+    expect(at("2026-12-28", [a, b]).week).toBe(2); // a break costs nothing
+    const all = [a, b, done("2026-11-16", "A", 2), done("2026-11-17", "B", 2), done("2026-11-23", "A", 3), done("2026-11-24", "B", 3)];
+    expect(at("2026-11-23", all.slice(0, 4))).toMatchObject({ week: 3, phase: 2, block_finished: false });
+    expect(at("2026-11-30", all)).toMatchObject({ week: 3, block_finished: true });
+    // The phone goes on from where the server was, and gets to the same place.
+    const server = at("2026-11-11", [a]);
+    expect(position(plan, server as never, "2026-11-23", all.slice(0, 4))).toEqual(at("2026-11-23", all.slice(0, 4)));
+  });
+  it("cuts sets only in special weeks", () => {
+    expect([1, 2].map((w) => setsToday(plan, 4, w))).toEqual([4, 2]);
+    expect([setsToday(plan, 1, 2), setsToday(plan, null, 2)]).toEqual([1, null]);
+  });
+  it("reads reps as the app and as a card writes them", () => {
+    expect(["10,10,8", "3 × 10", "2 x 40 s / Seite", "2 × 30 m / Seite", "10 / Seite", "10", "Hallo", "8 je Buchstabe", "", null].map((r) => parseReps(r)))
+      .toEqual([[10, 10, 8], [10, 10, 10], [40, 40], [30, 30], [10], [10], null, null, null, null]);
+  });
+  it("sums up sets", () => {
+    expect(summarise([{ kg: 60, reps: 8, rir: 3 }, { kg: 62.5, reps: 8 }, { kg: 62.5, reps: 7, rir: 0 }])).toEqual({ weight_kg: 62.5, reps: "8,8,7", rir: "0" });
+    expect(summarise([{ kg: 60, reps: 8 }, { kg: 55, reps: 8 }])).toEqual({ weight_kg: 60, reps: "8,8", rir: null });
+    expect(summarise([{ kg: null, reps: 30 }])).toEqual({ weight_kg: null, reps: "30", rir: null });
+  });
+});
+
+describe("plans", () => {
+  const wipe = () => env.DB.batch(["DELETE FROM logs", "DELETE FROM sessions", "DELETE FROM state"].map((sql) => env.DB.prepare(sql)));
+  const row = (phase: number, unit: string, exercise_id: string, sets: number, reps: string, more = {}) => ({ phase, unit, exercise_id, sets, reps, rest: "90s", rir: "2", ...more });
+  const draft = {
+    name: "Kraft", phases: [{ name: "Aufbau", weeks: 2 }, { name: "Schwer", weeks: 2 }], units: [{ id: "A", day: 1 }, { id: "B" }, { id: "C", optional: true }], special_weeks: [{ week: 4, sets: 0.5 }],
+    items: [1, 2].flatMap((p) => [row(p, "A", "lh-kniebeuge", 4, p === 1 ? "10" : "3-5", { target_min: 60, target_max: 80 }), row(p, "A", "bankdruecken", 4, "6-8", { target_min: 16, target_max: 20, per_hand: 1 }),
+      row(p, "B", "lh-kreuzheben", 3, "5"), row(p, "B", "kh-rudern", 4, "8/Seite"), row(p, "C", "liegestuetz", 3, "8–12")]),
+  };
+  const activeItems = () => env.DB.prepare("SELECT COUNT(*) AS n FROM plan_items i JOIN plans p ON p.id = i.plan_id WHERE p.user_id = 1 AND p.status = 'active'").first<number>("n");
+  beforeAll(wipe);
+
+  it("knows what every exercise trains", () => {
+    expect(Object.keys(TRAITS).sort()).toEqual(Object.keys(muscles).sort());
+  });
+
+  it("gives everything for planning in one answer", async () => {
+    await tool("set_week", { week: 6 });
+    await tool("log_session", { date: "2026-12-15", unit: "A", week: 6, entries: [{ label: "1", weight_kg: 60, reps: "4 × 10" }, { label: "6", status: "skipped" }] });
+    await tool("update_profile", { goal: "Kraft", days_per_week: 2, equipment: ["barbell"] });
+    expect((await tool("update_profile", { equipment: ["sofa"] })).isError).toBe(true);
+    expect((await tool("update_profile", { goal: null })).value).toEqual({ days_per_week: 2, equipment: ["barbell"] });
+    const { value } = await tool("get_training_context", { weeks: 26 });
+    expect(value.profile_missing).toContain("goal");
+    expect(value.active_plan).toMatchObject({ week: 6, phase: 2, pace: "calendar" });
+    expect(value.active_plan.planned_sets_per_muscle_per_week.quads).toBeGreaterThan(5);
+    expect(value.exercises.find((e: any) => e.id === "lh-kniebeuge")).toMatchObject({ pattern: "squat", muscles: { quads: 1, glutes: 0.5 } });
+    expect(value.trained.weeks[0]).toMatchObject({ monday: "2026-12-14", units: ["A"], sets_per_muscle: { quads: 4, glutes: 2 } });
+    expect(value.trained.skipped).toEqual([{ exercise_id: "seitstuetz", done: 0, skipped: 1 }]);
+    expect(value.trained.lifts).toMatchObject([{ exercise_id: "lh-kniebeuge", last: { weight_kg: 60, reps: "10,10,10,10" }, estimated_1rm: [80] }]);
+    expect(value.trained.entries_with_reserve_noted).toBe("0 of 1");
+  });
+
+  it("checks a draft without storing it, and says where it is wrong", async () => {
+    const before = await env.DB.prepare("SELECT COUNT(*) AS n FROM plans").first("n");
+    const { value } = await tool("check_plan", { draft });
+    expect(value.phases[0]).toMatchObject({ weeks: [1, 2], sets_per_muscle_per_week: { quads: 5.5, chest: 4 } });
+    const said = value.findings.join("\n");
+    for (const text of ["no vertical pull", "reps drop from 10 to 3–5 at once", "bankdruecken needs dumbbells, bench", "phase 1: only 4 sets a week for chest"]) expect(said).toContain(text);
+    expect(value.start_weights.items[0]).toMatchObject({ exercise_id: "lh-kniebeuge", weight_that_fits: 55 });
+    const wrong = async (change: object) => (await tool("check_plan", { draft: { ...draft, ...change } })).value;
+    expect(await wrong({ items: draft.items.filter((i) => i.unit !== "B") })).toContain("unit B has no exercises in phase 1");
+    expect(await wrong({ items: [...draft.items, row(1, "A", "none", 3, "8")] })).toContain("unknown exercise_id none");
+    expect(await wrong({ units: [{ id: "A", optional: true }] })).toContain("at least one unit must be required");
+    expect(await wrong({ items: [...draft.items, row(1, "A", "dead-bug", 3, "8", { label: "1" })] })).toContain("label 1 appears twice");
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM plans").first("n")).toBe(before);
+  });
+
+  it("switches plans and keeps the history", async () => {
+    const original = await activeItems(), first = (await tool("get_training_context")).value.active_plan.id;
+    const { value: made } = await tool("create_plan", draft);
+    expect([made.status, made.items, await activeItems()]).toEqual(["draft", 10, original]); // the app still shows the old one
+    const items = (await tool("get_plan", { plan_id: made.plan_id, phase: 1, unit: "A" })).value;
+    expect(items.map((i: any) => [i.label, i.reps, i.rest, i.target])).toEqual([["1", "10", "90 s", "60–80 kg"], ["2", "6–8", "90 s", "2 × 16–20 kg"]]);
+    expect((await tool("get_plan", { plan_id: made.plan_id, phase: 0, unit: "warmup" })).value).toHaveLength(8);
+    expect((await tool("add_plan_item", { plan_id: made.plan_id, phase: 1, unit: "C", exercise_id: "dead-bug", sets: 2, reps: "8" })).value.label).toBe("2");
+    expect((await tool("log_session", { plan_id: made.plan_id, date: "2026-12-15", unit: "A", week: 1, entries: [] })).isError).toBe(true);
+
+    const running = (await api("POST", "/api/sessions", { unit: "A" })).data;
+    expect((await tool("activate_plan", { plan_id: made.plan_id })).value).toContain("still running");
+    await api("DELETE", `/api/sessions/${running.id}`);
+    expect((await tool("activate_plan", { plan_id: made.plan_id })).value).toMatchObject({ activated: made.plan_id, archived: first, week: 1, phase: 1 });
+    expect((await tool("delete_plan", { plan_id: made.plan_id })).isError).toBe(true);
+
+    const st = (await api("GET", "/api/state")).data;
+    expect(st).toMatchObject({ week: 1, done_units: [], units: [{ id: "A", name: "Einheit A" }, { id: "B" }, { id: "C" }], structure: { id: made.plan_id, name: "Kraft", pace: "sessions" } });
+    expect((await api("POST", "/api/week", { week: 5 })).status).toBe(400);
+    // the past session still shows the exercises of its own plan
+    const old = (await api("GET", `/api/sessions/${st.recent_sessions[0].id}`)).data;
+    expect([old.plan_id, old.items.find((i: any) => i.exercise_id === "lh-kniebeuge").log.weight_kg]).toEqual([first, 60]);
+    // a phone that was offline sends a training and a week of the old plan
+    const late = (await api("POST", "/api/sessions", { unit: "C_home", week: 12, plan: first, date: st.today })).data;
+    expect(late).toMatchObject({ plan_id: first, phase: 3, unit_name: "Einheit C zuhause" });
+    expect((await api("POST", "/api/week", { week: 12, plan: first })).status).toBe(409);
+    await api("DELETE", `/api/sessions/${late.id}`);
+  });
+
+  it("works the same without a connection in a plan that waits", async () => {
+    const date = (await api("GET", "/api/state")).data.today, base = { state: (await api("GET", "/api/state")).data, plan: (await api("GET", "/api/plan")).data, exercises: [] };
+    const plan = base.state.structure.id, queue: any[] = [], later = new Date(Date.parse(date) + 7 * 86400_000).toISOString().slice(0, 10);
+    for (const unit of ["A", "B"]) queue.push({ type: "start", session: unit, unit, week: 1, plan, date }, { type: "finish", session: unit });
+    expect(combine(base, queue, date).state).toMatchObject({ week: 1, done_units: expect.arrayContaining(["A", "B"]) });
+    expect(combine(base, queue, later).state).toMatchObject({ week: 2, done_units: [], suggested_unit: expect.any(String) });
+    expect(combine(base, queue.slice(0, 2), later).state).toMatchObject({ week: 1, done_units: ["A"], suggested_unit: "B" });
+  });
+
+  it("stores every set on its own", async () => {
+    const s = (await api("POST", "/api/sessions", { unit: "A" })).data, squat = s.items[0];
+    const log = (body: object) => api("POST", `/api/sessions/${s.id}/log`, { plan_item_id: squat.id, status: "done", ...body });
+    const sets = [{ kg: 60, reps: 10, rir: 3 }, { kg: 62.5, reps: 10, rir: null }, { kg: 62.5, reps: 9, rir: 1 }];
+    expect((await log({ sets })).data.items[0]).toMatchObject({ current_weight: 62.5, log: { weight_kg: 62.5, reps: "10,10,9", rir: "1", sets } });
+    for (const bad of [{ sets: "x" }, { sets: [{ kg: 60 }] }, { sets: [{ reps: 5, rir: 11 }] }, { sets: [null] }]) expect((await log(bad)).status).toBe(400);
+    await api("DELETE", `/api/sessions/${s.id}`);
+    await tool("log_session", { date: s.date, unit: "A", entries: [{ label: "1", sets: [{ weight_kg: 60, reps: 10, rir: 2 }] }, { label: "2", weight_kg: 16, reps: "4 × 8 / Seite" }] });
+    expect((await tool("get_history", { limit: 2 })).value).toMatchObject([{ reps: "10", rir: "2", sets: [{ kg: 60, reps: 10, rir: 2 }] }, { reps: "8,8,8,8", sets: null }]);
+  });
+
+  it("still shows a removed exercise in the past", async () => {
+    const { recent_sessions: [last] } = (await api("GET", "/api/state")).data, detail = async () => (await api("GET", `/api/sessions/${last.id}`)).data.items;
+    const bench = (await detail())[1];
+    await tool("remove_plan_item", { id: bench.id });
+    const now = await detail();
+    expect(now.map((i: any) => i.exercise_id)).toEqual(["lh-kniebeuge", "bankdruecken"]);
+    expect(now[1]).toMatchObject({ removed: true, per_hand: 1, name: "KH-Bankdrücken", log: { weight_kg: 16 } });
+  });
+
+  it("goes back to an archived plan and deletes drafts", async () => {
+    const plans = (await tool("get_training_context")).value.plans, first = plans.at(-1).id, current = plans.find((p: any) => p.status === "active").id;
+    expect((await tool("activate_plan", { plan_id: first, week: 8 })).value).toMatchObject({ week: 8, phase: 2 });
+    const { value: made } = await tool("create_plan", draft);
+    expect((await tool("delete_plan", { plan_id: made.plan_id })).value).toEqual({ deleted: made.plan_id });
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM plan_items WHERE plan_id = ?").bind(made.plan_id).first("n")).toBe(0);
+    expect((await tool("delete_plan", { plan_id: current })).isError).toBe(true); // archived
+  });
+
+  it("counts an exercise added through MCP by its traits", async () => {
+    const traits = { pattern: "pull_horizontal", equipment: ["band"], muscles: { back: 1, biceps: 0.5 } };
+    expect((await tool("upsert_exercise", { id: "band-row", name: "Rudern mit Band", traits })).value.traits).toEqual(traits);
+    expect((await tool("upsert_exercise", { id: "band-row", step_kg: 1 })).value.traits).toEqual(traits);
+    expect((await tool("upsert_exercise", { id: "band-row", traits: { pattern: "pull_horizontal", muscles: { ears: 1 } } })).isError).toBe(true);
+    await env.DB.prepare("DELETE FROM exercises WHERE id = 'band-row'").run();
+    await wipe();
   });
 });
 

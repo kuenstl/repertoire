@@ -1,20 +1,31 @@
 // What the phone keeps: the last answer of the server ("base") and everything done since that has not reached the server yet
 // ("queue"). The screen always shows both together, so the app works the same with and without a connection.
-import { monday, dayNumber, setsToday, startFor, suggestUnit, UNIT_NAMES, weekInfo } from "./rules.js";
+import { ORIGINAL, phaseOf, position, setsToday, startFor, unitName } from "./rules.js";
 
 // ---------- base + queue = what is on screen ----------
+
+/** Phases, units and special weeks of the active plan. An older version of the app has stored none. */
+export const structureOf = (state) => state.structure ?? ORIGINAL;
+/** Work out week, phase, what is done and what is next for this day, the way the server does. */
+function locate(state, date) {
+  const p = structureOf(state), mine = state.recent_sessions.filter((s) => s.plan_id === p.id); // enough for the current week
+  Object.assign(state, position(p, state, date, mine));
+}
 
 /** Do one queued change to a copy of the server's data, the way the server will do it. */
 export function applyChange(data, c) {
   const { state, plan } = data, finished = (data.finished ??= {}); // sessions finished on this phone, to look at or reopen offline
   const active = state.active_session?.id === c.session ? state.active_session : null;
   const recent = state.recent_sessions.find((s) => s.id === c.session);
-  if (c.type === "week") Object.assign(state, weekInfo(startFor(c.week, c.date), c.date));
+  if (c.type === "week") {
+    Object.assign(state, { start_date: startFor(c.week, c.date), anchor: { week: c.week, date: c.date, since: c.date } });
+    locate(state, c.date);
+  }
   else if (c.type === "start") {
-    const { week, date, unit } = c, phase = Math.ceil(week / 4);
-    state.active_session = { id: c.session, date, week, phase, unit, status: "active", started_at: c.at, finished_at: null, unit_name: UNIT_NAMES[unit],
-      items: plan.items.filter((it) => it.phase === phase && it.unit === unit).map((it) => ({ ...it, sets_today: setsToday(it.sets, week), log: null })) };
-    state.recent_sessions = [{ id: c.session, date, week, unit, status: "active", done: 0, skipped: 0 }, ...state.recent_sessions].slice(0, 8);
+    const { week, date, unit } = c, p = structureOf(state), phase = phaseOf(p, week), plan_id = c.plan ?? p.id;
+    state.active_session = { id: c.session, plan_id, date, week, phase, unit, status: "active", started_at: c.at, finished_at: null, unit_name: unitName(p, unit),
+      items: plan.items.filter((it) => it.phase === phase && it.unit === unit).map((it) => ({ ...it, sets_today: setsToday(p, it.sets, week), log: null })) };
+    state.recent_sessions = [{ id: c.session, plan_id, date, week, unit, status: "active", done: 0, skipped: 0 }, ...state.recent_sessions].slice(0, 8);
   } else if (c.type === "log" && active) logEntry(plan, active, recent, c.entry);
   else if (c.type === "finish") {
     if (recent) recent.status = "done";
@@ -33,15 +44,15 @@ export function applyChange(data, c) {
   }
 }
 /** Status "open" removes the entry again. */
-function logEntry(plan, active, recent, { plan_item_id, status, weight_kg = null, reps, rir, note }) {
+function logEntry(plan, active, recent, { plan_item_id, status, weight_kg = null, reps, rir, sets, note }) {
   const item = active.items.find((it) => it.id === plan_item_id), done = status === "done";
   if (!item) return;
   if (recent && item.log) recent[item.log.status]--;
   if (recent && status !== "open") recent[status]++;
   item.log = status === "open" ? null : { status, exercise_id: item.exercise_id, exercise_name: item.name, weight_kg: done ? weight_kg : null,
-    reps: (done && reps) || null, rir: (done && rir) || null, note: note || null };
+    reps: (done && reps) || null, rir: (done && rir) || null, sets: (done && sets) || null, note: note || null };
   // In the plan this is now the last time. In the session itself, "last" stays what was done before it: that is also what comes back if the entry is undone.
-  const last = done ? { date: active.date, weight_kg, reps: item.log.reps, rir: item.log.rir } : item.last;
+  const last = done ? { date: active.date, weight_kg, reps: item.log.reps, rir: item.log.rir, sets: item.log.sets } : item.last;
   const weight = item.log?.weight_kg ?? item.last?.weight_kg ?? null, isNew = (item.log?.weight_kg ?? null) !== null;
   for (const it of [...plan.items, ...active.items]) {
     if (it.exercise_id !== item.exercise_id) continue;
@@ -57,11 +68,10 @@ export function combine(base, queue, date) {
   // An aborted training leaves no trace, not even in the last weights.
   const aborted = new Set(queue.filter((c) => c.type === "delete").map((c) => c.session));
   for (const c of queue) if (c.type === "delete" || !aborted.has(c.session)) applyChange(data, c);
-  const week = monday(date);
-  const done = state.recent_sessions.filter((s) => s.status === "done" && dayNumber(s.date) >= week && dayNumber(s.date) < week + 7).map((s) => s.unit);
-  Object.assign(state, { today: date }, weekInfo(state.start_date, date), { done_units: [...new Set(done)], suggested_unit: suggestUnit(date, done) });
+  state.today = date;
+  locate(state, date);
   for (const it of data.plan.items) {
-    if (it.phase === state.phase) it.sets_today = setsToday(it.sets, state.week);
+    if (it.phase === state.phase) it.sets_today = setsToday(structureOf(state), it.sets, state.week);
     else delete it.sets_today;
   }
   return data;
@@ -108,9 +118,9 @@ async function call(method, path, body) {
   return data;
 }
 const send = (c) => {
-  const { date, at, week, unit } = c, path = `/api/sessions/${c.session}`;
-  if (c.type === "week") return call("POST", "/api/week", { week, date });
-  if (c.type === "start") return call("POST", "/api/sessions", { unit, date, week, at });
+  const { date, at, week, unit, plan } = c, path = `/api/sessions/${c.session}`;
+  if (c.type === "week") return call("POST", "/api/week", { week, date, plan });
+  if (c.type === "start") return call("POST", "/api/sessions", { unit, date, week, at, plan });
   if (c.type === "log") return call("POST", `${path}/log`, { ...c.entry, at });
   if (c.type === "reopen") return call("POST", `${path}/reopen`);
   return c.type === "finish" ? call("POST", `${path}/finish`, { at }) : call("DELETE", path);

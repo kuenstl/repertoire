@@ -252,6 +252,10 @@ Choose one of several: unit, phase, muscle group. Selected is ink. On a field, r
 
 ### Sets (signature)
 One button per set. Open: Soft with a muted number. Next: a 2px ink ring. Done: the unit colour with the repetitions reached, larger. The colour wipes up from below.
+If the sets differ in weight, each one says its own in small text, and an underlined action below sets them all to the weight shown.
+
+### Reserve
+After a set, five equal chips above the sets ask how many repetitions would still have been possible: 0 to 3 and 4+. Selected is ink. Nothing is preselected, because a guess would falsify the log.
 
 ### Weight stepper
 Minus, a number that can be typed, plus. The number has no fill or border until it is focused.

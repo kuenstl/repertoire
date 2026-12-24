@@ -1,5 +1,5 @@
 // Sample history of the public demo. It has its own Worker and database, see env.demo in wrangler.jsonc.
-import { dayNumber, fromDayNumber, getPlan, getState, monday, OWNER, putState, today, type Env } from "./core";
+import { dayNumber, findPlan, fromDayNumber, getPlan, getState, monday, OWNER, putState, today, type Env } from "./core";
 
 const WEEK = 6; // the demo is always in this plan week
 const UNIT_OFFSETS = [["A", 1], ["B", 3], ["C", 6]] as const; // days after Monday
@@ -23,7 +23,7 @@ function reps(it: Item): string | null {
 export async function resetDemo(env: Env): Promise<void> {
   const db = env.DB, date = today(env);
   if ((await getState(db, OWNER, "demo_day")) === date) return;
-  const plan = (await getPlan(db, OWNER)) as unknown as Item[];
+  const { id: planId } = await findPlan(db, OWNER), plan = (await getPlan(db, OWNER)) as unknown as Item[];
   const start = monday(date) - (WEEK - 1) * 7;
   const sessions: object[] = [], logs: object[] = [];
   for (let week = 1; week <= WEEK; week++) {
@@ -45,9 +45,9 @@ export async function resetDemo(env: Env): Promise<void> {
     db.prepare("DELETE FROM logs"),
     db.prepare("DELETE FROM sessions"),
     db.prepare("DELETE FROM state"),
-    db.prepare(`INSERT INTO sessions (id, user_id, date, week, phase, unit, status, started_at, finished_at)
-                SELECT value ->> 'id', ?, value ->> 'date', value ->> 'week', value ->> 'phase', value ->> 'unit', 'done', value ->> 'stamp', value ->> 'stamp' FROM json_each(?)`)
-      .bind(OWNER, JSON.stringify(sessions)),
+    db.prepare(`INSERT INTO sessions (id, user_id, plan_id, date, week, phase, unit, status, started_at, finished_at)
+                SELECT value ->> 'id', ?, ?, value ->> 'date', value ->> 'week', value ->> 'phase', value ->> 'unit', 'done', value ->> 'stamp', value ->> 'stamp' FROM json_each(?)`)
+      .bind(OWNER, planId, JSON.stringify(sessions)),
     db.prepare(`INSERT INTO logs (session_id, plan_item_id, exercise_id, status, weight_kg, reps, rir, created_at)
                 SELECT value ->> 'session', value ->> 'item', value ->> 'exercise', value ->> 'status', value ->> 'weight', value ->> 'reps', value ->> 'rir', value ->> 'stamp' FROM json_each(?)`)
       .bind(JSON.stringify(logs)),

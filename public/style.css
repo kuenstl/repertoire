@@ -157,6 +157,8 @@ main:has(.bar) { padding-bottom: 0; }
 .set.next { color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 .set.on { background: var(--field); color: var(--on); font-size: 1.5rem; font-weight: 800; }
 .set small { font-size: .65em; margin-left: .1em; }
+.set .with { display: block; margin: 0; font-size: .75rem; line-height: 1; white-space: nowrap; } .set:has(.with) { line-height: 1; padding: .2rem 0 .3rem; }
+.reserve { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem .4rem; margin: 0 0 .5rem; } .reserve span { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); } .reserve .chip { background: var(--soft); padding-inline: 0; } .reserve .chip.on { background: var(--ink); }
 .bar-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .bar-row .weight { flex: 3 1 11.6rem; min-width: 0; } .bar-row .weight.hand { flex-basis: 13.2rem; } .bar-row .btn { flex: 2 1 6.5rem; width: auto; padding-inline: .5rem; }
 .weight { display: flex; align-items: stretch; gap: .25rem; }
