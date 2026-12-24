@@ -12,14 +12,14 @@ export const vis = (t, a, b, d = 0.3) => Math.min(out((t - a) / d), clamp((b - t
 export const n = (v) => String(Math.round(v * 100) / 100);
 export const group = (o, s) => (o > 0.002 ? `<g opacity="${n(o)}">${s}</g>` : "");
 
-/** Value of a [seconds, value] track. */
+/** Value of a [seconds, value] track. A third entry "even" means at an even speed up to there: the pose itself knows how it speeds up and slows down. */
 function track(keys, t) {
   if (!keys) return 0;
   let i = keys.findIndex(([at]) => at > t);
   if (i === -1) return keys.at(-1)[1];
   if (i === 0) return keys[0][1];
-  const [a, x] = keys[i - 1], [b, y] = keys[i];
-  return x + (y - x) * ease((t - a) / (b - a));
+  const [a, x] = keys[i - 1], [b, y, how] = keys[i], k = (t - a) / (b - a);
+  return x + (y - x) * (how === "even" ? k : ease(k));
 }
 
 /** Scenes with absolute times. The main view must go on where it last stopped; a scene with its own view has its own progress. */

@@ -7,8 +7,9 @@ import { ORIGINAL, parseReps, position, setsToday, summarise } from "../public/r
 import { combine } from "../public/store.js";
 import { repeats, stage } from "../public/figure.js";
 import poses from "../public/poses.js";
-import { onField, svg, warnings } from "../public/rig.js";
-import scenes from "../public/scenes.js";
+import { G, airTime, pendulum, pushTime } from "../public/physics.js";
+import { onField, posed, svg, warnings } from "../public/rig.js";
+import scenes, { swing } from "../public/scenes.js";
 import worker from "../src/index";
 import { TRAITS } from "../src/training";
 
@@ -94,6 +95,26 @@ describe("moving figure", () => {
       });
       expect([name, "cut" in v.whole]).toEqual([name, false]);
     }
+  });
+});
+
+describe("physics of the fast exercises", () => {
+  it("lets a jump leave the ground with the speed its height needs", () => {
+    const high = 34, speed = G * airTime(high);
+    expect(speed ** 2 / (2 * G)).toBeCloseTo(high);
+    expect((2 * 43) / pushTime(high, 43)).toBeCloseTo(speed); // an even push from rest ends at twice its mean speed
+  });
+  it("moves the hip in the air by gravity alone", () => {
+    const v = repeats("squat-jump-landung"), hip = (d: number) => (posed("jump", () => v.whole.view({ d, e: 0 }), v.whole.hide).joints as Record<string, number[]>).hip[1], t = airTime(hip(2) - hip(3)), k = 0.1;
+    for (const d of [2.2, 2.5, 2.8, 3.2, 3.5, 3.8]) expect((hip(d - k) - 2 * hip(d) + hip(d + k)) / (k * t) ** 2 / G).toBeCloseTo(1);
+  });
+  it("brings the kettlebell back to where the swing began, without a stop between two swings", () => {
+    const still = pendulum(() => [0, 0], { from: -120, length: 76, period: 2 * Math.PI * Math.sqrt(76 / G) * 1.0174, up: 0.4, hinge: 0.9, down: 0.4 });
+    expect(Math.abs(still.left)).toBeLessThan(0.1); // a pendulum left alone, 30° to each side
+    expect(still.at(0.5).arm).toBeCloseTo(-60, 0);
+    expect(Math.abs(swing.left)).toBeLessThan(0.1);
+    for (const end of [0.001, 0.999]) expect(Math.abs(swing.at(end).arm - swing.at(0).arm)).toBeLessThan(0.05); // it turns round at rest
+    expect(swing.at(0.5).arm).toBeCloseTo(-13, 0); // chest height
   });
 });
 

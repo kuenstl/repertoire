@@ -2,6 +2,7 @@
 // and by the video files (scripts/build-videos.mjs). To check a motion: npm run videos -- --sheet sheet.png <name>
 // Pose coordinates as in build-icons.mjs. d = progress of the movement (0 start, 1 end), e = size of the mistake shown
 // (err names it if a pose knows several), w = walking phase. Tracks are [seconds, value] pairs; values ease between them.
+import { airTime, pendulum, pushTime } from "./physics.js";
 import { at, band, bench, box, dumbbell, front, inFront, joint, kettlebell, leg, plate, rack, rackBack, rackFront, side, wall, word } from "./rig.js";
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -293,11 +294,17 @@ const boxFront = ({ e }) => {
     leftLeg: { ankle: [101, 146], knee: [120 - w, 114], front: 1 }, rightLeg: { ankle: [139, 146], knee: [120 + w, 114], front: 1 } });
 };
 /** Hip hinge with the kettlebell between the legs (0) to standing with it at chest height (1). err "squat": knees instead of hips; "low": the bell hangs down low. */
+/** Body of the swing, hinged (0) to upright (1). */
+const hinging = (h) => { const hip = mixP([78, 123], [96, 110], h), torso = mix(24, 92, h); return { hip, torso, shoulder: at(hip, torso, 60) }; };
+export const swing = pendulum((h) => hinging(h).shoulder, { from: -141, length: 76, period: 1.3705, up: 0.4, hinge: 0.907, down: 0.4773 });
+/** d counts the swings; a whole number is the lowest point. The hips drive, the arms and the bell follow (physics.js). */
 const swinging = ({ d, e, err }) => {
-  const low = 1 - d, squat = err === "squat" ? e * low : 0, drop = err === "low" ? e * low : 0, round = err ? 0 : e * low;
-  const hip = plus(mixP([78, 123], [96, 110], d), 10 * squat, 32 * squat), torso = mix(24, 92, d) + 34 * squat, shoulder = at(hip, torso, 60), a = mix(-141, -12, d) + 38 * drop + 20 * squat, hand = at(shoulder, a, 63);
+  const { h, arm } = swing.at(d), low = 1 - h, squat = err === "squat" ? e * low : 0, drop = err === "low" ? e * low : 0, round = err ? 0 : e * low, body = hinging(h);
+  const hip = plus(body.hip, 10 * squat, 32 * squat), torso = body.torso + 34 * squat, shoulder = at(hip, torso, 60), a = arm + 38 * drop + 20 * squat, hand = at(shoulder, a, 63);
   return side({ hip, torso, head: torso - 34 * round, curve: 34 * round, farLeg: { ankle: [106, 198] }, nearLeg: { ankle: [98, 198] }, farArm: straight(plus(hand, 2, -1)), nearArm: straight(hand), between: kettlebell(hand, a - 6 * low) });
 };
+/** n swings from second s on, starting at swing `from`. */
+const swings = (n, s, from) => [[0, from], [s, from], [s + n * swing.period, from + n, "even"]];
 /** Setting the kettlebell down in front of the feet with both hands. */
 const setDown = ({ d }) => {
   const hip = mixP([120, 108.4], [84, 141], d), torso = mix(88, 28, d), shoulder = at(hip, torso, 60), hand = hang(shoulder, mix(132, 152, d));
@@ -461,13 +468,27 @@ const pallofFront = () => {
   const c = clasped([136, 52]);
   return `<path class="wall" d="M26 40V206"/>` + front({ neck: [136, 52], hip: [136, 113], ...c.arms, leftLeg: { ankle: [116, 198], knee: [117, 156], front: 1 }, rightLeg: { ankle: [156, 198], knee: [155, 156], front: 1 } }) + band([26, 74], [130, 74]) + c.before + `<circle class="load" cx="136" cy="74" r="6"/>`;
 };
-/** 0 standing, 1 dip, 2 take-off, 3 in the air, 4 touching down, 5 landed in the half squat, 6 = 0. e: landing on stiff legs. */
+/** Height of the hip in the squat jump: at the bottom of the dip, at take-off, at the top, and after a landing on stiff legs. */
+const LEAP = { low: 144, off: 101, top: 67, stiff: 111 };
+/**
+ * 0 standing, 1 dip, 2 take-off, 3 in the air, 4 touching down, 5 landed in the half squat, 6 = 0. e: landing on stiff legs.
+ * From 1 to 5 d must run evenly (jump below): the legs push the hip up faster and faster, in the air only gravity acts, and the legs catch it again.
+ */
 const squatJump = ({ d, e }) => {
-  const stand = { hip: [112, 109.5], torso: 88, foot: 0, up: 0, arm: -84 }, low = { hip: [95, 144], torso: 56, foot: 0, up: 0, arm: -8 };
-  const p = keyed([stand, { ...low, arm: -150 }, { hip: [119, 101], torso: 82, foot: -48, up: 0, arm: 30 }, { hip: [119, 67], torso: 86, foot: -50, up: 32, arm: 20 },
-    { hip: [114, mix(101, 98, e)], torso: mix(76, 84, e), foot: -38, up: 0, arm: 0 }, blend(low, { hip: [110, 111], torso: 80, foot: 0, up: 0, arm: -30 }, e), stand], ((d % 6) + 6) % 6);
-  const near = onToes([134, 202 - p.up], p.foot), x = p.hip[0], far = near.ankle[0] + 6 - x, hip = [x, Math.max(p.hip[1], near.ankle[1] - Math.sqrt(89.5 ** 2 - far ** 2))], shoulder = at(hip, p.torso, 60);
+  const stand = { hip: [112, 109.5], torso: 88, foot: 0, arm: -84 }, low = { hip: [95, LEAP.low], torso: 56, foot: 0, arm: -8 };
+  const list = [stand, { ...low, arm: -135 }, { hip: [119, LEAP.off], torso: 82, foot: -48, arm: 10 }, { hip: [119, LEAP.top], torso: 86, foot: -50, arm: 38 },
+    { hip: [114, LEAP.off], torso: mix(76, 84, e), foot: -38, arm: mix(14, -18, e) }, blend(low, { hip: [110, LEAP.stiff], torso: 80, foot: 0, arm: -30 }, e), stand];
+  const phase = ((d % 6) + 6) % 6, i = Math.floor(phase), x = phase - i, turn = (k) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, k)))) / 2, flying = i > 0 && i < 5;
+  const p = blend(list[i], list[i + 1], flying ? turn(x) : x), y = flying && mix(list[i].hip[1], list[i + 1].hip[1], i === 1 || i === 3 ? x * x : 1 - (1 - x) ** 2);
+  const foot = i === 1 ? mix(0, -48, turn((x - 0.4) / 0.6)) : i === 4 ? mix(-38, 0, turn(x / 0.6)) : p.foot; // the heels leave the ground late and come down early
+  const near = onToes([134, 202 - (i === 2 || i === 3 ? LEAP.off - y : 0)], foot), hipX = p.hip[0], far = near.ankle[0] + 6 - hipX;
+  const hip = [hipX, Math.max(flying ? y : p.hip[1], near.ankle[1] - Math.sqrt(89.5 ** 2 - far ** 2))], shoulder = at(hip, p.torso, 60);
   return side({ hip, torso: p.torso, farLeg: { ...near, ankle: plus(near.ankle, 6, 0) }, nearLeg: near, farArm: straight(at(shoulder, p.arm + 5, 62)), nearArm: straight(at(shoulder, p.arm, 62)) });
+};
+/** One squat jump from standing at second s and phase d on: dip, push, up, down, landing. */
+const jump = (s, d, stiff) => {
+  const high = LEAP.off - LEAP.top, times = [0.55, pushTime(high, LEAP.low - LEAP.off), airTime(high), airTime(high), pushTime(high, (stiff ? LEAP.stiff : LEAP.low) - LEAP.off)];
+  return [[s, d], ...times.map((_, i) => [s + times.slice(0, i + 1).reduce((a, b) => a + b), d + i + 1, ...(i ? ["even"] : [])])];
 };
 /** From the front, landed. e: the knees fall in. */
 const landFront = ({ e }) => {
@@ -861,16 +882,17 @@ export default {
   },
   "kb-swing": {
     title: "Kettlebell-Swing", lead: "Hüfte nach hinten, dann explosiv strecken: die Kettlebell schwingt bis Brusthöhe.", view: swinging, scale: 0.95, dx: -8,
-    intro: { dur: 3.6, d: reps(rep(0.4, 0.55, 0.05, 0.65), rep(1.75, 0.55, 0.05, 0.65)) },
+    intro: { dur: 3.6, d: swings(2, 0.4, 0) },
+    loop: { dur: swing.period, d: swings(1, 0, 0) },
     cues: [
-      { dur: 6.4, err: "squat", e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Eine Kniebeuge statt einer Hüftbeuge."], d: [[0, 0], [4, 0], [4.55, 1], [4.6, 1], [5.25, 0]], mark: (j, p, bad) => [bad ? { on: "knee" } : { on: "hip" }] },
+      { dur: 6.4, err: "squat", e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Eine Kniebeuge statt einer Hüftbeuge."], d: swings(1, 4, 2), mark: (j, p, bad) => [bad ? { on: "knee" } : { on: "hip" }] },
       { dur: 6, e: mistake(0.3, 0.9, 1.4, 0.9), wrong: [0.5, 2.7, roundBack] },
       { dur: 6, err: "low", e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Die Kettlebell hängt zu tief."] },
-      { dur: 4.4, d: reps(rep(0.4, 0.55, 0.05, 0.65), rep(1.75, 0.55, 0.05, 0.65)) },
+      { dur: 3 * swing.period, d: swings(3, 0, 3) },
       { dur: 3.8 },
       { dur: 5, view: setDown, d: [[0, 0], [0.7, 0], [2.6, 1]], mark: () => [{ on: "hand", r: 11 }] },
     ],
-    outro: { dur: 6.4, d: reps(...[0.2, 1.5, 2.8, 4.1].map((s) => rep(s, 0.55, 0.05, 0.65))) },
+    outro: { dur: 6.4, d: swings(4, 0.2, 6) },
   },
   "lh-kreuzheben": {
     title: "LH-Kreuzheben", lead: "Die Stange liegt über der Fußmitte: Spannung aufbauen und den Boden wegdrücken.", view: lift("bar"),
@@ -1175,15 +1197,15 @@ export default {
   },
   "squat-jump-landung": {
     title: "Squat Jump mit Landung", lead: "Hoch abspringen, leise in der halben Hocke landen und 2 Sekunden stehen bleiben.", view: squatJump, scale: 0.8,
-    intro: { dur: 4.4, d: [[0, 0], [0.4, 0], [1, 1], [1.1, 1], [1.4, 2], [1.7, 3], [2, 4], [2.35, 5], [4.4, 5]] },
-    loop: { dur: 5.6, d: [[0, 0], [0.4, 0], [1, 1], [1.1, 1], [1.4, 2], [1.7, 3], [2, 4], [2.35, 5], [4.4, 5], [5.3, 6]] },
+    intro: { dur: 4.4, d: [[0, 0], ...jump(0.4, 0)] },
+    loop: { dur: 5.4, d: [[0, 0], ...jump(0.4, 0), [4.2, 5], [5.1, 6]] },
     cues: [
-      { dur: 6.8, d: [[0, 5], [0.2, 5], [0.3, 4], [0.6, 5], [3, 5], [3.5, 3], [3.9, 3], [4.2, 4], [4.6, 5]], e: [[0, 0], [0.1, 0], [0.3, 1], [2.8, 1], [3.4, 0]], wrong: [0.4, 2.8, "Mit steifen Beinen gelandet."], mark: (j) => [{ on: "foot" }] },
+      { dur: 8.4, d: [[0, 5], [0.2, 5], [1, 6], ...jump(1.1, 6, true), [3.9, 11], [4.6, 12], ...jump(4.7, 12)], e: [[0, 0], [2, 0], [2.2, 1], [5.6, 1], [5.8, 0]], wrong: [2.4, 4.5, "Mit steifen Beinen gelandet."], mark: () => [{ on: "foot" }] },
       { dur: 6.2, view: landFront, label: FRONT, e: mistake(0.5, 0.7, 1.4, 1), wrong: [0.7, 2.9, "Die Knie fallen nach innen."], mark: kneeArrows },
       { dur: 4.4 },
       { dur: 4 },
     ],
-    outro: { dur: 6.6, d: [[0, 5], [0.3, 5], [1.2, 6], [1.6, 6], [2.2, 7], [2.3, 7], [2.6, 8], [2.9, 9], [3.2, 10], [3.55, 11], [6.6, 11]] },
+    outro: { dur: 6.6, d: [[0, 17], [0.3, 17], [1.2, 18], ...jump(1.6, 18)] },
   },
   "band-pull-apart": {
     title: "Band Pull-Apart", lead: "Arme auf Schulterhöhe nach vorn, das Band bis zur Brust auseinanderziehen.", view: pullApart, scale: 0.9,
