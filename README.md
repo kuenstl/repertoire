@@ -163,7 +163,7 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 - How weeks pass depends on the plan (`pace`). `calendar` (the original plan): week 1 starts on the Monday stored in `state.start_date`.
   `sessions` (default for new plans): from the week in `state.anchor` on, the next week starts on the Monday after all required units of
   a week are done, so a missed training is not lost. **Woche ändern** and `set_week` set both.
-- The "Tier-Zirkel" (unit `D`, migration 0008) is a second way to do unit C at home: two skills, an animal circuit, upper back and a scored game. It counts as C, like
+- The "Tier-Zirkel" (unit `D`, migration 0008; unit `E` in a plan that already had a `D` of its own, migration 0009) is a second way to do unit C at home: two skills, an animal circuit, upper back and a scored game. It counts as C, like
   "C zuhause", and has its own warm-up (`own_warmup`, labels `0a` and `0b`), so the common card is not shown with it. The score of the game goes into the free text for the repetitions.
   It does not replace the pulling of unit C: `back-widow` is therefore not counted as a pull in `check_plan`.
 - A plan's phases, units and special weeks are JSON in `plans.structure`; empty means the original plan (`ORIGINAL` in `public/rules.js`).
