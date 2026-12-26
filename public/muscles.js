@@ -62,10 +62,13 @@ export default {
   "schulterdruecken-kniend": ["shoulders", "Schultern, Trizeps, seitlicher Rumpf"],
   "pike-liegestuetz": ["shoulders", "Schultern, Trizeps, obere Brust"],
   "aussenrotation-band": ["shoulders", "hintere Schulter, Rotatorenmanschette"],
+  "arnold-press": ["shoulders", "Schultern, Trizeps, Rumpf"],
+  "kh-snatch": ["shoulders", "ganzer Körper: Gesäß, Beinrückseite, Schultern"],
   // ---------- Rücken ----------
   "klimmzug": ["back", "breiter Rücken (Latissimus), Bizeps"],
   "klimmzug-negativ": ["back", "breiter Rücken (Latissimus), Bizeps"],
   "kh-rudern": ["back", "breiter Rücken (Latissimus), oberer Rücken, Bizeps"],
+  "gorilla-row": ["back", "breiter Rücken (Latissimus), oberer Rücken, Bizeps"],
   "inverted-row": ["back", "oberer Rücken, hintere Schulter, Bizeps"],
   "ytw": ["back", "oberer Rücken, hintere Schulter"],
   "band-pull-apart": ["back", "oberer Rücken, hintere Schulter"],
@@ -82,6 +85,7 @@ export default {
   "suitcase-carry": ["core", "schräge Bauchmuskeln, Griffkraft, oberer Rücken"],
   "farmers-walk": ["core", "Griffkraft, Rumpf, oberer Rücken"],
   "pallof-press": ["core", "schräge Bauchmuskeln, tiefe Bauchmuskeln"],
+  "holzhacker": ["core", "schräge Bauchmuskeln, Schultern, Hüfte"],
   "turkish-get-up": ["core", "ganzer Körper: Rumpf, Schultern, Gesäß"],
   "bird-dog": ["core", "unterer Rücken, Gesäß, Bauch"],
   // ---------- Aufwärmen & Beweglichkeit ----------

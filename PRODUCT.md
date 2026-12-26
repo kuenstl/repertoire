@@ -74,7 +74,7 @@ December 2026.
 
 ## Evidence on Hand
 
-- 63 exercises, 14 of them not in the initial plan, each with a pictogram (`public/poses.js`), a movement (`public/scenes.js`), technique points
+- 67 exercises, 18 of them not in the initial plan, each with a pictogram (`public/poses.js`), a movement (`public/scenes.js`), technique points
   (`public/focus.js`), advice (`public/advice.js`) and trained muscles (`public/muscles.js`).
 - The technique points follow a literature check from December 2026. Most are coaching consensus; the few backed by
   studies, and the disputed ones, are listed at the top of `public/focus.js`. Do not present consensus as proven.
