@@ -145,15 +145,15 @@ export function side({ hip, torso, head, curve = 0, bow = 0, nearArm, farArm, ne
 
 /**
  * Front view: neck and hip centre, limbs given left / right as seen (a leg may be left out); tilt turns the shoulder line (degrees, clockwise).
- * shrug lifts the shoulders towards the head. Standing on the floor, give the legs front: 1. Both legs then share one outline, so neither cuts into the other.
+ * shrug lifts the shoulders towards the head; wide < 1 is a trunk turned to the side, which looks narrower. Standing on the floor, give the legs front: 1. Both legs then share one outline, so neither cuts into the other.
  */
-export function front({ neck, hip, head = 90, tilt = 0, shrug = 0, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
+export function front({ neck, hip, head = 90, tilt = 0, shrug = 0, wide = 1, leftArm, rightArm, leftLeg, rightLeg, armsBehind = false }) {
   const cos = Math.cos((tilt * Math.PI) / 180), sin = Math.sin((tilt * Math.PI) / 180);
   const by = (dx, dy) => [neck[0] + dx * cos - dy * sin, neck[1] + dx * sin + dy * cos];
-  const [hx, hy] = hip, left = by(-17, 4 - shrug), right = by(17, 4 - shrug), headAt = at(by(0, 4), head, LEN.neck);
+  const [hx, hy] = hip, left = by(-17 * wide, 4 - shrug), right = by(17 * wide, 4 - shrug), headAt = at(by(0, 4), head, LEN.neck);
   const arms = arm(armsBehind ? "far" : "ink", left, leftArm, "far ") + arm(armsBehind ? "far" : "ink", right, rightArm, "");
   Object.assign(joints, { hip, shoulder: right, "far shoulder": left, head: headAt, neck, back: [(neck[0] + hx) / 2, (neck[1] + hy) / 2] });
-  const torso = `<path class="ink round" d="M${P(by(-15, 4 - shrug))}L${P(by(15, 4 - shrug))}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
+  const torso = `<path class="ink round" d="M${P(by(-15 * wide, 4 - shrug))}L${P(by(15 * wide, 4 - shrug))}L${P([hx + 8, hy])}L${P([hx - 8, hy])}Z"/>`;
   let legs = [[-9, leftLeg && { flip: true, ...leftLeg }], [9, rightLeg]].filter(([, o]) => o).map(([dx, o]) => leg("ink halo", [hx + dx, hy], o, dx < 0 ? "far " : "")).join("");
   if (leftLeg?.front === 1 && rightLeg?.front === 1) legs = legs.replace('"/><path class="ink halo" d="', "");
   return `${arms}${torso}<circle class="ink" cx="${n(headAt[0])}" cy="${n(headAt[1])}" r="13.5"/>${legs}`;
