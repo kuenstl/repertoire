@@ -690,6 +690,21 @@ describe("plans", () => {
     expect(now[1]).toMatchObject({ removed: true, per_hand: 1, name: "KH-Bankdrücken", log: { weight_kg: 16 } });
   });
 
+  it("adds the Tier-Zirkel to a 12-week plan that already has a unit D of its own (migration 0009)", async () => {
+    const add = async () => { for (const sql of env.TEST_MIGRATIONS.find((m: { name: string }) => m.name.startsWith("0009"))!.queries) await env.DB.prepare(sql).run(); };
+    const own = { ...ORIGINAL, units: [...ORIGINAL.units.filter((u) => u.id !== "D"), { id: "D", name: "Rudern & Kurzhanteln", day: null, optional: true }] };
+    const id = (await env.DB.prepare("INSERT INTO plans (user_id, status, structure, created_at) VALUES (1, 'archived', ?, '')").bind(JSON.stringify(own)).run()).meta.last_row_id;
+    const others = async () => (await env.DB.prepare("SELECT id, structure, (SELECT COUNT(*) FROM plan_items i WHERE i.plan_id = p.id) AS n FROM plans p WHERE id <> ? ORDER BY id").bind(id).all()).results;
+    const before = await others();
+    await add();
+    await add(); // a second time changes nothing
+    const units = JSON.parse((await env.DB.prepare("SELECT structure FROM plans WHERE id = ?").bind(id).first<string>("structure"))!).units;
+    expect(units).toEqual([...own.units, { id: "E", name: "Tier-Zirkel", day: 6, instead_of: "C", own_warmup: true }]);
+    expect((await env.DB.prepare("SELECT phase, unit, COUNT(*) AS n FROM plan_items WHERE plan_id = ? AND user_id = 1 GROUP BY phase, unit").bind(id).all()).results).toEqual([1, 2, 3].map((phase) => ({ phase, unit: "E", n: 11 })));
+    expect(await others()).toEqual(before);
+    await env.DB.batch(["DELETE FROM plan_items WHERE plan_id = ?", "DELETE FROM plans WHERE id = ?"].map((sql) => env.DB.prepare(sql).bind(id)));
+  });
+
   it("goes back to an archived plan and deletes drafts", async () => {
     const plans = (await tool("get_training_context")).value.plans, first = plans.at(-1).id, current = plans.find((p: any) => p.status === "active").id;
     expect((await tool("activate_plan", { plan_id: first, week: 8 })).value).toMatchObject({ week: 8, phase: 2 });
