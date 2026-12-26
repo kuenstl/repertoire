@@ -73,4 +73,17 @@ export default {
   "gorilla-row": ["Mit Schwung ziehen, der Oberkörper dreht auf", "Weniger Gewicht und oben kurz halten.", "Einarmiges KH-Rudern mit abgestützter Hand oder die Hanteln erhöht stellen", "Rückenschmerzen oder der Rücken wird rund"],
   "arnold-press": ["Erst drehen und dann drücken", "Beides gleichzeitig und langsamer, dafür leichter.", "Schulterdrücken ohne Drehung oder im Sitzen", "Schulterschmerzen"],
   "holzhacker": ["Nur die Arme heben, der Rumpf dreht nicht mit", "Weniger Gewicht. Die Brust zeigt immer zur Hantel.", "Ohne Gewicht oder nur bis Brusthöhe", "Rückenschmerzen"],
+  // ---------- Tier-Zirkel ----------
+  "handgelenk-vorbereitung": ["Zu schnell wippen", "Langsam zählen, 2 s in jede Richtung.", "Mit weniger Gewicht: die Knie näher an die Hände", "Stechen oder Kribbeln im Handgelenk, taube Finger"],
+  "kraehe": ["Zwischen die Hände schauen und nach vorn kippen", "Einen Punkt etwa 30 cm vor den Fingerspitzen ansehen.", "Nur einen Fuß heben, oder die Haltung auf dem Rücken üben: Knie zu den Ellbogen, Hände zur Decke", "Handgelenkschmerz, der nach dem Ausschütteln bleibt, Stechen in der Schulter, Schwindel"],
+  "wand-pike-liegestuetz": ["Die Hüfte sinkt zur Wand und es wird ein normaler Liegestütz", "Hände etwas näher zur Wand, Hüfte über die Schultern schieben.", "Pike-Liegestütz mit den Füßen am Boden", "Schmerz in Schulter oder Nacken, Druck in Kopf oder Augen. Mit hohem Blutdruck oder grünem Star nicht kopfüber: erst ärztlich fragen"],
+  "wandlauf": ["Hohlkreuz wie eine Banane", "Rippen einziehen, Gesäß fest, den Boden wegdrücken.", "Nur bis etwa 45° hochlaufen", "Schulterschmerzen, Druck in Kopf oder Augen. Mit hohem Blutdruck oder grünem Star nicht kopfüber: erst ärztlich fragen"],
+  "spiderman-liegestuetz": ["Die Hüfte kommt hoch oder hängt durch", "Gesäß fest anspannen und das Knie nur so weit ziehen, wie der Körper gerade bleibt.", "Normaler Liegestütz oder Hände erhöht", "Stechen vorn in der Schulter oder Handgelenkschmerzen"],
+  "archer-liegestuetz": ["Der gestreckte Arm beugt sich mit", "Hände weiter auseinander und weniger tief gehen.", "Mit den Knien am Boden oder Spiderman-Liegestütz", "Stechen vorn in der Schulter oder Handgelenkschmerzen"],
+  "krabben-reach": ["Das Gewicht sackt in die Stützschulter", "Aktiv durch die Hand drücken und die Brust öffnen.", "Nur die Hüfte heben, ohne den Arm zu bewegen", "Schmerz vorn in der Stützschulter oder Zwicken im unteren Rücken"],
+  "baerenstand": ["Die Hüfte steigt hoch wie beim herabschauenden Hund", "Knie wieder knapp über den Boden senken, Rücken flach.", "Knie am Boden lassen und nur Arm oder Bein heben", "Schmerz in Handgelenk oder Knie"],
+  "baerengang": ["Große Schritte mit hoher Hüfte", "Kürzere Schritte, Knie tief, Rücken waagerecht.", "Bärenstand oder mit den Knien am Boden krabbeln", "Schmerz in Handgelenk oder Knie"],
+  "back-widow": ["Mit der Hüfte hochdrücken", "Po auf der Matte lassen und nur über die Ellbogen drücken.", "Weniger hoch heben, nur 1 s halten", "Schmerz am Ellbogen oder im Nacken"],
+  "bauchlage-schwimmer": ["Der Kopf geht in den Nacken oder der untere Rücken ins Hohlkreuz", "Stirn unten lassen, die Arme nur so hoch, wie die Schultern es zulassen.", "Kürzerer Bogen oder Y-T-W in Bauchlage", "Zwicken in der Schulter über Kopf: Bogen verkürzen"],
+  "boden-leiter": ["Der untere Rücken hebt im Hollow-Rock ab", "Knie beugen oder die Arme nach vorn nehmen. Sauber geht vor schnell.", "Dead Bug statt Hollow-Rock, Seitstütz mit gebeugten Knien", "Schmerz im unteren Rücken oder in der Schulter"],
 };

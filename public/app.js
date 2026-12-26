@@ -158,11 +158,12 @@ const dose = (it, sets = it.sets) => (sets ? `${sets} × ${esc(it.reps)}` : esc(
 const bigDose = (it, sets) => { const text = dose(it, sets); return `<b class="${text.replace(" / Seite", "").length > 7 ? "long" : ""}">${text.replace(" / Seite", " <small>/ Seite</small>")}</b>`; };
 const repsList = (reps) => esc(reps).replace(/\s*,\s*/g, " / ");
 const weightText = (it, w) => (w === null || w === undefined ? null : `${it.per_hand ? "2 × " : ""}${kg(w)} kg`);
-/** "0" is the card's number for what comes before the main exercises. */
-const number = (it) => (it.label === "0" ? "Vorab" : `Übung ${esc(it.label)}`);
+/** "0" is the card's number for what comes before the main exercises; "0a", "0b" if there are several. */
+const isBefore = (it) => it.label.startsWith("0");
+const number = (it) => (isBefore(it) ? "Vorab" : `Übung ${esc(it.label)}`);
 /** The card's number in front of the name: 3a and 3b are done in turns. */
-const label = (it) => (it.label === "0" ? "" : `<span class="label">${esc(it.label)}</span> `);
-const before = (it) => (it.label === "0" ? "Vorab, " : "");
+const label = (it) => (isBefore(it) ? "" : `<span class="label">${esc(it.label)}</span> `);
+const before = (it) => (isBefore(it) ? "Vorab, " : "");
 const ABBR = { LH: "Langhantel", KH: "Kurzhantel", KB: "Kettlebell", BWS: "Brustwirbelsäule", RDL: "Rumänisches Kreuzheben" };
 /** Abbreviations used in a text, written out. */
 const abbr = (text) => Object.entries(ABBR).filter(([a]) => new RegExp(`(^|[^A-Za-zÄÖÜäöü])${a}(?![A-Za-zÄÖÜäöü])`).test(text)).map(([a, full]) => `${a} = ${full}`).join(", ");
@@ -192,8 +193,9 @@ const CHECKLISTS = { warmup: "Aufwärmen (ca. 15 min)", cooldown: "Cool-down (ca
 const AFTERWARDS = `<p class="small muted">Danach 25–30 min locker rudern, Gesprächstempo.</p>`;
 /** Warm-up or cool-down for a unit: { phase, unit, items }, a running session or a page of the plan. */
 function checklist(unit, on, session) {
+  if (unit === "warmup" && unitOf(on.unit)?.own_warmup) return "";
   // What the unit lists as its own step ("0") is not repeated in the warm-up, and "ab Phase 2, nur an Tag A" is left out elsewhere.
-  const own = (it) => on.items.some((x) => x.label === "0" && x.exercise_id === it.exercise_id);
+  const own = (it) => on.items.some((x) => isBefore(x) && x.exercise_id === it.exercise_id);
   const fits = (it) => { const [, from, day] = /^ab Phase (\d)(?:, nur an Tag (\w))?/.exec(it.note ?? "") ?? []; return !from || (on.phase >= Number(from) && (!day || day === on.unit)); };
   const rows = plan.items.filter((p) => p.phase === 0 && p.unit === unit && !own(p) && fits(p));
   return fold(unit, `<h2>${CHECKLISTS[unit]}</h2>`, `<ul class="list">${rows.map((it) =>
@@ -248,7 +250,7 @@ const resultText = ({ reps, sets }) => (sets && new Set(sets.map((x) => x.kg)).s
 const hasRir = (it) => /\d/.test(it.rir ?? "");
 const RIR_TEXT = "RIR heißt „Reps in Reserve“: So viele saubere Wiederholungen wären am Ende des Satzes noch gegangen.";
 const rirButton = (text = "Reserve (RIR)") => `<button type="button" class="explain" data-toggle="rir" aria-label="Reserve (RIR) erklären" aria-expanded="${ui.open.has("rir")}">${text} ${icon("info")}</button>`;
-const isMain = (it) => it.label !== "0" && it.target_min !== null;
+const isMain = (it) => !isBefore(it) && it.target_min !== null;
 /** Warm-up sets before the first main exercise, rounded to weights that exist. */
 function rampSets(it, working) {
   const barbell = /(^|-)lh(-|$)/.test(it.exercise_id), empty = barbell ? "leer" : "ohne Gewicht", steps = [];
@@ -327,7 +329,7 @@ function sessionRow(s) {
   return `<li><button type="button" class="rowbtn" data-past="${s.id}"><span class="grow"><span class="name">Einheit ${unitShort(s.unit)}, ${esc(dateDe(s.date))}</span><br>
     <span class="meta">${String(ui.asked?.id) === String(s.id) ? "Lädt …" : `Woche ${s.week}, ${s.done} erledigt${s.skipped ? `, ${s.skipped} übersprungen` : ""}${s.status === "active" ? ", läuft" : ""}`}</span></span>${icon("right")}</button></li>`;
 }
-/** Both variants of C count as the same unit. */
+/** All variants of C count as the same unit. */
 const doneBase = () => new Set(state.done_units.map((u) => baseUnit(shape(), u)));
 /** How far the week is: units it needs, how many of them are done, and whether that is all. */
 function weekTally() {
@@ -369,7 +371,7 @@ function viewToday() {
   const again = done.has(baseUnit(shape(), ui.unit)), name = esc(unitName(shape(), ui.unit));
   const cut = items.some((it) => it.sets_today !== it.sets) ? " Die Sätze unten sind schon gekürzt." : "";
   const hint = over ? "Weiter geht es mit einem neuen Block und leicht höheren Startgewichten. Dafür „Woche ändern“ antippen und Woche 1 übernehmen." : state.hint;
-  const short = abbr(items.map((it) => it.name).join(" ")), lead = items.find(isMain) ?? items[0];
+  const short = abbr(items.map((it) => it.name).join(" ")), lead = items.find(isMain) ?? items.find((it) => !isBefore(it)) ?? items[0];
   return `<header class="field lead">
       <div class="row top"><p class="grow"><b>Woche ${state.week} / ${weeks}</b> <span class="nowrap">${esc(state.phase_name)}</span></p>
         <button class="link" data-weekctl aria-expanded="${ui.week !== null}">${ui.week !== null ? "Abbrechen" : "Woche ändern"}</button></div>

@@ -84,7 +84,7 @@ export function stage(v, s, u, clock) {
     show(s.stay ? 1 : vis(u, s.wrong ? s.wrong[1] + 0.2 : 0.2, s.dur), false);
   }
   const ground = s.noFloor ? "" : v.walks && s.view === v.view // the ground passes by under a walking figure
-    ? Array.from({ length: 6 }, (_, i) => `<path class="line" d="M${n(((((i * 60 - clock * v.walks * 83 * scale) % 360) + 360) % 360) - 60)} ${FLOOR + 9}h14"/>`).join("") : "";
+    ? Array.from({ length: 6 }, (_, i) => `<path class="line" d="M${n(((((i * 60 - clock * v.walks * (v.stride ?? 83) * scale) % 360) + 360) % 360) - 60)} ${FLOOR + 9}h14"/>`).join("") : "";
   return `${s.noFloor ? "" : floor(-120, 360)}${ground}<g transform="translate(${n(120 - 120 * scale + dx)} ${n(FLOOR - FLOOR * scale)}) scale(${scale})">${under}${art}${marks}</g>`;
 }
 

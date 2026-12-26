@@ -84,13 +84,13 @@ const calfRaise = (step) => ({ d, e }) => {
 /** raised: feet on a bench. */
 const pushUp = (raised) => ({ d, e }) => {
   const ankle = raised ? [31, 149.2] : [21.5, 185.6], slope = raised ? mix(3, -10, d) : mix(18, 2, d), hip = at(ankle, slope - 9 * e, 89), torso = slope + 13 * e, x = raised ? 186 : 168;
-  return (raised ? bench(12, 66, 162) : "") + side({ hip, torso, head: raised ? torso + 4 : undefined, nearLeg: { ankle, bend: "none", foot: raised ? -75 : -72 }, farArm: { hand: [x + 6, 201], bend: "l" }, nearArm: { hand: [x, 201], bend: "l" } });
+  return (raised ? bench(12, 66, 162) : "") + side({ hip, torso, head: raised ? torso + 4 : undefined, nearLeg: { ankle, bend: "none", foot: raised ? -75 : -72, toes: 1 }, farArm: { hand: [x + 6, 201], bend: "l" }, nearArm: { hand: [x, 201], bend: "l" } });
 };
 /** From above, chest low: hands stay, the elbows open. open: angle between upper arm and body when it is right. */
 const pushUpAbove = (open = 45) => ({ e }) => {
   const a = (mix(open, 88, e) * Math.PI) / 180, elbow = (s) => [120 + s * (17 + 33 * Math.sin(a)), 50 + 33 * Math.cos(a)];
   return front({ neck: [120, 46], hip: [120, 108], leftArm: { hand: [82, 49], elbow: elbow(-1) }, rightArm: { hand: [158, 49], elbow: elbow(1) },
-    leftLeg: { ankle: [112, 197], bend: "none", foot: -90, flip: false }, rightLeg: { ankle: [128, 197], bend: "none", foot: -90 } });
+    leftLeg: { ankle: [112, 197], bend: "none", above: 6 }, rightLeg: { ankle: [128, 197], bend: "none", above: 6 } });
 };
 /** d > 0: far arm and near leg; d < 0: the other side. kb: both arms hold a kettlebell instead; err "arms": it drifts towards the head. */
 const deadBug = (kb) => ({ d, e: size, err }) => {
@@ -184,7 +184,7 @@ const birdDog = ({ d, e, err }) => {
 /** Elbows slightly in front of the shoulders; d = 0: hips hanging. */
 const hardPlank = ({ d }) => {
   const ankle = [16.8, 189.3], elbow = [175, 198], hip = at(ankle, mix(2.5, 9, d), 89), shoulder = joint(hip, elbow, 60, 33.8, "u");
-  return side({ hip, torso: angleOf(hip, shoulder), nearLeg: { ankle, bend: "none", foot: -75 }, nearArm: { elbow, hand: [206, 201] } });
+  return side({ hip, torso: angleOf(hip, shoulder), nearLeg: { ankle, bend: "none", foot: -75, toes: 1 }, nearArm: { elbow, hand: [206, 201] } });
 };
 
 // ---------- poses: Einheit C ----------
@@ -364,7 +364,7 @@ const negative = ({ d }) => {
 /** The hip stays on a circle around the feet. err: hips low, no upside-down V. arch: hollow back. */
 const pike = ({ d, e, err }) => {
   const flat = err === "arch" ? 0 : e, arch = err === "arch" ? e : 0, hip = at([62, 188], mix(68, 51.5, d) - 30 * flat, 89.8), torso = mix(-46, -50, d) + 32 * flat;
-  return side({ hip, torso, head: mix(-58, -46, d) + 34 * flat, curve: -26 * arch, farLeg: { ankle: [70, 188], foot: -60 }, nearLeg: { ankle: [62, 188], bend: "none", foot: -60 }, headOverArm: true, farArm: { hand: [180, 196], bend: "l" }, nearArm: { hand: [173, 201], bend: "l" } });
+  return side({ hip, torso, head: mix(-58, -46, d) + 34 * flat, curve: -26 * arch, farLeg: { ankle: [70, 188], foot: -60, toes: 1 }, nearLeg: { ankle: [62, 188], bend: "none", foot: -60, toes: 1 }, headOverArm: true, farArm: { hand: [180, 196], bend: "l" }, nearArm: { hand: [173, 201], bend: "l" } });
 };
 /** Face down. err "head": looking up; "arch": lifting with the lower back. */
 const prone = ({ d, e, err }) => {
@@ -377,7 +377,7 @@ const letters = ({ d }) => {
   const p = keyed([{ upper: 52, fore: 52 }, { upper: 0, fore: 0 }, { upper: -38, fore: 68 }], d);
   const arm = (s) => { const elbow = at([120 + s * 17, 56], s > 0 ? p.upper : 180 - p.upper, 33); return { elbow, hand: at(elbow, s > 0 ? p.fore : 180 - p.fore, 31) }; };
   const show = (i) => Math.max(0, 1 - 2.5 * Math.abs(d - i));
-  return front({ neck: [120, 52], hip: [120, 112], leftArm: arm(-1), rightArm: arm(1), leftLeg: { ankle: [106, 200], bend: "none", foot: -90, flip: false }, rightLeg: { ankle: [134, 200], bend: "none", foot: -90 } })
+  return front({ neck: [120, 52], hip: [120, 112], leftArm: arm(-1), rightArm: arm(1), leftLeg: { ankle: [106, 200], bend: "none", above: 15 }, rightLeg: { ankle: [134, 200], bend: "none", above: 15 } })
     + ["Y", "T", "W"].map((s, i) => (show(i) > 0 ? `<g opacity="${show(i)}">${word([206, 176], s, 58)}</g>` : "")).join("");
 };
 /** Shoulders on the floor, d = 0: hips down. one: the other leg stays long in the air. */
@@ -393,7 +393,7 @@ const hollow = ({ d, e }) => {
 /** Push-up position; d > 0: the far arm lifts, d < 0: the near one. */
 const plankReach = ({ d }) => {
   const hip = at([160, 142], 197, 60), shoulder = [160, 142], armAt = (k, x) => straight(at(shoulder, mix(x, 18, k), mix(59, 63, k)));
-  return side({ hip, torso: 17, head: 6, nearLeg: { ankle: at(shoulder, 197, 149), bend: "none", foot: -72 }, farArm: armAt(Math.max(0, d), -80), nearArm: armAt(Math.max(0, -d), -86) });
+  return side({ hip, torso: 17, head: 6, nearLeg: { ankle: at(shoulder, 197, 149), bend: "none", foot: -72, toes: 1 }, farArm: armAt(Math.max(0, d), -80), nearArm: armAt(Math.max(0, -d), -86) });
 };
 /** From the front, looking along the body: one hand on the floor, the other arm reaches towards you, hips and feet behind. err: the hips turn open. */
 const plankFront = ({ e }) => {
@@ -430,7 +430,7 @@ const hipSwitch = ({ d, e }) => {
 /** Deep lunge; the arm on the side of the front leg turns from the floor to the ceiling. err: the rear knee sinks. */
 const lungeTurn = ({ d, e }) => {
   const hip = [100, 168], shoulder = at(hip, 30, 60), ankle = [16, 190];
-  return side({ hip, torso: 30, head: mix(18, 44, d), farArm: straight([156, 200]), farLeg: { ankle, knee: plus([57, 179], 0, 14 * e), foot: -60 }, nearLeg: { ankle: [146, 198], bend: "u" }, nearArm: straight(at(shoulder, mix(-84, 88, d), 63)) });
+  return side({ hip, torso: 30, head: mix(18, 44, d), farArm: straight([156, 200]), farLeg: { ankle, knee: plus([57, 179], 0, 14 * e), foot: -60, toes: 1 }, nearLeg: { ankle: [146, 198], bend: "u" }, nearArm: straight(at(shoulder, mix(-84, 88, d), 63)) });
 };
 /** On all fours; d = 1 round, -1 hollow. */
 const catCow = ({ d }) => side({ hip: [84, 156], torso: 16, head: 6 - 46 * d, curve: 6 + 38 * d, farLeg: { ankle: [50, 199], knee: [90, 199], foot: 200 }, nearLeg: { ankle: [42, 199], knee: [82, 199], foot: 200 }, farArm: straight([152, 201]), nearArm: straight([144, 201]) });
@@ -657,12 +657,106 @@ const chop = ({ d, e }) => {
   return front({ neck: p.neck, hip: p.hip, wide: p.wide, tilt: p.tilt, leftArm: arms[0], rightArm: arms[1], leftLeg: { ankle: [97 + 4 * p.foot * (1 - e), 198 - 6 * p.foot * (1 - e)], knee: plus(p.l, 9 * e * p.foot, 2 * e), front: 1 }, rightLeg: { ankle: [144, 198], knee: p.r, front: 1 } })
     + inFront(l, arms[0].elbow, p.hands) + inFront(r, arms[1].elbow, p.hands) + `<g transform="rotate(${keyed([202, 150, 28], 2 * d)} ${p.hands})">${dumbbell(p.hands)}</g><circle class="ink" cx="${p.hands[0]}" cy="${p.hands[1]}" r="7"/>`;
 };
+// ---------- poses: Tier-Zirkel ----------
+/** Palm on the floor from the wrist to the finger tips; turn: 180 = fingers point back. lift: the wrist rises, the fingers stay. */
+const palm = (wrist, turn = 0) => `<path class="spine" style="stroke-width:8" d="M${wrist}L${plus([wrist[0], 202.5], turn ? -13 : 13, 0)}"/>`;
+/** On all fours, the shoulders rock from behind the hands (0) to in front of them (1). err "back": the fingers point back; "lift": the heels of the hands rise (e). */
+const wristRock = ({ d, e, err }) => {
+  const knee = [86, 199], hip = at(knee, mix(100, 74, d), 46), hand = [150, 200 - (err === "lift" ? 9 * e : 0)], shoulder = joint(hip, hand, 60, 63, "u");
+  return palm(hand, err === "back" ? 180 : 0) + side({ hip, torso: angleOf(hip, shoulder), head: angleOf(hip, shoulder) - 6, farLeg: { ankle: [50, 199], knee: plus(knee, 6, 0), foot: 200 }, nearLeg: { ankle: [42, 199], knee, foot: 200 }, farArm: straight(plus(hand, 8, 0)), nearArm: straight(hand) });
+};
+const mat = (x1, x2) => `<rect class="gear" x="${x1}" y="197" width="${x2 - x1}" height="9" rx="3"/>`;
+/** 0 squatting with the knees on the upper arms, 1 weight on the hands, the toes touch lightly, 2 both feet in the air. e: looking down between the hands. */
+const crow = ({ d, e }) => {
+  const p = keyed([
+    { hip: [86, 149], torso: 6, head: 24, ankle: [97, 186.5], foot: -52, curve: 14 },
+    { hip: [99, 136], torso: -9, head: 14, ankle: [98, 186], foot: -58, curve: 17 },
+    { hip: [104, 131], torso: -15, head: 10, ankle: [96, 164], foot: -150, curve: 18 }], d);
+  return mat(182, 228) + palm([142, 201]) + side({ hip: p.hip, torso: p.torso, head: p.head - 75 * e, curve: p.curve, nearLeg: { ankle: p.ankle, foot: p.foot, bend: "r", toes: Math.max(0, Math.min(1, 3 * (1.2 - d))) }, nearArm: { hand: [142, 201], bend: "l" } });
+};
+/** Feet on the wall, hips over the shoulders; d = 1: head close to the floor, in front of the hands. e: the hips sink towards the wall. */
+const wallPike = ({ d, e }) => {
+  const ankle = [33, 98 + 30 * e], hip = at(ankle, mix(13, -3, d) + 3 * e, 89), torso = mix(-80, -69, d) + 34 * e, shoulder = at(hip, torso, 60), hand = [131 + 34 * e, 201];
+  return wall(16) + side({ hip, torso, head: mix(-84, -58, d) + 28 * e, headOverArm: true, farLeg: { ankle: plus(ankle, 0, 6), bend: "none", foot: -90 }, nearLeg: { ankle, bend: "none", foot: -90 },
+    farArm: { hand: plus(hand, 7, -4), bend: "l" }, nearArm: { hand, bend: "l" } });
+};
+/** From the plank with the feet at the wall (0) up to the handstand, chest to the wall (1): one stiff line that gets steeper, hands and feet take turns. e: hollow back. */
+const wallWalk = ({ d, e }) => {
+  const steps = 5, lean = mix(17, -86, d), rad = (lean * Math.PI) / 180, u = d * steps, calm = smooth(Math.min(1, 5 * Math.min(d, 1 - d)));
+  const walked = (v) => { const i = Math.floor(v), x = v - i; return { on: i + smooth(Math.min(1, 2 * x)), up: x < 0.5 ? Math.sin(2 * Math.PI * x) ** 2 : 0 }; };
+  /** How far a limb is ahead of the body, in steps, and how high it is lifted. */
+  const limbAt = (half) => { const { on, up } = walked(u + half); return { ahead: (on - half - u - 0.25) * calm, up: up * calm }; };
+  const sole = lean + 180 + mix(90, 22, d), tip = (sole * Math.PI) / 180, foot = Math.max(33, 28.5 - 16 * Math.cos(tip) - 4 * Math.sin(tip)); // first the balls of the feet push against the wall, at the top only the toes touch it
+  const a = limbAt(0), b = limbAt(0.5), body = 60 + mix(89.8, 81, calm), shoulder = [foot + body * Math.cos(rad), 140 - 2 * (1 - calm)], ankleY = shoulder[1] + body * Math.sin(rad), torso = lean;
+  const handAt = (s) => ({ hand: [shoulder[0] - 27 * s.ahead, 201 - 5 * s.up], bend: "l" }), footAt = (s) => ({ ankle: [foot + 4 * s.up, ankleY - 36 * s.ahead], bend: lean < -45 ? "l" : "d", foot: sole - 360 });
+  const hip = at(shoulder, lean + 180, 60);
+  return wall(16, -30) + side({ hip, torso, head: mix(8, -78, d) - 14 * e, headOverArm: true, bow: 26 * e, farLeg: footAt(a), nearLeg: footAt(b), farArm: handAt(b), nearArm: handAt(a) });
+};
+/** Push-up in which one knee comes to the elbow: d > 0 the near one, d < 0 the far one. e: the hips rise. */
+const spiderman = ({ d, e }) => {
+  const k = Math.abs(d), ankle = [21.5, 185.6], slope = mix(18, 7, k) + 9 * e, hip = at(ankle, slope, 89), torso = slope - 20 * e, shoulder = at(hip, torso, 60);
+  const legAt = (x) => { const s = Math.max(0, x), long = at(ankle, slope, 44); return s ? { knee: mixP(long, plus(hip, 36, 2), s), ankle: mixP(ankle, plus(hip, -4, 8), s), foot: mix(-72, -165, s), toes: Math.max(0, 1 - 4 * s) } : { ankle, bend: "none", foot: -72, toes: 1 }; };
+  return side({ hip, torso, head: torso + 4, farLeg: legAt(-d), nearLeg: legAt(d), farArm: { hand: [174, 201], bend: "l" }, nearArm: { hand: [168, 201], bend: "l" } });
+};
+/** The same from above: the knee travels outside the body. */
+const spidermanAbove = ({ d }) => {
+  const k = Math.abs(d), elbow = (s) => [120 + s * mix(28, 40.3, k), mix(50, 73.3, k)];
+  const legAt = (s, x) => { const u = Math.max(0, x); return { ankle: mixP([120 + s * 8, 197], [120 + s * 36, 130], u), knee: mixP([120 + s * 8.5, 153], [120 + s * 44, 92], u), above: mix(6, 14, u) }; };
+  return front({ neck: [120, 46], hip: [120, 108], leftArm: { hand: [82, 49], elbow: elbow(-1) }, rightArm: { hand: [158, 49], elbow: elbow(1) }, leftLeg: legAt(-1, -d), rightLeg: legAt(1, d) });
+};
+/** From above, hands wide: the chest goes to one hand (d = 1 right, -1 left), the other arm gets long. e: that arm bends too. */
+const archer = ({ d, e }) => {
+  const x = 120 + 26 * d, k = Math.abs(d), hands = [66, 174], y = 52;
+  const armAt = (s) => {
+    const hand = [hands[s < 0 ? 0 : 1], y - 2], shoulder = [x + s * 17, y + 4], near = Math.max(0, s * d), mid = mixP(shoulder, hand, 0.516);
+    return { hand, elbow: plus(mixP(mid, plus(shoulder, s * 19, 27), near), 0, Math.max(0, -s * d) * 24 * e + 5 * (1 - k)) };
+  };
+  return front({ neck: [x, y], hip: [120 + 15 * d, 113], leftArm: armAt(-1), rightArm: armAt(1), leftLeg: { ankle: [108, 201], bend: "none", above: 6 }, rightLeg: { ankle: [132, 201], bend: "none", above: 6 } });
+};
+/** Sitting low between hands and feet (0) to hips up and one arm over the head (1). e: the hips sink. */
+const crabReach = ({ d, e }) => {
+  const hand = [72, 201], hip = plus(mixP([116, 178], [132, 143], d), -3 * e, 27 * e), shoulder = joint(hip, hand, 60, 63, "l"), torso = angleOf(hip, shoulder);
+  return side({ hip, torso, head: mix(112, 208, d), farLeg: { ankle: [178, 198], bend: "u" }, nearLeg: { ankle: [168, 198], bend: "u" }, farArm: straight(hand), nearArm: straight(at(shoulder, mix(-84, 152, d), mix(61, 63, d))) });
+};
+/** On all fours, knees on the floor (0) or a little above it (1); from 1 to 2 one hand lifts. e: the hips rise. */
+const bearHold = ({ d, e }) => {
+  const up = Math.min(1, d), tap = Math.max(0, d - 1), toe = onToes([44, 202], -70), knee = [mix(86, 87.5, up), mix(199, 190, up) - 13 * e], hip = plus(at(knee, 87, 46), 0, -8 * e), hand = [149, 201], shoulder = joint(hip, hand, 60, 63, "u"), torso = angleOf(hip, shoulder);
+  return side({ hip, torso, head: torso - 4 - 14 * e, farLeg: { ankle: plus(toe.ankle, 6, 0), knee: plus(knee, 6, 0), foot: toe.foot, toes: 1 }, nearLeg: { ...toe, knee, toes: 1 }, farArm: { hand: plus(hand, 8 + 14 * tap, -24 * tap), bend: "l" }, nearArm: straight(hand) });
+};
+/** One limb of the crawl: on the floor for 60 % of the cycle, then forward through the air. */
+const crawlStep = (w) => { const p = ((w % 1) + 1) % 1, reach = 13; if (p < 0.6) return { x: mix(reach, -reach, p / 0.6), up: 0 }; const k = (p - 0.6) / 0.4; return { x: mix(-reach, reach, smooth(k)), up: Math.sin(Math.PI * k) ** 2 }; };
+/** Crawling with the knees just above the floor, opposite hand and foot together. e: the hips stand high. */
+const bearCrawl = ({ w, e }) => {
+  const one = crawlStep(w), two = crawlStep(w + 0.5), shoulder = [150, 139], torso = 9 - 24 * e, hip = at(shoulder, 180 + torso, 60);
+  const handAt = (s, dx) => ({ hand: [150 + dx + s.x, 201 - 7 * s.up], bend: "l" }), footAt = (s, dx) => ({ ankle: [44 + dx + s.x, 185.6 - 5 * s.up], bend: "d", foot: -68, toes: 1 - s.up });
+  return side({ hip, torso, head: torso + 2 - 16 * e, farLeg: footAt(one, 4), nearLeg: footAt(two, 0), farArm: handAt(two, 5), nearArm: handAt(one, 0) });
+};
+/** On the back, elbows on the floor beside the body: pressing them down lifts the upper back (1). e: the hips push up instead. */
+const backWidow = ({ d, e }) => {
+  const hip = [122, 194 - 24 * e], torso = mix(180, 167, d) + 13 * e, shoulder = at(hip, torso, 60), elbow = [86, 200];
+  return side({ hip, torso, head: mix(180, 158, d) + 14 * e, curve: 13 * d + 2 * e, farLeg: { ankle: [176, 198], bend: "u" }, nearLeg: { ankle: [168, 198], bend: "u" }, nearArm: { elbow, hand: plus(mixP(elbow, shoulder, 0.08), 0, -30), turned: true } });
+};
+/** From above: the elbows lie about 50° from the body, the fists point up. */
+const backWidowAbove = () => front({ neck: [120, 62], hip: [120, 122], leftArm: { elbow: [78, 86], hand: [83, 76] }, rightArm: { elbow: [162, 86], hand: [157, 76] },
+  leftLeg: { knee: [107, 154], ankle: [107, 178], front: 1 }, rightLeg: { knee: [133, 154], ankle: [133, 178], front: 1 } });
+/** Face down, from above: arms long over the head (0), out in a wide arc to the hips (1). e: the shoulders rise to the ears. */
+const swimmer = ({ d, e }) => {
+  const a = mix(68, -72, d), arm = (s) => { const dir = (x) => (s > 0 ? x : 180 - x), elbow = at([120 + s * 17, 66 - 11 * e], dir(a), 33); return { elbow, hand: at(elbow, dir(a + 6 - 16 * d), 30) }; };
+  return front({ neck: [120, 62], hip: [120, 122], shrug: 11 * e, leftArm: arm(-1), rightArm: arm(1), leftLeg: { ankle: [108, 210], bend: "none", above: 15 }, rightLeg: { ankle: [132, 210], bend: "none", above: 15 } });
+};
+/** Hollow position rocking as one piece: d = 1 onto the shoulders, -1 towards the feet. e: the lower back flattens and gives way. */
+const hollowRock = ({ d, e }) => {
+  const r = 9 * d, hip = [116 - 3 * d, 194.5 - 1.5 * d * d], torso = 162 + r, shoulder = at(hip, torso, 60), a = 134 + r, legs = 17 + r - 8 * e;
+  return side({ hip, torso, head: 152 + r, curve: -6 + 44 * e, farArm: straight(at(shoulder, a + 8, 62)), farLeg: { ankle: at(hip, legs + 3, 88), bend: "none", foot: legs + 44 }, nearLeg: { ankle: at(hip, legs, 88), bend: "none", foot: legs + 44 }, nearArm: straight(at(shoulder, a, 63)), headOverArm: true });
+};
 /** Shared with the pictograms (build-icons.mjs). */
-export const poses = { gobletSide, splitSquat, reverseLunge, sideLunge, slidingCurl, pallofFront, squatJump, pullApart, rotateOut, toeRaise, sideLegRaise, deadHang, farmerSide, rockBack, nordic, getUp, snatch, gorillaRow, arnold, chop };
+export const poses = { gobletSide, splitSquat, reverseLunge, sideLunge, slidingCurl, pallofFront, squatJump, pullApart, rotateOut, toeRaise, sideLegRaise, deadHang, farmerSide, rockBack, nordic, getUp, snatch, gorillaRow, arnold, chop,
+  wristRock, crow, wallPike, wallWalk, archer, crabReach, bearHold, bearCrawl, backWidow, swimmer, hollowRock, spidermanAbove };
 
 // ---------- scenes ----------
 // view: a pose above, with a label if it is not the main view; cues: one scene per technique point, in the order of the app;
 // wrong: [from, to, text] shows the mistake in red before the point; beside: distance of a line from the body (0 = through it);
+// walks: steps per second; stride: how far the ground passes by per cycle (default: walking upright);
 // loop: the whole movement for the app, where it takes more than the intro with a way back; mark: replaces the marker from focus.js, a list of { on | line | arrow | arc, o? } depending on joints and pose.
 const FRONT = "Von vorn", ABOVE = "Von oben", SIDE = "Von der Seite";
 const both = (a, b, more) => () => [a, b].map((on) => ({ on, ...more }));
@@ -1447,5 +1541,144 @@ export default {
       { dur: 4.6, d: [[0, 1], [0.5, 1], [2.9, 0]], mark: () => [{ on: "hand", r: 17 }] },
     ],
     outro: { dur: 7, d: reps(rep(0.2, 1, 0.4, 1.7), rep(3.6, 1, 0.4, 1.7)) },
+  },
+  // ---------- Tier-Zirkel ----------
+  "handgelenk-vorbereitung": {
+    title: "Handgelenke", lead: "Im Vierfüßlerstand langsam vor- und zurückwippen: Finger nach vorn, nach hinten, auf den Fäusten, dann die Handballen heben.", view: wristRock,
+    intro: { dur: 4.6, d: reps(rep(0.4, 1.7, 0.2, 1.7)) },
+    cues: [
+      { dur: 4, mark: () => [{ on: [157, 202], r: 11 }] },
+      { dur: 5.2, d: reps(rep(0.3, 2, 0.3, 2)) },
+      { dur: 5.2, view: wristRock, err: "back", d: [[0, 0.75], [2.2, 0.1], [4.6, 0.75]], mark: () => [{ on: [143, 202], r: 11 }] },
+      { dur: 5, view: wristRock, err: "lift", d: [[0, 0.5]], e: reps(rep(0.4, 0.7, 0.4, 0.8), rep(2.6, 0.7, 0.4, 0.8)), mark: () => [{ on: "hand", r: 11 }] },
+    ],
+    outro: { dur: 6, d: reps(rep(0.4, 2, 0.3, 2)) },
+  },
+  "kraehe": {
+    title: "Krähe", lead: "Knie auf die Oberarme, Gewicht nach vorn, bis die Füße leicht werden und abheben.", view: crow,
+    intro: { dur: 5, d: [[0, 0], [0.5, 0], [1.8, 1], [2.8, 2], [5, 2]] },
+    loop: { dur: 6.4, d: [[0, 0], [0.5, 0], [1.8, 1], [2.8, 2], [4.2, 2], [5, 1], [6, 0]] },
+    cues: [
+      { dur: 3.8, mark: () => [{ on: [148, 202], r: 11 }] },
+      { dur: 5, d: [[0, 2], [0.4, 2], [1.4, 1], [2.4, 0], [5, 0]] },
+      { dur: 5.4, d: [[0, 0], [0.6, 0], [2.2, 1], [2.8, 1], [3.8, 2]], mark: () => [{ on: "ankle" }] },
+      { dur: 6, e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Blick zwischen die Hände: du kippst."], mark: () => [{ on: "head", r: 17 }] },
+      { dur: 3.8 },
+    ],
+    outro: { dur: 6.4, d: [[0, 2], [1.4, 2], [2.4, 1], [3.6, 0]] },
+  },
+  "wand-pike-liegestuetz": {
+    title: "Wand-Pike-Liegestütz", lead: "Füße an der Wand, Körper wie ein L, den Kopf vor die Hände senken und hochdrücken.", view: wallPike,
+    intro: { dur: 4, d: reps(rep(0.4, 1.5, 0.2, 1.2)) },
+    cues: [
+      { dur: 3.8 },
+      { dur: 6, e: mistake(0.3, 0.9, 1.4, 0.9), wrong: [0.5, 2.7, "Die Hüfte sinkt zur Wand ab."] },
+      { dur: 4.6, d: [[0, 0], [0.4, 0], [2.2, 1]], mark: () => [{ on: "head", r: 17 }] },
+      { dur: 6.2, view: pushUpAbove(15), label: ABOVE, noFloor: true, e: mistake(0.4, 0.8, 1.5, 0.9), wrong: [0.6, 2.8, "Die Ellbogen klappen seitlich weg."],
+        mark: (j) => [{ arc: j["far shoulder"], to: j["far elbow"], side: -1 }, { arc: j.shoulder, to: j.elbow, side: 1 }] },
+    ],
+    outro: { dur: 6.6, d: [[0, 1], [0.2, 1], [1.4, 0], ...rep(1.9, 1.5, 0.2, 1.2)] },
+  },
+  "wandlauf": {
+    title: "Wandlauf", lead: "Aus dem Liegestütz mit den Füßen die Wand hoch und mit den Händen zur Wand wandern.", view: wallWalk, scale: 0.8,
+    intro: { dur: 6.4, d: [[0, 0], [0.5, 0], [5.4, 1, "even"], [6.4, 1]] },
+    loop: { dur: 12.6, d: [[0, 0], [0.5, 0], [5.5, 1, "even"], [6.9, 1], [11.9, 0, "even"]] },
+    cues: [
+      { dur: 4, mark: () => [{ on: "hand", r: 11 }] },
+      { dur: 6, e: mistake(0.3, 0.8, 1.4, 0.9), wrong: [0.5, 2.6, "Hohlkreuz wie eine Banane."], mark: (j, p, bad) => [{ line: bad ? ["hip", "neck"] : ["neck", "hip", "ankle"] }] },
+      { dur: 4 },
+      { dur: 10, d: [[0, 1], [0.4, 1], [4.8, 0, "even"], [5.2, 0], [9.6, 1, "even"]], mark: () => [{ on: "hand", r: 11 }, { on: "ankle", r: 11 }] },
+    ],
+    outro: { dur: 6.4, d: [[0, 1], [0.8, 1], [5.8, 0, "even"]] },
+  },
+  "spiderman-liegestuetz": {
+    title: "Spiderman-Liegestütz", lead: "Beim Absenken ein Knie außen zum Ellbogen ziehen, beim nächsten Mal das andere.", view: spidermanAbove,
+    intro: { dur: 4, label: ABOVE, noFloor: true, d: reps(rep(0.4, 1.4, 0.2, 1.3)) },
+    loop: { dur: 7.2, d: [[0, 0], [0.4, 0], [1.8, 1], [2, 1], [3.3, 0], [3.8, 0], [5.2, -1], [5.4, -1], [6.7, 0]] },
+    cues: [
+      { dur: 5, label: ABOVE, noFloor: true, d: reps(rep(0.4, 1.4, 0.8, 1.4)) },
+      { dur: 6.4, view: spiderman, label: SIDE, d: [[0, 0], [0.2, 0], [1.4, 1]], e: mistake(0.6, 0.9, 1.4, 0.9), wrong: [0.8, 3, "Die Hüfte kommt hoch."], mark: (j, p, bad) => [{ line: bad ? ["hip", "neck"] : ["neck", "hip", "far ankle"] }] },
+      { dur: 6.2, view: pushUpAbove(), label: ABOVE, noFloor: true, e: mistake(0.4, 0.8, 1.5, 0.9), wrong: [0.6, 2.8, "Die Ellbogen stehen seitlich ab."],
+        mark: (j) => [{ arc: j["far shoulder"], to: j["far elbow"], side: -1 }, { arc: j.shoulder, to: j.elbow, side: 1 }] },
+      { dur: 5, view: spiderman, label: SIDE, d: reps(rep(0.4, 1.6, 0.5, 1.5)), mark: () => [{ on: "shoulder", push: -90 }] },
+    ],
+    outro: { dur: 7, label: ABOVE, noFloor: true, d: [[0, 0], [0.2, 0], [1.6, 1], [1.8, 1], [3.1, 0], [3.4, 0], [4.8, -1], [5, -1], [6.3, 0]] },
+  },
+  "archer-liegestuetz": {
+    title: "Archer-Liegestütz", lead: "Hände weit, die Brust zu einer Hand absenken, der andere Arm wird lang.", view: archer,
+    intro: { dur: 4, label: ABOVE, noFloor: true, d: reps(rep(0.4, 1.4, 0.2, 1.3)) },
+    loop: { dur: 7.2, d: [[0, 0], [0.4, 0], [1.8, 1], [2, 1], [3.3, 0], [3.8, 0], [5.2, -1], [5.4, -1], [6.7, 0]] },
+    cues: [
+      { dur: 4, label: ABOVE, noFloor: true, mark: both("far hand", "hand", { r: 11 }) },
+      { dur: 4.6, label: ABOVE, noFloor: true, d: [[0, 0], [0.4, 0], [2, 1]] },
+      { dur: 6, label: ABOVE, noFloor: true, e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Beide Arme beugen sich."], mark: () => [{ on: "far elbow", r: 11 }] },
+      { dur: 5.8, view: pushUp(false), label: SIDE, e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Die Hüfte hängt durch."] },
+    ],
+    outro: { dur: 7, label: ABOVE, noFloor: true, d: [[0, 1], [0.2, 1], [1.5, 0], [1.9, 0], [3.3, -1], [3.5, -1], [4.8, 0]] },
+  },
+  "krabben-reach": {
+    title: "Krabben-Reach", lead: "Aus der Krabbe die Hüfte hochdrücken und einen Arm weit über den Kopf führen.", view: crabReach,
+    intro: { dur: 4.6, d: reps(rep(0.4, 1.5, 0.7, 1.4)) },
+    cues: [
+      { dur: 4 },
+      { dur: 6.4, d: [[0, 0], [0.2, 0], [1.5, 1]], e: mistake(0.7, 0.9, 1.4, 0.9), wrong: [0.9, 3.2, "Die Hüfte hängt unten."] },
+      { dur: 4 },
+      { dur: 5, d: [[0, 1], [0.3, 1], [1.6, 0], [1.9, 0], [3.4, 1]], mark: () => [{ on: "hand", r: 11 }] },
+    ],
+    outro: { dur: 6.8, d: [[0, 1], [0.6, 1], [2, 0], ...rep(2.4, 1.5, 0.9, 1.4)] },
+  },
+  "baerenstand": {
+    title: "Bärenstand", lead: "Aus dem Vierfüßlerstand die Knie knapp vom Boden heben und halten.", view: bearHold,
+    intro: { dur: 4, d: [[0, 0], [0.6, 0], [1.6, 1]] },
+    cues: [
+      { dur: 4.4, d: [[0, 1], [0.3, 1], [1.2, 0], [1.5, 0], [2.5, 1]] },
+      { dur: 6, e: mistake(0.3, 0.8, 1.4, 0.9), wrong: [0.5, 2.6, "Die Hüfte steigt hoch."] },
+      { dur: 4, mark: () => [{ on: "hand", r: 11 }] },
+      { dur: 5.4, d: [[0, 1], [0.4, 1], [1.4, 2], [3.4, 2], [4.4, 1]], mark: () => [{ on: "far hand", r: 11 }] },
+    ],
+    outro: { dur: 6, d: [[0, 1], [0.3, 1], [1.2, 0], [1.6, 0], [2.6, 1]] },
+  },
+  "baerengang": {
+    title: "Bärengang", lead: "Knie knapp über dem Boden, mit Gegenhand und Gegenfuß in kleinen Schritten krabbeln.", view: bearCrawl, walks: 0.7, stride: 43,
+    intro: { dur: 4 },
+    cues: [
+      { dur: 4.6, mark: () => [{ on: "hand", r: 11 }, { on: "far ankle", r: 11 }] },
+      { dur: 6, e: mistake(0.3, 0.8, 1.4, 0.9), wrong: [0.5, 2.6, "Die Hüfte steht hoch."] },
+      { dur: 4 },
+      { dur: 4 },
+    ],
+    outro: { dur: 6 },
+  },
+  "back-widow": {
+    title: "Back Widow", lead: "Auf dem Rücken die Ellbogen in den Boden drücken, bis der obere Rücken abhebt.", view: backWidow,
+    intro: { dur: 4.4, d: reps(rep(0.4, 1, 1, 1.3)) },
+    cues: [
+      { dur: 4, view: backWidowAbove, label: ABOVE, noFloor: true, mark: both("far elbow", "elbow", { r: 11 }) },
+      { dur: 5, d: [[0, 0], [0.4, 0], [1.4, 1], [3.4, 1], [4.6, 0]] },
+      { dur: 6.2, d: [[0, 0], [3.6, 0], [4.6, 1]], e: mistake(0.3, 0.8, 1.4, 0.9), wrong: [0.5, 2.6, "Die Hüfte drückt hoch wie in der Brücke."] },
+      { dur: 4, mark: () => [{ on: "head", r: 17 }] },
+    ],
+    outro: { dur: 6.8, d: [[0, 1], [0.4, 1], [1.7, 0], ...rep(2.1, 1, 1.3, 1.3)] },
+  },
+  "bauchlage-schwimmer": {
+    title: "Bauchlage-Schwimmer", lead: "Auf dem Bauch die schwebenden Arme in weitem Bogen von über dem Kopf bis zur Hüfte führen.", view: swimmer, scale: 0.94,
+    intro: { dur: 5, label: ABOVE, noFloor: true, d: reps(rep(0.4, 1.9, 0.3, 1.9)) },
+    cues: [
+      { dur: 5.6, label: ABOVE, noFloor: true, d: reps(rep(0.4, 2.1, 0.4, 2.1)), mark: both("far hand", "hand", { r: 11 }) },
+      { dur: 4, view: prone, label: SIDE, d: [[0, 0.75]], mark: () => [{ on: "hand", r: 11 }] },
+      { dur: 6, view: prone, label: SIDE, err: "head", d: [[0, 0.75]], e: mistake(0.3, 0.8, 1.4, 0.8), wrong: [0.5, 2.6, "Der Kopf geht in den Nacken."], mark: () => [{ on: "head", r: 17 }] },
+      { dur: 6, label: ABOVE, noFloor: true, e: mistake(0.3, 0.8, 1.4, 0.9), wrong: [0.5, 2.6, "Die Schultern ziehen zu den Ohren."], mark: both("far shoulder", "shoulder", { r: 12 }) },
+    ],
+    outro: { dur: 6.6, label: ABOVE, noFloor: true, d: reps(rep(0.3, 2.2, 0.4, 2.2)) },
+  },
+  "boden-leiter": {
+    title: "Boden-Leiter", lead: "1 Hollow-Rock und 1 Hüftheben je Seite, dann 2 und 2, dann 3 und 3, bis die Zeit um ist.", view: hollowRock, scale: 0.9, dx: 6,
+    intro: { dur: 4.4, d: [[0, 0], [0.2, 0], [0.9, 1], [2, -1], [3.1, 1], [3.9, 0]] },
+    cues: [
+      { dur: 6, e: mistake(0.3, 0.9, 1.4, 0.9), wrong: [0.5, 2.7, "Der untere Rücken hebt ab."], beside: 15 },
+      { dur: 5, d: [[0, 0], [0.2, 0], [0.9, 1], [2, -1], [3.1, 1], [4.2, 0]] },
+      { dur: 5.4, view: sidePlank, d: [[0, 1], [0.4, 1], [1.4, 0], [2.6, 1], [3.6, 0], [4.8, 1]], mark: () => [{ on: "hip" }] },
+    ],
+    outro: { dur: 6.4, d: [[0, 0], [0.2, 0], [0.9, 1], [2, -1], [3.1, 1], [4.2, -1], [5.3, 0]] },
   },
 };

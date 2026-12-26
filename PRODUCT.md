@@ -20,7 +20,7 @@ The public demo is a copy of the app with sample data. Its visitors are not a de
 
 A phone web app for doing and logging strength training. Planning and reviewing happens with Claude through MCP; the app is for
 the training itself. The first plan, 12 weeks in 3 phases with units A / B / C, "C zuhause", warm-up and cool-down, was transcribed
-from printed training cards. Further plans can have other phases, units and lengths.
+from printed training cards; the "Tier-Zirkel", a second home variant of C, was added later. Further plans can have other phases, units and lengths.
 
 **Success means training with good technique:** exercises are done correctly and safely. Logging serves that goal
 and comes second.
@@ -57,7 +57,7 @@ From the repository, not discussed in the interview:
 - Currently plain HTML, CSS and JavaScript without a framework or front-end build, on Cloudflare's free tier. This
   describes today's app; it was not confirmed as a fixed commitment.
 
-**Terminology** (keep as is): Woche, Phase, Einheit A / B / C / C zuhause, Übung, Sätze × Wiederholungen,
+**Terminology** (keep as is): Woche, Phase, Einheit A / B / C / C zuhause, Tier-Zirkel, Übung, Sätze × Wiederholungen,
 Reserve (RIR), Pause, Ziel, Aktuell, Entlastung, Worauf achten, Häufiger Fehler, Leichter, Stopp-Zeichen, Ganze Bewegung.
 Weights are in kg with a decimal comma; "2 ×" means per dumbbell.
 
@@ -74,11 +74,12 @@ December 2026.
 
 ## Evidence on Hand
 
-- 67 exercises, 18 of them not in the initial plan, each with a pictogram (`public/poses.js`), a movement (`public/scenes.js`), technique points
+- 79 exercises, 18 of them in no plan and 12 only in the "Tier-Zirkel", each with a pictogram (`public/poses.js`), a movement (`public/scenes.js`), technique points
   (`public/focus.js`), advice (`public/advice.js`) and trained muscles (`public/muscles.js`).
 - The technique points follow a literature check from December 2026. Most are coaching consensus; the few backed by
   studies, and the disputed ones, are listed at the top of `public/focus.js`. Do not present consensus as proven.
-- The plan itself: `scripts/seed-data.mjs`, transcribed from the printed cards.
+- The plan itself: `scripts/seed-data.mjs`, transcribed from the printed cards. The "Tier-Zirkel" is in `migrations/0008_animal_circuit.sql`, from a research report of
+  December 2026; that it is more fun is plausible, not proven.
 - The demo's training history is invented (`src/demo.ts`). There are no testimonials, user numbers or results; do not
   make any up.
 

@@ -33,7 +33,7 @@ describe("seed", () => {
     const counts = Object.fromEntries(rows.map((r) => [r.k, r.n]));
     expect(counts).toEqual({
       "1A": 9, "1B": 8, "1C": 8, "2A": 10, "2B": 9, "2C": 8, "3A": 10, "3B": 10, "3C": 8,
-      "1C_home": 10, "2C_home": 10, "3C_home": 10, "0warmup": 8, "0cooldown": 4,
+      "1C_home": 10, "2C_home": 10, "3C_home": 10, "1D": 11, "2D": 11, "3D": 11, "0warmup": 8, "0cooldown": 4,
     });
   });
   it("gives every exercise an image and every loaded item a numeric target", async () => {
@@ -46,7 +46,7 @@ describe("seed", () => {
 describe("pictograms", () => {
   it("has a pictogram, a technique view and captions for every exercise", async () => {
     const images = (await env.DB.prepare("SELECT DISTINCT image FROM exercises").all<{ image: string }>()).results.map((r: { image: string }) => r.image);
-    expect(images).toHaveLength(67);
+    expect(images).toHaveLength(79);
     for (const image of images) {
       const name = image.replace(/\.svg$/, "");
       const res = await SELF.fetch(`https://app.test/img/${image}`);
@@ -172,7 +172,7 @@ describe("technique videos", () => {
 describe("exercise list", () => {
   it("returns every exercise, and each belongs to a muscle group", async () => {
     const { status, data } = await api("GET", "/api/exercises");
-    expect([status, data.length]).toEqual([200, 67]);
+    expect([status, data.length]).toEqual([200, 79]);
     expect(Object.keys(data[0]).sort()).toEqual(["id", "image", "name", "step_kg"]);
     expect(data.map((e: { image: string }) => e.image.replace(/\.svg$/, "")).sort()).toEqual(Object.keys(muscles).sort());
     for (const [name, [group, trains]] of Object.entries(muscles as unknown as Record<string, [string, string]>)) expect([name, group in groups, trains.length > 3]).toEqual([name, true, true]);
@@ -227,6 +227,24 @@ describe("training flow", () => {
     expect(s.items.find((i: any) => i.exercise_id === "hip-thrust")).toMatchObject({ sets: 3, sets_today: 2 });
     await api("DELETE", `/api/sessions/${s.id}`);
     expect((await api("GET", "/api/state")).data.active_session).toBeNull();
+  });
+
+  it("has the Tier-Zirkel as a training of its own that counts as unit C", async () => {
+    await api("POST", "/api/week", { week: 8 });
+    const s = (await api("POST", "/api/sessions", { unit: "D" })).data;
+    expect(s).toMatchObject({ unit_name: "Tier-Zirkel", phase: 2 });
+    expect(s.items.map((i: any) => i.label)).toEqual(["0a", "0b", "1", "2", "3a", "3b", "3c", "4a", "4b", "5", "6"]);
+    expect(s.items.map((i: any) => i.sets_today)).toEqual([1, 1, 3, 2, 2, 2, 2, 2, 2, 2, 1]);
+    const skill = s.items[2], game = s.items[10];
+    await api("POST", `/api/sessions/${s.id}/log`, { plan_item_id: skill.id, status: "done", sets: [{ kg: null, reps: 10 }, { kg: null, reps: 5 }] });
+    expect((await api("POST", `/api/sessions/${s.id}/log`, { plan_item_id: game.id, status: "done", reps: "7 + 3" })).data.items[10].log.reps).toBe("7 + 3"); // the score
+    await api("POST", `/api/sessions/${s.id}/finish`);
+    const end = (await api("GET", "/api/state")).data;
+    expect(end.done_units).toContain("D");
+    expect(end.suggested_unit).not.toBe("C");
+    // "C zuhause" is still there, unchanged
+    expect((await tool("get_plan", { phase: 2, unit: "C_home" })).value.map((i: any) => i.exercise_id)).toContain("ytw");
+    await api("DELETE", `/api/sessions/${s.id}`);
   });
 
   it("shows the reduced sets in the plan of the current phase only", async () => {
@@ -733,7 +751,7 @@ describe("users", () => {
     await tool("update_plan_item", { id: mine[0].id, target: "privat" });
     const [st, plan] = await Promise.all([anna("GET", "/api/state"), anna("GET", "/api/plan")]);
     expect(st.data.recent_sessions).toEqual([]);
-    expect(plan.data.items).toHaveLength(122);
+    expect(plan.data.items).toHaveLength(155);
     expect(plan.data.items.filter((i: any) => i.current_weight !== null)).toEqual([]);
     expect(JSON.stringify(plan.data)).not.toContain("privat");
     expect((await anna("GET", "/api/plan")).data.items.map((i: any) => i.id)).toEqual(plan.data.items.map((i: any) => i.id));

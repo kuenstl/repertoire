@@ -3,7 +3,7 @@
 
 /**
  * @typedef {{ name: string, weeks: number }} Phase
- * @typedef {{ id: string, name: string, day?: number | null, optional?: boolean, instead_of?: string | null }} Unit  day: 0 = Monday
+ * @typedef {{ id: string, name: string, day?: number | null, optional?: boolean, instead_of?: string | null, own_warmup?: boolean }} Unit  day: 0 = Monday; own_warmup: the unit begins with its own, the common card is left out
  * @typedef {{ week: number, sets: number, hint?: string | null }} SpecialWeek  sets: share of the usual sets; the weight is held
  * @typedef {{ id?: number, name: string, goal?: string | null, pace: string, phases: Phase[], units: Unit[], special_weeks: SpecialWeek[] }} Structure
  * @typedef {{ week: number, date: string, since?: string }} Anchor  the plan stood in this week on this date; sessions count from the week of "since"
@@ -17,7 +17,8 @@ export const ORIGINAL = {
   pace: "calendar",
   phases: [{ name: "Technik & Gewöhnung", weeks: 4 }, { name: "Kraftaufbau", weeks: 4 }, { name: "Kraft & Power", weeks: 4 }],
   units: [{ id: "A", name: "Einheit A", day: 1 }, { id: "B", name: "Einheit B", day: 3 }, { id: "C", name: "Einheit C", day: 6 },
-    { id: "C_home", name: "Einheit C zuhause", day: 6, instead_of: "C" }],
+    { id: "C_home", name: "Einheit C zuhause", day: 6, instead_of: "C" },
+    { id: "D", name: "Tier-Zirkel", day: 6, instead_of: "C", own_warmup: true }],
   special_weeks: [{ week: 4, sets: 1, hint: "Woche 4: Gewichte aus Woche 3 halten, Technik verfeinern." },
     { week: 8, sets: 2 / 3, hint: "Woche 8 = Entlastung: Gewichte halten, ein Drittel weniger Sätze." },
     { week: 12, sets: 0.6, hint: "Woche 12 = Entlastung: Umfang −40 %, optional 3–5-Wdh.-Test bei Kniebeuge und Kreuzheben." }],
@@ -54,7 +55,7 @@ export function phaseWeeks(p, phase) {
 }
 /** @param {Structure} p @param {string} id */
 export const unitName = (p, id) => p.units.find((u) => u.id === id)?.name ?? `Einheit ${id.replace("_home", " zuhause")}`;
-/** "C zuhause" counts as C. @param {Structure} p @param {string} id @returns {string} */
+/** "C zuhause" and the "Tier-Zirkel" count as C. @param {Structure} p @param {string} id @returns {string} */
 export const baseUnit = (p, id) => p.units.find((u) => u.id === id)?.instead_of ?? id;
 /** The units a week needs, without variants and optional ones. @param {Structure} p */
 export const requiredUnits = (p) => p.units.filter((u) => !u.instead_of && !u.optional).map((u) => u.id);

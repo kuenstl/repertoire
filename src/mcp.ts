@@ -46,6 +46,7 @@ const draftProps = {
   units: list(obj({
     id: str("A to F; '_home' for a variant at home, e.g. C_home"), name: str("Default 'Einheit A'"), day: int("Usual weekday, 0 = Monday to 6 = Sunday; leave out if it has none"),
     optional: { type: "boolean", description: "Not needed to finish a week" }, instead_of: str("Id of the unit this one can replace"),
+    own_warmup: { type: "boolean", description: "The unit begins with its own warm-up (items with label 0, or 0a, 0b, …), so the common warm-up card is not shown with it" },
   }, ["id"]), "1 to 6 units of a week in order"),
   special_weeks: list(obj({ week: int("Plan week"), sets: { type: "number", description: "Share of the usual sets, 0.3 to 1" }, hint: str("Hint shown in that week (German)") }, ["week"]), "Lighter weeks: fewer sets, weight held. Optional"),
   items: list(obj({ phase: int("Phase, 1 = first"), unit: UNIT, ...draftItemProps, sets: int("Number of sets"), reps: str("Reps per set, e.g. '6–8', '8 / Seite', '20–30 s'") }, ["phase", "unit", "exercise_id", "sets", "reps"]),

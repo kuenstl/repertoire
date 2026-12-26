@@ -160,7 +160,7 @@ Four flat field colours carry meaning; everything else is near-black, white and 
 
 ### Primary
 - **Unit A Blue** (#4bb1f5), **Unit B Green** (#5fc873), **Unit C Yellow** (#ffc21a): the page field, the ground of the figure, a finished set, the suggested weight increase, the shown technique point, the rest clock and text selection. Yellow is also the ground of the app icon.
-- **No-Unit Silver** (#c9ced6): the same roles for "C zuhause", for "Übungen", and for the closing page of a unit that was ended with open exercises. It is also the default before data arrives.
+- **No-Unit Silver** (#c9ced6): the same roles for "C zuhause" and the "Tier-Zirkel", for "Übungen", and for the closing page of a unit that was ended with open exercises. It is also the default before data arrives.
 
 The values live twice: `FIELDS` in `public/rig.js` is the source, and `--field` in `public/style.css` holds only the silver default. `render()` in `public/app.js` sets `--field` and the browser's `theme-color` from `unitOnScreen()`. A past unit opened from the list keeps its unit colour.
 
