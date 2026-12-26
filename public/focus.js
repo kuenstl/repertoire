@@ -8,7 +8,7 @@
 // toes (PMC10143703), pull-up grip width (PMC4916995), long-lever RKC plank (PubMed 25325773), pelvic tilt before the hip
 // flexor stretch (PMC11515218), straight vs bent knee for the calf (PMC4118219). Disputed, so worded as a safe default:
 // lumbar flexion under load (PMC13120164), breath holding, elbow angle when pressing (PMC11224528).
-// The points under "Weitere Übungen" are coaching consensus throughout.
+// The points under "Weitere Übungen" and "Tier-Zirkel" are coaching consensus throughout.
 // Compared with the captions of 126 coaching videos in December 2026: added cues and wording from there are coaching opinion, not studies.
 const feet = (width, out, what, how, corner) => ({ inset: { kind: "feet", width, out, corner }, say: [what, how] });
 const hands = (width, what, how, corner) => ({ inset: { kind: "hands", width, corner }, say: [what, how] });
@@ -396,5 +396,79 @@ export default {
     ring("far hand", 180, "Erst Ellbogen, dann Hand", "Über die freie Seite aufrollen, die Brust hoch.", { r: 11, far: 36 }),
     ring("hip", 235, "Hüfte hoch, Bein durch", "Das gestreckte Bein nach hinten ziehen und das Knie absetzen.", { far: 34 }),
     ring("foot", 0, "Aufstehen und zurück", "Aus dem Halbkniestand hoch, dann dieselben Schritte rückwärts bis zum Boden.", { far: 40 }),
+  ],
+
+  // ---------- Tier-Zirkel ----------
+  "handgelenk-vorbereitung": [
+    ring([157, 202], 0, "Finger weit, Hände flach", "Die Hände stehen unter den Schultern, das Gewicht verteilt sich auf die ganze Hand.", { r: 11, far: 38 }),
+    ring("shoulder", 60, "Langsam wippen", "10-mal vor und zurück, 2 s je Richtung, nie in den Schmerz.", { far: 46 }),
+    ring("far hand", 270, "Finger drehen", "10-mal mit den Fingern nach hinten, dann 10-mal auf den Fäusten.", { r: 11, far: 22 }),
+    ring("hand", 180, "Handballen heben", "5-mal nur die Handballen anheben, die Finger bleiben am Boden.", { r: 11, far: 42 }),
+  ],
+  "kraehe": [
+    ring([148, 202], 215, "Finger weit, Boden greifen", "Hände schulterbreit. Kippst du nach vorn, bremsen die Fingerspitzen.", { r: 11, far: 36 }),
+    ring("knee", 90, "Knie hoch an die Oberarme", "So nah an die Achseln wie möglich, die Ellbogen bleiben gebeugt.", { far: 62 }),
+    ring("ankle", 180, "Erst ein Fuß, dann beide", "Gewicht langsam nach vorn, bis die Zehen von selbst leicht werden.", { far: 46 }),
+    ring("head", 60, "Blick nach vorn", "Etwa 30 cm vor die Fingerspitzen schauen.", { r: 17, far: 48 }),
+    ring([205, 200], 20, "Matte als Landeplatz", "Doppelt gefaltet vor den Kopf legen. Raus: Füße absetzen; kippst du, Kinn zur Brust und abrollen.", { r: 11, far: 30 }),
+  ],
+  "wand-pike-liegestuetz": [
+    ring("ankle", 90, "Füße auf Hüfthöhe", "Die Ballen drücken gegen die Wand, barfuß oder mit Schuhen, die nicht rutschen.", { far: 44 }),
+    ring("hip", 60, "Hüfte über die Schultern", "Körper wie ein L, Bauch fest, kein Hohlkreuz.", { far: 46 }),
+    ring("head", 0, "Kopf vor die Hände", "Kopf und Hände bilden ein Dreieck. Langsam senken, nicht fallen lassen.", { r: 17, far: 48 }),
+    ring("elbow", 180, "Ellbogen schräg nach hinten", "Sie klappen nicht zur Seite weg.", { r: 11, far: 48 }),
+  ],
+  "wandlauf": [
+    ring("hand", 0, "Hände nah zur Wand", "Ziel ist eine Handbreit Abstand, die Brust zeigt zur Wand. Bis 45° ist auch gut.", { r: 11, far: 48 }),
+    line(BODY, 0, "Körper eine Linie", "Rippen rein, Gesäß fest, den Boden wegdrücken.", { on: "hip", far: 48 }),
+    ring("ankle", 0, "Kleine Schritte", "Hände und Füße im Wechsel, 2 m Platz ohne Möbel auf beiden Seiten.", { r: 11, far: 48 }),
+    ring("shoulder", 20, "Genauso zurück", "Hände raus, Füße runter, solange noch Kraft da ist. Kippst du, seitlich herausdrehen wie beim Rad; erst weit unten üben.", { r: 12, far: 62 }),
+  ],
+  "spiderman-liegestuetz": [
+    ring("knee", 20, "Knie zum Ellbogen", "Außen am Körper entlang, bei jeder Wiederholung das andere Knie.", { far: 40 }),
+    ring("hip", 200, "Hüfte tief und ruhig", "Der Körper bleibt ein Brett und dreht nicht auf.", { r: 20, far: 62 }),
+    ring("far elbow", 180, "Ellbogen etwa 45°", "Schräg nach hinten, nicht seitlich abstehend.", { r: 11, far: 44 }),
+    ring("shoulder", 40, "Brust knapp über den Boden", "Knie und Brust bewegen sich gleichzeitig, dann zusammen zurück.", { r: 14, far: 58 }),
+  ],
+  "archer-liegestuetz": [
+    ring("far hand", 90, "Hände weit auseinander", "Fast doppelt schulterbreit, Finger leicht nach außen.", { r: 11, far: 40 }),
+    ring("shoulder", 50, "Gewicht zu einer Hand", "Die Brust senkt sich neben die Hand auf der Beugeseite.", { r: 15, far: 46 }),
+    ring("far elbow", 250, "Anderer Arm fast gestreckt", "Er stützt nur mit. Je weniger er hilft, desto schwerer.", { r: 11, far: 48 }),
+    ring("hip", 0, "Körper bleibt ein Brett", "Gesäß und Bauch fest, die Hüfte hängt nicht durch.", { far: 62, r: 20 }),
+  ],
+  "krabben-reach": [
+    ring("foot", 60, "Fersen drücken", "Füße hüftbreit, beide Sohlen bleiben am Boden.", { far: 42 }),
+    ring("hip", 75, "Po hoch", "Gesäß fest, bis Knie, Hüfte und Schultern fast auf einer Linie sind.", { far: 50 }),
+    ring("far hand", 0, "Stützarm schiebt", "Aktiv in den Boden drücken, nicht in die Schulter sacken.", { r: 11, far: 44 }),
+    ring("hand", 60, "Hand über den Kopf", "Weit nach hinten greifen, die Brust geht auf, der Blick folgt der Hand.", { r: 11, far: 46 }),
+  ],
+  "baerenstand": [
+    ring("knee", 0, "Knie knapp über dem Boden", "Etwa 2 cm reichen. Die Knie stehen unter der Hüfte.", { far: 36 }),
+    line(BACK, 90, "Rücken flach wie ein Tisch", "Bauch fest, die Hüfte bleibt auf Schulterhöhe."),
+    ring("hand", 200, "Hände unter den Schultern", "Den Boden wegdrücken, Finger weit.", { r: 11, dir: 270, far: 22 }),
+    ring("far hand", 20, "Abwechselnd anheben", "Eine Hand oder einen Fuß 2 s heben, dann Gegenhand und Gegenfuß. Der Rücken bleibt ruhig.", { r: 11, far: 42 }),
+  ],
+  "baerengang": [
+    ring("hand", 0, "Gegenhand und Gegenfuß", "Sie setzen gleichzeitig auf, zum Beispiel linke Hand und rechter Fuß.", { r: 11, far: 48 }),
+    line(BACK, 90, "Rücken flach, Hüfte tief", "Er bleibt so ruhig, dass ein Glas darauf stehen könnte."),
+    ring("knee", 20, "Knie tief", "Knapp über dem Boden, ohne ihn zu berühren.", { far: 38 }),
+    ring("ankle", 100, "Kleine, leise Schritte", "Langsam ist schwerer. Rückwärts und seitlich genauso.", { r: 11, far: 44 }),
+  ],
+  "back-widow": [
+    ring("elbow", 0, "Ellbogen neben den Rippen", "Etwa 45° vom Körper, die Fäuste zeigen zur Decke. Matte darunter falten.", { r: 11, far: 34 }),
+    ring("back", 80, "Brust zur Decke", "Ellbogen in den Boden drücken, Schulterblätter zusammen, oben 2–3 s halten.", { r: 22, far: 62 }),
+    ring("hip", 60, "Po bleibt liegen", "Nur der obere Rücken hebt ab, die Beine helfen nicht.", { far: 54, r: 15 }),
+    ring("head", 100, "Kinn leicht zur Brust", "Der Nacken bleibt lang und zieht nicht mit.", { r: 17, far: 46 }),
+  ],
+  "bauchlage-schwimmer": [
+    ring("hand", 20, "Weiter, langsamer Bogen", "Von über dem Kopf zur Seite und bis neben die Hüfte, dann zurück.", { r: 11, far: 40 }),
+    ring("far hand", 160, "Hände schweben", "Sie berühren den Boden nie. Oben zeigen die Daumen zur Decke.", { r: 11, far: 40 }),
+    ring("head", 90, "Stirn auf der Matte", "Der Nacken bleibt lang, der Blick geht zum Boden.", { r: 17, far: 32 }),
+    ring("shoulder", 330, "Schultern weg von den Ohren", "Schulterblätter nach unten und zusammen ziehen.", { r: 14, far: 50 }),
+  ],
+  "boden-leiter": [
+    line(["hip", "shoulder"], 85, "Unterer Rücken bleibt rund", "Hebt er ab, die Knie beugen oder die Arme nach vorn nehmen.", { on: "back", far: 46 }),
+    ring("ankle", 90, "Als Ganzes schaukeln", "Hollow-Rock: Arme und Beine bleiben fest, nur der runde Rücken rollt."),
+    ring("hip", 60, "Dann Hüftheben im Seitstütz", "Auf dem Unterarm die Hüfte senken und heben, gleich oft je Seite.", { far: 50 }),
   ],
 };

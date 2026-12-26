@@ -22,7 +22,7 @@ function readStructure(a: Record<string, unknown>): Structure {
     const id = String(u.id);
     if (!/^[A-F](_home)?$/.test(id)) bad(`unit id ${id}: use A to F, or e.g. C_home for a variant at home`);
     return { id, name: text(u.name, 30) ?? `Einheit ${id.replace("_home", " zuhause")}`, day: u.day === undefined || u.day === null ? null : whole(u.day, `unit ${id}: day`, 0, 6),
-      ...(u.optional === true ? { optional: true } : {}), ...(u.instead_of ? { instead_of: String(u.instead_of) } : {}) };
+      ...(u.optional === true ? { optional: true } : {}), ...(u.instead_of ? { instead_of: String(u.instead_of) } : {}), ...(u.own_warmup === true ? { own_warmup: true } : {}) };
   });
   const ids = units.map((u) => u.id);
   if (new Set(ids).size !== ids.length) bad("unit ids must be unique");

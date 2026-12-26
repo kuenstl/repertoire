@@ -1,7 +1,7 @@
 # repertoire – Trainingsplan
 
 Phone-friendly web app for doing and logging strength training. Plans are made and reviewed by talking to Claude, through an
-MCP endpoint. It starts with a 12-week winter plan (3 phases × units A / B / C, plus "C zuhause" and the warm-up / cool-down card). Runs on Cloudflare's free tier: one Worker, one D1 database,
+MCP endpoint. It starts with a 12-week winter plan (3 phases × units A / B / C, plus "C zuhause", the "Tier-Zirkel" and the warm-up / cool-down card). Runs on Cloudflare's free tier: one Worker, one D1 database,
 static assets. No framework, no frontend build.
 
 ## What it does
@@ -163,6 +163,9 @@ Weights are in kg; where the plan says "2 × …" the weight is per dumbbell.
 - How weeks pass depends on the plan (`pace`). `calendar` (the original plan): week 1 starts on the Monday stored in `state.start_date`.
   `sessions` (default for new plans): from the week in `state.anchor` on, the next week starts on the Monday after all required units of
   a week are done, so a missed training is not lost. **Woche ändern** and `set_week` set both.
+- The "Tier-Zirkel" (unit `D`, migration 0007) is a second way to do unit C at home: two skills, an animal circuit, upper back and a scored game. It counts as C, like
+  "C zuhause", and has its own warm-up (`own_warmup`, labels `0a` and `0b`), so the common card is not shown with it. The score of the game goes into the free text for the repetitions.
+  It does not replace the pulling of unit C: `back-widow` is therefore not counted as a pull in `check_plan`.
 - A plan's phases, units and special weeks are JSON in `plans.structure`; empty means the original plan (`ORIGINAL` in `public/rules.js`).
   Sessions keep the plan they were done with, and an exercise removed from a plan still shows in past sessions.
 - The look is described in `DESIGN.md`: one flat colour per unit (A blue, B green, C yellow, everything else silver) with black figures.

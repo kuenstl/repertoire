@@ -87,6 +87,8 @@ function arm(cls, shoulder, o, pre) {
 }
 /**
  * toViewer: lying on the side, the foot points out of the picture; only its end shows, across the leg.
+ * toes: 1 = standing on the ball of the foot, the toes bend and lie flat on the floor, pointing right; 0 = in line with the foot.
+ * above: seen from above on somebody face down, the foot goes on in line with the shin and shows this much of its length.
  * front: 1 = the foot points at the viewer and a little outwards, so it looks short; 0 = seen from the side.
  */
 export function leg(cls, hip, o, pre) {
@@ -99,9 +101,14 @@ export function leg(cls, hip, o, pre) {
     joints[pre + "foot"] = end;
     return main.replace('"/>', capsule(at(end, a + 90, 3), at(end, a - 90, 3), 5.5, 5.5) + '"/>');
   }
+  if (o.above) {
+    const knee = joints[pre + "knee"], long = dist(knee, o.ankle), end = [0, 1].map((k) => o.ankle[k] + ((o.ankle[k] - knee[k]) * o.above) / long);
+    joints[pre + "foot"] = joints[pre + "toes"] = end;
+    return main.replace('"/>', capsule(o.ankle, end, 5.5, 5) + '"/>');
+  }
   const toes = t(16 - 11 * front, 4 - front);
   joints[pre + "toes"] = toes;
-  return main.replace('"/>', capsule(t(-3 + 1.5 * front, 3), toes, 5, 4 + front) + '"/>');
+  return main.replace('"/>', capsule(t(-3 + 1.5 * front, 3), toes, 5, 4 + front) + (o.toes ? capsule(toes, at(toes, f * (1 - o.toes), 8 * o.toes), 4, 3.5) : "") + '"/>');
 }
 
 /**
@@ -219,7 +226,7 @@ const mix = (a, b, share) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.sl
 /** Colours of a figure in `ink` with equipment in `load` on a plain ground. */
 const palette = (ground, ink = INK, load = WHITE) => ({ ground, ink, load, far: mix(ground, ink, 0.42), line: mix(ground, ink, 0.7), gear: mix(ground, ink, 0.14), steel: mix(ground, ink, 0.55) });
 /** Every unit has its colour; silver is for what belongs to none. The app paints its fields with the same ones. */
-export const FIELDS = { A: "#4bb1f5", B: "#5fc873", C: "#ffc21a", C_home: "#c9ced6", none: "#c9ced6" };
+export const FIELDS = { A: "#4bb1f5", B: "#5fc873", C: "#ffc21a", C_home: "#c9ced6", D: "#c9ced6", none: "#c9ced6" };
 export const onField = (unit) => palette(FIELDS[unit] ?? FIELDS.none);
 export const PAPER = palette("#ffffff"), NIGHT = palette("#0e0e10", "#f4f4f6", "#0e0e10");
 

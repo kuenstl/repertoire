@@ -95,14 +95,14 @@ export default {
   // ---------- Drücken & Ziehen ----------
   "liegestuetz": () => {
     const b = plankAt([164, 142], 17);
-    return { art: f + side({ hip: b.hip, torso: b.torso, nearLeg: { ankle: b.ankle, bend: "none", foot: -72 }, farArm: { hand: [174, 201], bend: "l" }, nearArm: { hand: [168, 201], bend: "l" } }) + arrow([110, 82], [110, 128], true) };
+    return { art: f + side({ hip: b.hip, torso: b.torso, nearLeg: { ankle: b.ankle, bend: "none", foot: -72, toes: 1 }, farArm: { hand: [174, 201], bend: "l" }, nearArm: { hand: [168, 201], bend: "l" } }) + arrow([110, 82], [110, 128], true) };
   },
   "liegestuetz-fuesse-erhoeht": () => {
     const b = plankAt([180, 144], 2);
-    return { dx: -4, art: f + bench(12, 66, 162) + side({ hip: b.hip, torso: b.torso, head: 6, nearLeg: { ankle: b.ankle, bend: "none", foot: -75 }, farArm: { hand: [192, 201], bend: "l" }, nearArm: { hand: [186, 201], bend: "l" } }) + arrow([122, 78], [122, 124], true) };
+    return { dx: -4, art: f + bench(12, 66, 162) + side({ hip: b.hip, torso: b.torso, head: 6, nearLeg: { ankle: b.ankle, bend: "none", foot: -75, toes: 1 }, farArm: { hand: [192, 201], bend: "l" }, nearArm: { hand: [186, 201], bend: "l" } }) + arrow([122, 78], [122, 124], true) };
   },
   "pike-liegestuetz": () => ({
-    art: f + side({ hip: [96, 104], torso: -46, head: -58, farLeg: { ankle: [70, 188], bend: "none", foot: -60 }, nearLeg: { ankle: [62, 188], bend: "none", foot: -60 }, headOverArm: true, farArm: straight([180, 194]), nearArm: straight([173, 201]) }) + down(182, 84, 130),
+    art: f + side({ hip: [96, 104], torso: -46, head: -58, farLeg: { ankle: [70, 188], bend: "none", foot: -60, toes: 1 }, nearLeg: { ankle: [62, 188], bend: "none", foot: -60, toes: 1 }, headOverArm: true, farArm: straight([180, 194]), nearArm: straight([173, 201]) }) + down(182, 84, 130),
   }),
   "bankdruecken": () => ({
     art: f + bench(22, 144, 156) + side({ hip: [122, 144], torso: 180, farLeg: { ankle: [168, 198], bend: "u" }, nearLeg: { ankle: [160, 198], bend: "u" }, farArm: { hand: [72, 84], bend: "r" }, nearArm: { hand: [64, 82], bend: "r" } })
@@ -163,11 +163,11 @@ export default {
   },
   "rkc-plank": () => {
     const b = plankAt([164, 166], 9);
-    return { art: f + side({ hip: b.hip, torso: b.torso, nearLeg: { ankle: b.ankle, bend: "none", foot: -75 }, nearArm: { elbow: [175, 198], hand: [206, 201] } }) + arrow([164, 122], [122, 122]) + arrow([44, 122], [86, 122]) };
+    return { art: f + side({ hip: b.hip, torso: b.torso, nearLeg: { ankle: b.ankle, bend: "none", foot: -75, toes: 1 }, nearArm: { elbow: [175, 198], hand: [206, 201] } }) + arrow([164, 122], [122, 122]) + arrow([44, 122], [86, 122]) };
   },
   "stuetz-armheben": () => {
     const b = plankAt([160, 142], 17);
-    return { art: f + side({ hip: b.hip, torso: b.torso, head: 6, nearLeg: { ankle: b.ankle, bend: "none", foot: -72 }, farArm: straight([221, 122]), nearArm: straight([164, 201]) }) + swing([208, 178], [226, 164], [224, 140]) };
+    return { art: f + side({ hip: b.hip, torso: b.torso, head: 6, nearLeg: { ankle: b.ankle, bend: "none", foot: -72, toes: 1 }, farArm: straight([221, 122]), nearArm: straight([164, 201]) }) + swing([208, 178], [226, 164], [224, 140]) };
   },
   "hollow-hold": () => ({
     scale: 0.9, dx: 6,
@@ -196,7 +196,7 @@ export default {
       + swing([54, 100], [112, 26], [172, 100], { both: true }),
   }),
   "worlds-greatest-stretch": () => ({
-    art: f + side({ hip: [100, 168], torso: 30, head: 38, farArm: straight([156, 200]), farLeg: { ankle: [16, 190], bend: "none", foot: -60 }, nearLeg: { ankle: [146, 198], bend: "u" }, nearArm: straight([154, 76]) })
+    art: f + side({ hip: [100, 168], torso: 30, head: 38, farArm: straight([156, 200]), farLeg: { ankle: [16, 190], bend: "none", foot: -60, toes: 1 }, nearLeg: { ankle: [146, 198], bend: "u" }, nearArm: straight([154, 76]) })
       + swing([206, 142], [214, 92], [176, 66]),
   }),
   "katze-kuh": () => ({
@@ -232,4 +232,18 @@ export default {
   "adduktoren-rockback": () => ({ dx: 14, art: f + poses.rockBack({ d: 0.8, e: 0 }) + arrow([88, 108], [40, 108], true) }),
   "nordic-curl": () => ({ art: f + poses.nordic({ d: 0.5, e: 0 }) + swing([112, 62], [168, 58], [204, 100]) }),
   "turkish-get-up": () => ({ scale: 0.95, art: f + poses.getUp({ d: 2 }) + up(180, 130, 82) }),
+
+  // ---------- Tier-Zirkel: poses shared with the scenes ----------
+  "handgelenk-vorbereitung": () => ({ art: f + poses.wristRock({ d: 0.6, e: 0 }) + arrow([96, 100], [150, 100], true) }),
+  "kraehe": () => ({ dx: -8, art: f + poses.crow({ d: 2, e: 0 }) }),
+  "wand-pike-liegestuetz": () => ({ scale: 0.95, dx: 6, art: f + poses.wallPike({ d: 0, e: 0 }) + down(182, 96, 144) }),
+  "wandlauf": () => ({ scale: 0.8, dx: 40, art: f + poses.wallWalk({ d: 1, e: 0 }) + swing([172, 118], [156, 34], [84, -4]) }),
+  "spiderman-liegestuetz": () => ({ art: poses.spidermanAbove({ d: 1 }) + swing([152, 190], [196, 170], [188, 116]) }),
+  "archer-liegestuetz": () => ({ art: poses.archer({ d: 1, e: 0 }) + arrow([96, 226], [160, 226], true) }),
+  "krabben-reach": () => ({ art: f + poses.crabReach({ d: 1, e: 0 }) + swing([118, 92], [84, 62], [40, 84]) }),
+  "baerenstand": () => ({ art: f + poses.bearHold({ d: 1, e: 0 }) + word([92, 116], "2 cm") }),
+  "baerengang": () => ({ art: f + poses.bearCrawl({ w: 0.8, e: 0 }) + arrow([84, 100], [142, 100]) }),
+  "back-widow": () => ({ art: f + poses.backWidow({ d: 1, e: 0 }) + up(100, 156, 112) }),
+  "bauchlage-schwimmer": () => ({ scale: 0.94, art: poses.swimmer({ d: 0.35, e: 0 }) + swing([196, 60], [226, 104], [186, 146]) }),
+  "boden-leiter": () => ({ scale: 0.9, dx: 6, art: f + poses.hollowRock({ d: 0, e: 0 }) + word([116, 112], "1 · 2 · 3", 36) }),
 };
