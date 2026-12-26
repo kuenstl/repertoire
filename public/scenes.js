@@ -613,6 +613,50 @@ const getUpStart = ({ d }) => {
   const far = mixP(plus(hand, 3, 1), [122, 200], free), farElbow = elbowAt(shoulder, far, mixP([92, 150], [92, 186], free));
   return side({ hip: [122, 194], torso: 180, farArm: { hand: far, elbow: farElbow, turned: true }, farLeg: { ankle: [210, 197], bend: "none", foot: 78 }, nearLeg: { ankle: [160, 198], bend: "u" }, nearArm: { hand, elbow, turned: true } }) + kettlebell(plus(hand, 1, 0), 90);
 };
+/**
+ * One dumbbell from the floor to overhead: 0 at the floor, 1 hips stretched, 2 elbow high, 3 caught with soft knees, 4 standing, then down: 5 at the shoulder, 6 hanging, 7 = 0.
+ * From 0 to 3 it is one movement without a stop. Elbow and hand are given from the shoulder. err "lean": leaning back at the top.
+ */
+const snatch = ({ d, e, err }) => {
+  const floor = { hip: [80, 158], torso: 28, elbow: [0, 33], hand: [0, 62], foot: 0, free: 250 }, hang = { hip: [120, 108.6], torso: 88, elbow: [5, 32], hand: [11, 61], foot: 0, free: 262 };
+  const p = keyed([floor, { hip: [122, 105], torso: 89, elbow: [6, 32], hand: [12, 60], foot: -22, free: 258 }, { hip: [122, 105.5], torso: 90, elbow: [7, -5], hand: [21, 11], foot: -14, free: 254 },
+    { hip: [113, 115], torso: 83, elbow: [6, -32], hand: [11, -62], foot: 0, free: 250 }, { hip: [120, 108.6], torso: 89, elbow: [5, -32], hand: [9, -62], foot: 0, free: 262 },
+    { hip: [120, 108.6], torso: 89, elbow: [11, 30], hand: [17, 0], foot: 0, free: 262 }, hang, floor], ((d % 7) + 7) % 7);
+  const lean = err === "lean" ? e : 0, round = err ? 0 : e, hip = plus(p.hip, 8 * lean, 0), torso = p.torso + 16 * lean, shoulder = at(hip, torso, 60), hand = plus(shoulder, ...p.hand), near = onToes([138, 202], p.foot);
+  return side({ hip, torso, head: torso - 34 * round, curve: 34 * round, headOverArm: true, farLeg: { ...near, ankle: plus(near.ankle, 6, 0) }, nearLeg: near, farArm: straight(at(shoulder, p.free, 62)), nearArm: { elbow: plus(shoulder, ...p.elbow), hand, turned: true } })
+    + dumbbell(plus(hand, 0, 4));
+};
+/** Bent over two dumbbells on the floor; d > 0: the near arm pulls, d < 0: the far one. err "high": the elbow goes too far up, the chest opens. */
+const gorillaRow = ({ d, e, err }) => {
+  const high = err === "high" ? e : 0, round = err ? 0 : e, hip = [82, 142.5], torso = 13, shoulder = at(hip, torso, 60), low = [shoulder[0] - 4, 192];
+  const armAt = (k, dx) => { // the other arm stays long on its dumbbell; pulling, the forearm stays vertical
+    const from = joint(shoulder, plus(low, dx, 0), 33, 31, "l"), elbow = at(shoulder, mix(angleOf(shoulder, from) + 360, 159 - 34 * high, k), 33), rest = plus(low, dx, 0), pulled = plus(elbow, 3, 31);
+    return { elbow, hand: k ? mixP(plus(elbow, rest[0] - from[0], rest[1] - from[1]), pulled, k) : rest };
+  };
+  const near = armAt(Math.max(0, d), 0), far = armAt(Math.max(0, -d), 10);
+  return `<g class="beyond">${dumbbell(plus(far.hand, 0, 3))}</g>` + side({ hip, torso, head: torso - 34 * round, curve: 34 * round, farLeg: { ankle: [128, 198] }, nearLeg: { ankle: [118, 198] }, farArm: far, nearArm: near }) + dumbbell(plus(near.hand, 0, 4));
+};
+/** Dumbbell turned around the vertical: 0 across, 90 pointing at the viewer, 180 across again. */
+const turnedBell = ([x, y], angle) => {
+  const c = Math.cos((angle * Math.PI) / 180), s = Math.sin((angle * Math.PI) / 180), w = 9 * Math.abs(c) + 18 * s, end = (k) => `<rect x="${x + k * 15.5 * c - w / 2}" y="${y - 9}" width="${w}" height="18" rx="2.5"/>`;
+  return `<g class="load">${end(-1)}<rect x="${x - 13 * Math.abs(c)}" y="${y - 2.5}" width="${26 * Math.abs(c)}" height="5"/>${end(1)}</g>`;
+};
+/** From the front: palms to the face before the shoulders (0), elbows out to the side, palms forward overhead (1). */
+const arnold = ({ d }) => {
+  const p = keyed([{ elbow: [4, 28], hand: [8, 0] }, { elbow: [30, 9], hand: [29, -21] }, { elbow: [8, -32], hand: [10, -63] }], 2 * d), arm = (s) => ({ shoulder: [120 + s * 17, 51], elbow: [120 + s * (17 + p.elbow[0]), 51 + p.elbow[1]], hand: [120 + s * (17 + p.hand[0]), 51 + p.hand[1]] });
+  const edge = mix(17, 12, smooth(d * 2)), turn = 180 * smooth(d / 0.8), before = (a) => { const path = `d="M${a.shoulder}L${a.elbow}L${a.hand}" fill="none" stroke-linecap="round" stroke-linejoin="round"`; return `<path ${path} stroke="var(--f-ground)" stroke-width="${edge}"/><path ${path} stroke="var(--f-ink)" stroke-width="12"/>`; };
+  const l = arm(-1), r = arm(1);
+  return front({ neck: [120, 47], hip: [120, 109], leftArm: l, rightArm: r, ...upright }) + before(l) + before(r) + turnedBell(plus(l.hand, 0, -4), 180 - turn) + turnedBell(plus(r.hand, 0, -4), turn);
+};
+/** From the front: a dumbbell in both hands from beside the hip (0) to above the other shoulder (1), the trunk turns with it. e: the rear foot stays flat and its knee twists. */
+const chop = ({ d, e }) => {
+  const p = keyed([{ neck: [107, 62], hip: [115, 122], wide: 0.74, tilt: -6, hands: [85, 119], l: [94, 160], r: [142, 160], foot: 0 }, { neck: [116, 53], hip: [118, 114], wide: 1, tilt: -3, hands: [121, 80], l: [100, 157], r: [141, 156], foot: 0.4 },
+    { neck: [125, 47], hip: [122, 109], wide: 0.68, tilt: -7, hands: [153, 0], l: [108, 153], r: [139, 154], foot: 1 }], 2 * d);
+  const t = (p.tilt * Math.PI) / 180, shoulder = (s) => plus(p.neck, s * 17 * p.wide * Math.cos(t) - 4 * Math.sin(t), 4 * Math.cos(t) + s * 17 * p.wide * Math.sin(t)), l = shoulder(-1), r = shoulder(1), middle = mixP(l, r, 0.5);
+  const elbow = (a, s) => plus(mixP(a, p.hands, 0.52), s * 2, 0), arms = [{ elbow: elbow(l, -1), hand: p.hands }, { elbow: elbow(r, 1), hand: p.hands }];
+  return front({ neck: p.neck, hip: p.hip, wide: p.wide, tilt: p.tilt, leftArm: arms[0], rightArm: arms[1], leftLeg: { ankle: [97 + 4 * p.foot * (1 - e), 198 - 6 * p.foot * (1 - e)], knee: plus(p.l, 9 * e * p.foot, 2 * e), front: 1 }, rightLeg: { ankle: [144, 198], knee: p.r, front: 1 } })
+    + inFront(l, arms[0].elbow, p.hands) + inFront(r, arms[1].elbow, p.hands) + `<g transform="rotate(${keyed([202, 150, 28], 2 * d)} ${p.hands})">${dumbbell(p.hands)}</g><circle class="ink" cx="${p.hands[0]}" cy="${p.hands[1]}" r="7"/>`;
+};
 // ---------- poses: Tier-Zirkel ----------
 /** Palm on the floor from the wrist to the finger tips; turn: 180 = fingers point back. lift: the wrist rises, the fingers stay. */
 const palm = (wrist, turn = 0) => `<path class="spine" style="stroke-width:8" d="M${wrist}L${plus([wrist[0], 202.5], turn ? -13 : 13, 0)}"/>`;
@@ -706,7 +750,7 @@ const hollowRock = ({ d, e }) => {
   return side({ hip, torso, head: 152 + r, curve: -6 + 44 * e, farArm: straight(at(shoulder, a + 8, 62)), farLeg: { ankle: at(hip, legs + 3, 88), bend: "none", foot: legs + 44 }, nearLeg: { ankle: at(hip, legs, 88), bend: "none", foot: legs + 44 }, nearArm: straight(at(shoulder, a, 63)), headOverArm: true });
 };
 /** Shared with the pictograms (build-icons.mjs). */
-export const poses = { gobletSide, splitSquat, reverseLunge, sideLunge, slidingCurl, pallofFront, squatJump, pullApart, rotateOut, toeRaise, sideLegRaise, deadHang, farmerSide, rockBack, nordic, getUp,
+export const poses = { gobletSide, splitSquat, reverseLunge, sideLunge, slidingCurl, pallofFront, squatJump, pullApart, rotateOut, toeRaise, sideLegRaise, deadHang, farmerSide, rockBack, nordic, getUp, snatch, gorillaRow, arnold, chop,
   wristRock, crow, wallPike, wallWalk, archer, crabReach, bearHold, bearCrawl, backWidow, swimmer, hollowRock, spidermanAbove };
 
 // ---------- scenes ----------
@@ -1451,6 +1495,52 @@ export default {
       { dur: 5.6, d: [[0, 4], [0.4, 4], [2, 5], [2.8, 5], [4.4, 6]] },
     ],
     outro: { dur: 8.4, d: [[0, 6], [0.4, 6], [1.7, 5], [2.9, 4], [4, 3], [5, 2], [6, 1], [7.1, 0]] },
+  },
+  "kh-snatch": {
+    title: "KH-Snatch", lead: "Eine Hantel in einem Zug vom Boden über den Kopf, die Kraft kommt aus der Hüfte.", view: snatch, scale: 0.8,
+    intro: { dur: 5.2, d: [[0, 0], [0.5, 0], [1.4, 3], [1.9, 4], [2.6, 4], [3.4, 5], [3.7, 5], [4.9, 7]] },
+    cues: [
+      { dur: 4, mark: () => [{ on: "hand", r: 15 }] },
+      { dur: 6, e: mistake(0.3, 0.9, 1.4, 0.9), wrong: [0.5, 2.7, roundBack] },
+      { dur: 5, d: [[0, 7], [0.5, 7], [1.4, 10], [1.9, 11], [2.5, 11], [3.2, 12], [3.4, 12], [4.6, 14]] },
+      { dur: 7.6, err: "lean", d: [[0, 14], [0.2, 14], [1.1, 17], [1.6, 18]], e: mistake(1.7, 0.8, 1.4, 0.9), wrong: [1.9, 4, "Oben nach hinten gelehnt."], mark: (j, p, bad) => [bad ? { line: ["hip", "neck"] } : { on: "hand", r: 15 }] },
+      { dur: 4.4, d: [[0, 18], [0.6, 18], [1.5, 19], [2.1, 19], [3.5, 21]], mark: () => [{ on: "hand", r: 15 }] },
+    ],
+    outro: { dur: 9.4, d: [[0, 21], [0.3, 21], [1.2, 24], [1.7, 25], [2.3, 25], [3.1, 26], [3.3, 26], [4.5, 28], [4.9, 28], [5.8, 31], [6.3, 32], [6.9, 32], [7.7, 33], [7.9, 33], [9.1, 35]] },
+  },
+  "gorilla-row": {
+    title: "Gorilla Row", lead: "Vorgebeugt über zwei Hanteln am Boden: eine zur Hüfte ziehen, die andere bleibt stehen.", view: gorillaRow,
+    intro: { dur: 5.8, d: [[0, 0], [0.4, 0], [1.2, 1], [1.6, 1], [2.7, 0], [2.9, 0], [3.7, -1], [4.1, -1], [5.2, 0]] },
+    cues: [
+      { dur: 4 },
+      { dur: 6, e: mistake(0.3, 0.9, 1.4, 0.9), wrong: [0.5, 2.7, roundBack] },
+      { dur: 4.4, d: reps(rep(0.4, 0.9, 1, 1.3)) },
+      { dur: 6.6, d: [[0, 0], [0.2, 0], [1, 1]], err: "high", e: mistake(0.6, 0.8, 1.4, 0.9), wrong: [0.8, 3, "Zu hoch gezogen, die Brust dreht auf."], mark: (j, p, bad) => [{ on: bad ? "elbow" : "shoulder", r: 11 }] },
+      { dur: 5.8, d: [[0, 1], [0.3, 1], [1.4, 0], [1.6, 0], [2.5, -1], [3, -1], [4.1, 0]], mark: (j, { d }) => [{ on: d < 0 ? "hand" : "far hand", r: 13, o: Math.min(1, Math.abs(d) * 2) }] },
+    ],
+    outro: { dur: 6.2, d: [[0, 0], [0.4, 0], [1.2, 1], [1.6, 1], [2.7, 0], [2.9, 0], [3.7, -1], [4.1, -1], [5.2, 0]] },
+  },
+  "arnold-press": {
+    title: "Arnold Press", lead: "Mit den Handflächen zu dir beginnen und beim Drücken nach vorn aufdrehen.", view: arnold, scale: 0.8,
+    intro: { dur: 4.2, d: reps(rep(0.5, 1.3, 0.3, 1.5)) },
+    cues: [
+      { dur: 4, mark: both("far hand", "hand", { r: 17 }) },
+      { dur: 5.2, d: reps(rep(0.5, 1.7, 0.4, 1.7)), mark: both("far elbow", "elbow", { r: 11 }) },
+      { dur: 6.2, view: pressSide, label: SIDE, e: mistake(0.4, 0.9, 1.4, 0.9), wrong: [0.6, 2.8, "Der Körper weicht ins Hohlkreuz aus."], mark: () => [{ line: ["hip", "neck"] }] },
+      { dur: 5, d: [[0, 0], [0.2, 0], [1.4, 1], [1.8, 1], [4.2, 0]], mark: both("far hand", "hand", { r: 17 }) },
+    ],
+    outro: { dur: 6.8, d: reps(rep(0.2, 1.3, 0.3, 1.5), rep(3.5, 1.3, 0.3, 1.5)) },
+  },
+  "holzhacker": {
+    title: "Holzhacker", lead: "Eine Hantel mit beiden Händen von der Hüfte schräg über die andere Schulter führen.", view: chop, scale: 0.8,
+    intro: { dur: 4, d: reps(rep(0.5, 1, 0.3, 1.6)) },
+    cues: [
+      { dur: 4, mark: () => [{ on: "hand", r: 17 }] },
+      { dur: 6.8, d: [[0, 0], [0.2, 0], [1.2, 1]], e: mistake(0.6, 0.8, 1.6, 0.9), wrong: [0.9, 3.2, "Der Fuß bleibt stehen, das Knie verdreht sich."], mark: (j, p, bad) => [bad ? { on: "far knee", r: 16 } : { on: "far foot" }] },
+      { dur: 5, d: [[0, 1], [0.4, 1], [1.9, 0], [2.2, 0], [3.3, 1]], mark: (j) => [{ line: ["far shoulder", "shoulder"], extend: 14 }], beside: 0 },
+      { dur: 4.6, d: [[0, 1], [0.5, 1], [2.9, 0]], mark: () => [{ on: "hand", r: 17 }] },
+    ],
+    outro: { dur: 7, d: reps(rep(0.2, 1, 0.4, 1.7), rep(3.6, 1, 0.4, 1.7)) },
   },
   // ---------- Tier-Zirkel ----------
   "handgelenk-vorbereitung": {

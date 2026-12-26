@@ -74,11 +74,11 @@ December 2026.
 
 ## Evidence on Hand
 
-- 75 exercises, 14 of them in no plan and 12 only in the "Tier-Zirkel", each with a pictogram (`public/poses.js`), a movement (`public/scenes.js`), technique points
+- 79 exercises, 18 of them in no plan and 12 only in the "Tier-Zirkel", each with a pictogram (`public/poses.js`), a movement (`public/scenes.js`), technique points
   (`public/focus.js`), advice (`public/advice.js`) and trained muscles (`public/muscles.js`).
 - The technique points follow a literature check from December 2026. Most are coaching consensus; the few backed by
   studies, and the disputed ones, are listed at the top of `public/focus.js`. Do not present consensus as proven.
-- The plan itself: `scripts/seed-data.mjs`, transcribed from the printed cards. The "Tier-Zirkel" is in `migrations/0007_animal_circuit.sql`, from a research report of
+- The plan itself: `scripts/seed-data.mjs`, transcribed from the printed cards. The "Tier-Zirkel" is in `migrations/0008_animal_circuit.sql`, from a research report of
   December 2026; that it is more fun is plausible, not proven.
 - The demo's training history is invented (`src/demo.ts`). There are no testimonials, user numbers or results; do not
   make any up.

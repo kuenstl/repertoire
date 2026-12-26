@@ -397,6 +397,32 @@ export default {
     ring("hip", 235, "Hüfte hoch, Bein durch", "Das gestreckte Bein nach hinten ziehen und das Knie absetzen.", { far: 34 }),
     ring("foot", 0, "Aufstehen und zurück", "Aus dem Halbkniestand hoch, dann dieselben Schritte rückwärts bis zum Boden.", { far: 40 }),
   ],
+  "kh-snatch": [
+    ring("hand", 0, "Hantel zwischen den Füßen", "Füße hüft- bis schulterbreit, eine Hand am Griff, die Schulter steht über der Hantel.", { r: 15, far: 50 }),
+    line(BACK, 110, "Rücken lang", "Bauch fest, Hüfte nach hinten. Schon beim Anheben nicht rund werden."),
+    ring("hip", 200, "Kraft aus der Hüfte", "Den Boden wegdrücken und schnell strecken. Erst danach zieht der Ellbogen hoch, die Hantel bleibt nah am Körper.", { push: 90, far: 44 }),
+    ring("shoulder", 5, "Oben ruhig fangen", "Arm gestreckt neben dem Ohr, Knie weich, Rippen unten. 1 s halten.", { far: 58 }),
+    ring("foot", 215, "In zwei Schritten ablassen", "Erst zur Schulter, dann mit langem Rücken zum Boden. Nicht fallen lassen.", { far: 44 }),
+  ],
+  "gorilla-row": [
+    feet(1.4, 20, "Weiter Stand", "Beide Hanteln stehen zwischen den Füßen, die Zehen zeigen leicht nach außen."),
+    line(BACK, 100, "Rücken lang", "Weit vorgebeugt, Knie gebeugt, Bauch fest. Nicht rund werden."),
+    ring("elbow", 150, "Ellbogen zur Hüfte", "Nah am Körper ziehen, oben kurz halten.", { r: 11 }),
+    ring("shoulder", 20, "Oberkörper bleibt unten", "Kein Schwung, die Brust dreht nicht auf.", { r: 11, far: 60 }),
+    ring("far hand", 0, "Seite jedes Mal wechseln", "Die andere Hantel bleibt am Boden. Bei runden Hanteln nicht darauf stützen, sie rollen.", { r: 14, far: 50 }),
+  ],
+  "arnold-press": [
+    ring("hand", 20, "Handflächen zu dir", "Die Hanteln stehen vor den Schultern, die Ellbogen vor dem Körper.", { r: 17, far: 48 }),
+    ring("elbow", 330, "Beim Drücken aufdrehen", "Ellbogen nach außen führen. Über dem Kopf zeigen die Handflächen nach vorn.", { r: 11, far: 48 }),
+    ring("back", 180, "Rippen unten, Po fest", "Nicht ins Hohlkreuz ausweichen, kein Schwung aus den Beinen.", { r: 25, far: 58 }),
+    ring("far hand", 160, "Langsam zurückdrehen", "Auf demselben Weg zurück, 2–3 s, bis die Handflächen wieder zu dir zeigen.", { r: 17, far: 48 }),
+  ],
+  "holzhacker": [
+    ring("hand", 180, "Neben der Hüfte beginnen", "Beide Hände am Griff, Knie leicht gebeugt, Rücken lang.", { r: 17, far: 42 }),
+    ring("far foot", 180, "Hüfte und Fuß drehen mit", "Die Ferse auf der Startseite hebt ab und dreht, so bleibt das Knie frei.", { far: 40 }),
+    ring("shoulder", 0, "Der Rumpf führt", "Schultern und Hüfte drehen zusammen, die Arme bleiben fast gestreckt.", { far: 50 }),
+    ring("back", 335, "Langsam zurück", "Den Schwung oben abfangen, in 2 s zur Hüfte. Erst alle Wdh. einer Seite, dann wechseln.", { r: 22, far: 72 }),
+  ],
 
   // ---------- Tier-Zirkel ----------
   "handgelenk-vorbereitung": [

@@ -232,6 +232,10 @@ export default {
   "adduktoren-rockback": () => ({ dx: 14, art: f + poses.rockBack({ d: 0.8, e: 0 }) + arrow([88, 108], [40, 108], true) }),
   "nordic-curl": () => ({ art: f + poses.nordic({ d: 0.5, e: 0 }) + swing([112, 62], [168, 58], [204, 100]) }),
   "turkish-get-up": () => ({ scale: 0.95, art: f + poses.getUp({ d: 2 }) + up(180, 130, 82) }),
+  "kh-snatch": (technique) => ({ scale: 0.8, art: f + poses.snatch({ d: technique ? 0 : 3, e: 0 }) + swing([150, 190], [192, 90], [160, 0], { dashed: true }) }),
+  "gorilla-row": () => ({ art: f + poses.gorillaRow({ d: 1, e: 0 }) + up(206, 150, 106) }),
+  "arnold-press": (technique) => ({ scale: 0.8, art: f + poses.arnold({ d: technique ? 0 : 0.7 }) + swing([152, 104], [214, 96], [206, 34]) + swing([88, 104], [26, 96], [34, 34]) }),
+  "holzhacker": (technique) => ({ scale: 0.8, art: f + poses.chop({ d: technique ? 0 : 1, e: 0 }) + swing([62, 116], [70, 40], [116, -8], { dashed: true }) }),
 
   // ---------- Tier-Zirkel: poses shared with the scenes ----------
   "handgelenk-vorbereitung": () => ({ art: f + poses.wristRock({ d: 0.6, e: 0 }) + arrow([96, 100], [150, 100], true) }),
